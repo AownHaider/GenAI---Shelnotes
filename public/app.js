@@ -25,6 +25,8 @@ let libraryError = '';
 let libraryLoading = true;
 let detailError = '';
 let runError;
+const refreshingHuman = new Set();
+const focusGroupForms = new Map();
 let pollTimer;
 let requestVersion = 0;
 let toastTimer;
@@ -131,7 +133,8 @@ function renderWorkspace(study, tab) {
   const body = tab === 'brief' ? renderBrief(study) : tab === 'panel' ? renderPanel(study) : renderFindings(study);
   return `<section class="container workspace">
     <a class="crumb" href="#library"><span aria-hidden="true">←</span> Study library</a>
-    <div class="study-header"><div><p class="mono">Packaging study</p><h1 id="study-title">${escape(titleOf(study))}</h1></div></div>
+    <div class="study-header"><div><p class="mono">Packaging study</p><h1 id="study-title">${escape(titleOf(study))}</h1></div>
+    ${tab === 'findings' && study.createdAt ? '<button type="button" class="button outline" data-action="copy-test-link">Copy 5-Second Test Link</button>' : ''}</div>
     <nav class="folder-tabs" aria-label="Study sections">${Object.entries(sections).map(([id,label]) => `<a class="folder-tab" href="${studyUrl(study,id)}" ${tab === id ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
     <div class="folder-shell"><div class="inner-paper">${body}</div></div>
   </section>`;
@@ -194,6 +197,171 @@ function reportList(title, items) {
 function retryButton() {
   return '<button class="button outline" data-action="retry-run">Retry</button>';
 }
+function focusState(study) {
+  if (!focusGroupForms.has(study.id)) {
+    focusGroupForms.set(study.id, {target:'all', question:'', sending:false, error:''});
+  }
+  return focusGroupForms.get(study.id);
+}
+
+function focusShoppers(study) {
+  return study.report?.persona_results.filter(result => result.status === 'completed') || [];
+}
+
+function focusQuestions(study) {
+  const state = focusState(study);
+  return study.suggested_followup_questions ||
+    (state.suggestionsRequested === study.report?.generated_at ? state.suggestionQuestions : undefined) || [];
+}
+
+function renderFocusSuggestions(study) {
+  const state = focusState(study);
+  const questions = focusQuestions(study);
+  if (questions.length) {
+    return `<p class="field-note">Suggested questions</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">${questions.map((question, index) =>
+        `<button type="button" class="button outline" data-action="focus-suggestion" data-index="${index}" ${state.sending ? 'disabled' : ''}>${escape(question)}</button>`).join('')}</div>`;
+  }
+  if (state.suggestionError) {
+    return '<p class="field-note">Suggested questions are unavailable. You can still ask your own.</p>' +
+      '<button class="button outline" type="button" data-action="retry-focus-suggestions">Retry suggestions</button>';
+  }
+  return '<p class="field-note" role="status">Preparing suggested questions…</p>';
+}
+
+function renderFocusGroup(study) {
+  const completed = focusShoppers(study);
+  if (!completed.length) return '';
+  const state = focusState(study);
+  if (state.target !== 'all' && !completed.some(result => result.persona_id === state.target)) state.target = 'all';
+  const targets = [{persona_id:'all', persona_name:`All ${completed.length} ${completed.length === 1 ? 'Shopper' : 'Shoppers'}`},
+    ...completed.filter(result => result.persona_id !== 'all')];
+  const turns = study.focus_group_turns || [];
+  return `<section id="focus-group" aria-labelledby="focus-group-title">
+    <h3 class="subheading" id="focus-group-title">Focus Group Q&amp;A</h3>
+    <div class="findings-list">
+      ${turns.map(turn => `<article class="finding">
+        <h4 style="margin:0;padding:14px 14px 8px">Founder · ${escape(turn.target_label)}</h4>
+        <div><p>${escape(turn.question)}</p><div class="report-notes" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))">
+          ${turn.replies.map(reply => `<article class="sticky tint-${escape(reply.persona_id)}">
+            <small>${blob(reply.persona_id)} ${escape(reply.persona_name)}</small>
+            <p>${escape(reply.response)}</p>
+            ${reply.visual_cue_referenced ? `<p class="field-note">On pack: ${escape(reply.visual_cue_referenced)}</p>` : ''}
+          </article>`).join('')}
+        </div></div>
+      </article>`).join('')}
+    </div>
+    <div class="report-empty" style="max-width:none">
+      <form id="focus-group-form">
+        <div role="group" aria-label="Choose shoppers" style="display:flex;flex-wrap:wrap;gap:8px">
+          ${targets.map(({persona_id, persona_name}) => `<button type="button" class="button ${persona_id === state.target ? 'dark' : 'outline'}"
+            aria-pressed="${persona_id === state.target}" data-action="focus-target" data-target="${escape(persona_id)}"
+            ${state.sending ? 'disabled' : ''}>${escape(persona_name)}</button>`).join('')}
+        </div>
+        <div id="focus-suggestions" style="margin-block:16px">${renderFocusSuggestions(study)}</div>
+        <div class="field"><label for="focus-question">Your follow-up question</label>
+          <textarea id="focus-question" rows="3" maxlength="500" required ${state.sending ? 'disabled' : ''}
+            placeholder="Ask about something a shopper noticed or questioned.">${escape(state.question)}</textarea></div>
+        ${state.error ? `<p class="notice" role="alert">${escape(state.error)}</p>` : ''}
+        <button class="button dark" type="submit" ${state.sending ? 'disabled' : ''}>${state.sending ? 'Shoppers are responding…' : 'Send question'}</button>
+      </form>
+    </div>
+  </section>`;
+}
+
+function visibleFocusStudy(id) {
+  const view = route();
+  return view.id === id && view.tab === 'findings' ? view.study : undefined;
+}
+
+function redrawFocusGroup(id) {
+  const study = visibleFocusStudy(id);
+  const section = main.querySelector('#focus-group');
+  if (study && section) section.outerHTML = renderFocusGroup(study);
+}
+
+async function loadFocusSuggestions(study, retry = false) {
+  const state = focusState(study);
+  const version = study.report?.generated_at;
+  if (!version || focusQuestions(study).length ||
+      (!retry && state.suggestionsRequested === version)) return;
+  state.suggestionsRequested = version;
+  state.suggestionQuestions = undefined;
+  state.suggestionError = false;
+  const update = () => {
+    const current = visibleFocusStudy(study.id);
+    const suggestions = main.querySelector('#focus-suggestions');
+    if (suggestions && current?.report?.generated_at === version) suggestions.innerHTML = renderFocusSuggestions(current);
+  };
+  update();
+  try {
+    const questions = await api('/api/studies/' + encodeURIComponent(study.id) + '/focus-group/suggestions', {});
+    if (state.suggestionsRequested === version) state.suggestionQuestions = questions;
+    const saved = studies.find(item => item.id === study.id && item.report?.generated_at === version);
+    if (saved) saved.suggested_followup_questions = questions;
+  } catch {
+    if (state.suggestionsRequested === version) state.suggestionError = true;
+  } finally {
+    update();
+  }
+}
+
+async function sendFocusQuestion(study) {
+  const state = focusState(study);
+  const question = state.question.trim();
+  if (!question || state.sending) return;
+  state.error = '';
+  state.sending = true;
+  redrawFocusGroup(study.id);
+  try {
+    const turns = await api('/api/studies/' + encodeURIComponent(study.id) + '/focus-group', {question, target:state.target});
+    const saved = studies.find(item => item.id === study.id);
+    if (saved) saved.focus_group_turns = turns;
+    state.question = '';
+    announce('Focus group replies are ready.');
+  } catch (error) {
+    state.error = error.message;
+  } finally {
+    state.sending = false;
+    redrawFocusGroup(study.id);
+    if (visibleFocusStudy(study.id)) main.querySelector('#focus-question')?.focus({preventScroll:true});
+  }
+}
+
+function renderHumanComparison(study) {
+  if (!study.createdAt) return '';
+  const human = study.humanRatings;
+  const count = human?.participant_count || 0;
+  const refreshing = refreshingHuman.has(study.id);
+  const refresh = `<button class="button outline" data-action="refresh-human" ${refreshing ? 'disabled' : ''}>${refreshing ? 'Refreshing…' : 'Refresh comparison'}</button>`;
+  const header = '<h3 class="subheading">Simulated vs. Human Comparison</h3>';
+  if (!count) {
+    return `<section>${header}<div class="report-empty"><p>Share the 5-second test link to collect your first human response.</p>${refresh}</div></section>`;
+  }
+  const ai = study.report?.persona_results.filter(result => result.status === 'completed') || [];
+  const summary = study.humanComparisonCurrent ? study.humanComparison : null;
+  const aiLabel = ai.length === 5 ? '5 AI Personas' : `${ai.length} of 5 AI Personas`;
+  const scores = ratings.map(label => {
+    const key = label.toLowerCase();
+    const values = ai.map(result => result[key + '_score']).filter(Number.isFinite);
+    const average = values.length ? (values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(2) : '—';
+    return `<tr><th scope="row">${label}</th><td>${average}</td><td>${human['avg_' + key].toFixed(2)}</td></tr>`;
+  }).join('');
+  const themes = summary?.themes.map(theme =>
+    `${theme.theme} (${theme.count}) · “${theme.sample_quote}”`) || [];
+  return `<section>${header}
+    <div class="ratings-wrap"><table class="ratings">
+      <thead><tr><th scope="col">Average (1–5)</th><th scope="col">${aiLabel}</th><th scope="col">${count} Real Participant${count === 1 ? '' : 's'}</th></tr></thead>
+      <tbody>${scores}</tbody>
+    </table></div>
+    <div class="findings-list">${summary ? `
+      ${summary.themed_response_count < count ? `<p class="field-note">Themes reflect the latest ${summary.themed_response_count} responses. Averages use all ${count}.</p>` : ''}
+      ${reportList('Human themes and sample quotes', themes)}
+      ${ai.length ? reportList('Where AI and humans agree', summary.ai_vs_human_agreements) + reportList('Where AI and humans differ', summary.ai_vs_human_differences) : '<p class="notice">Run the AI panel to compare its reactions with participants.</p>'}
+    ` : '<p class="notice">Ratings are saved. Refresh to update the themes and comparison.</p>'}</div>
+    <div class="paper-actions">${refresh}</div>
+  </section>`;
+}
 function renderFindings(study) {
   if (submitting.has(study.id) || study.status === 'running') return renderProgress(study);
   const report = study.report;
@@ -202,7 +370,7 @@ function renderFindings(study) {
     const action = study.status === 'failed' ? retryButton() : study.image && study.intent.trim()
       ? '<button class="button dark" data-action="run-panel">Run panel</button>'
       : `<a class="button dark" href="${studyUrl(study,'brief')}">Set the brief →</a>`;
-    return `<div class="paper-heading"><h2>Findings</h2></div><div class="report-empty"><p>${escape(message)}</p>${action}</div>`;
+    return `<div class="paper-heading"><h2>Findings</h2></div><div class="report-empty"><p>${escape(message)}</p>${action}</div>${renderHumanComparison(study)}`;
   }
   const {extraction, comparison} = report;
   return `<p class="notice">${report.completed_count} completed · ${report.failed_count} failed · AI-simulated shopper feedback</p>
@@ -234,7 +402,34 @@ function renderFindings(study) {
       const scores = ratings.map(r => r + ' ' + escape(result[r.toLowerCase() + '_score']) + '/5').join(' · ');
       return `<button class="sticky tint-${id}" data-action="open-response" data-index="${index}" aria-label="Read ${name}’s answers, scores and evidence"><span>${escape(result.caught_eye)}</span><span>${scores}</span><small>${blob(id)} ${name} · View answers and cues</small></button>`;
     }).join('')}</div>
+    ${renderFocusGroup(study)}
+    ${renderHumanComparison(study)}
     <div class="paper-actions"><a class="button outline" href="${studyUrl(study,'panel')}">Back to panel</a></div>`;
+}
+
+async function copyTestLink(study) {
+  const url = window.location.origin + '/test/' + encodeURIComponent(study.id);
+  try {
+    await navigator.clipboard.writeText(url);
+    toast('5-second test link copied.');
+  } catch {
+    window.prompt('Copy the 5-second test link:', url);
+  }
+}
+
+async function refreshHuman(study) {
+  if (refreshingHuman.has(study.id)) return;
+  refreshingHuman.add(study.id);
+  render();
+  try {
+    remember(await api('/api/studies/' + encodeURIComponent(study.id) + '/human-comparison', {}));
+  } catch (error) {
+    toast(error.message);
+    if (route().id === study.id) await refreshRoute();
+  } finally {
+    refreshingHuman.delete(study.id);
+    if (route().id === study.id && route().tab === 'findings') render();
+  }
 }
 function render() {
   const view = route();
@@ -251,6 +446,9 @@ function render() {
   main.innerHTML = view.study
     ? renderWorkspace(view.study,view.tab) + (error ? '<section class="container">' + error + '</section>' : '')
     : `<section class="container workspace">${error || '<p role="status">Loading study…</p>'}<a class="button outline" href="#library">Study library</a></section>`;
+  if (view.study && view.tab === 'findings' && main.querySelector('#focus-group')) {
+    void loadFocusSuggestions(view.study);
+  }
 }
 
 async function refreshRoute() {
@@ -425,6 +623,25 @@ document.addEventListener('click',event => {
   if (action === 'close-dialog') { dialog.close(); return; }
   const {study} = route();
   if (!study) return;
+  if (action === 'copy-test-link') { void copyTestLink(study); return; }
+  if (action === 'refresh-human') { void refreshHuman(study); return; }
+  if (action === 'focus-target') {
+    focusState(study).target = trigger.dataset.target;
+    redrawFocusGroup(study.id);
+    main.querySelector(`[data-action="focus-target"][data-target="${CSS.escape(trigger.dataset.target)}"]`)?.focus();
+    return;
+  }
+  if (action === 'focus-suggestion') {
+    const question = focusQuestions(study)[Number(trigger.dataset.index)];
+    const field = main.querySelector('#focus-question');
+    if (question && field) {
+      focusState(study).question = question;
+      field.value = question;
+      field.focus();
+    }
+    return;
+  }
+  if (action === 'retry-focus-suggestions') { void loadFocusSuggestions(study, true); return; }
   if (action === 'choose-image') { imageTarget = study; imageInput.value = ''; imageInput.click(); }
   else if (action === 'remove-image') { study.image = null; render(); main.querySelector('.drop-zone')?.focus(); }
   else if (action === 'edit-persona') openEditor(study,trigger.dataset.id,trigger);
@@ -438,6 +655,11 @@ document.addEventListener('click',event => {
   else if (action === 'open-response') openResponse(study,Number(trigger.dataset.index),trigger);
 });
 document.addEventListener('input',event => {
+  if (event.target.id === 'focus-question') {
+    const {study} = route();
+    if (study) focusState(study).question = event.target.value;
+    return;
+  }
   if (event.target.form?.id !== 'brief-form') return;
   const study = route().study;
   const {name,value} = event.target;
@@ -447,6 +669,12 @@ document.addEventListener('input',event => {
   if (name === 'intent' && value.trim()) formError('intent','');
 });
 document.addEventListener('submit',event => {
+  if (event.target.id === 'focus-group-form') {
+    event.preventDefault();
+    const {study} = route();
+    if (study) void sendFocusQuestion(study);
+    return;
+  }
   if (!['brief-form','persona-form'].includes(event.target.id)) return;
   event.preventDefault();
   const {study} = route();

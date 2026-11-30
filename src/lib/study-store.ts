@@ -1,8 +1,14 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { getFirebaseAdmin } from "@/lib/firebase-admin";
-import { GeminiStageError, PipelineError, requireGeminiConfig, runStudyPipeline } from "@/lib/ai-pipeline";
-import type { FullStudyReport, GeminiDiagnostic, ImageExtraction, PersonaEvaluationResult, SavedStudy, StudyBrief } from "@/types/study";
+import {
+  GeminiStageError, PipelineError, generateFocusGroupQuestions, generateFocusGroupReplies,
+  requireGeminiConfig, runStudyPipeline, synthesizeHumanComparison,
+} from "@/lib/ai-pipeline";
+import type {
+  FocusGroupTurn, FullStudyReport, GeminiDiagnostic, HumanRatingSummary, HumanResponse, ImageExtraction,
+  PersonaEvaluationResult, PublicStudy, SavedStudy, StudyBrief,
+} from "@/types/study";
 
 export class StudyError extends Error {
   constructor(message: string, readonly status: number) {
@@ -18,7 +24,27 @@ type StudyDocument = Omit<SavedStudy, "id"> & {
   extraction?: ImageExtraction | null;
   checkpoints?: PersonaEvaluationResult[];
   runModel?: string;
+  humanTotals?: HumanTotals;
+  humanComparisonReportAt?: string | null;
+  focusSuggestionsReportAt?: string;
 };
+
+type HumanTotals = { count: number; clarity: number; appeal: number; credibility: number };
+const emptyHumanTotals = { count: 0, clarity: 0, appeal: 0, credibility: 0 };
+
+function humanRatings(totals: HumanTotals): HumanRatingSummary {
+  const average = (sum: number) => totals.count ? sum / totals.count : 0;
+  return {
+    participant_count: totals.count, avg_clarity: average(totals.clarity),
+    avg_appeal: average(totals.appeal), avg_credibility: average(totals.credibility),
+  };
+}
+
+function comparisonIsCurrent(study: StudyDocument) {
+  return !!study.humanComparison &&
+    study.humanComparison.participant_count === study.humanTotals?.count &&
+    study.humanComparisonReportAt === (study.report?.generated_at ?? null);
+}
 
 function firestore() {
   if (process.env.FIRESTORE_EMULATOR_HOST) {
@@ -48,14 +74,20 @@ async function fire<T>(operation: () => Promise<T>): Promise<T> {
 }
 
 function present(id: string, data: StudyDocument): SavedStudy {
-  const { lease, extraction, checkpoints, runModel, ...study } = data;
+  const { lease, extraction, checkpoints, runModel, humanTotals, humanComparisonReportAt,
+    focusSuggestionsReportAt, suggested_followup_questions, ...study } = data;
+  const suggestions = suggested_followup_questions && focusSuggestionsReportAt === data.report?.generated_at
+    ? { suggested_followup_questions } : {};
+  const human = humanTotals ? {
+    humanRatings: humanRatings(humanTotals), humanComparisonCurrent: comparisonIsCurrent(data),
+  } : {};
   if (study.status === "running" && (!lease || lease.expiresAt <= Date.now())) {
     return {
-      ...study, id, status: "failed", stage: null,
+      ...study, ...human, ...suggestions, id, status: "failed", stage: null,
       error: "This run was interrupted. Retry to resume from its saved progress.",
     };
   }
-  return { ...study, id };
+  return { ...study, ...human, ...suggestions, id };
 }
 
 export function parseStudyImage(imageDataUrl: string) {
@@ -114,6 +146,141 @@ export async function getStudy(id: string) {
     if (!doc.exists) throw new StudyError("Study not found.", 404);
     return present(doc.id, doc.data() as StudyDocument);
   });
+}
+
+export async function getPublicStudy(id: string): Promise<PublicStudy> {
+  return fire(async () => {
+    const db = firestore();
+    const [doc] = await db.getAll(db.collection("studies").doc(id), {
+      fieldMask: ["title", "productCategory", "imageDataUrl"],
+    });
+    if (!doc.exists) throw new StudyError("Study not found.", 404);
+    const data = doc.data() as Pick<StudyBrief, "title" | "productCategory" | "imageDataUrl">;
+    return { id, study_name: data.title, product_category: data.productCategory, image_data_url: data.imageDataUrl };
+  });
+}
+
+export async function saveHumanResponse(response: HumanResponse) {
+  const db = firestore();
+  const study = db.collection("studies").doc(response.study_id);
+  const entry = study.collection("human_responses").doc(response.id);
+  await fire(() => db.runTransaction(async (tx) => {
+    const [parent, existing] = await tx.getAll(study, entry);
+    if (!parent.exists) throw new StudyError("Study not found.", 404);
+    if (existing.exists) return; // A retry after a lost response must not inflate the totals.
+    const totals = (parent.data() as StudyDocument).humanTotals ?? emptyHumanTotals;
+    const count = totals.count + 1;
+    tx.create(entry, { ...response, sequence: count });
+    tx.update(study, { humanTotals: {
+      count, clarity: totals.clarity + response.clarity_score, appeal: totals.appeal + response.appeal_score,
+      credibility: totals.credibility + response.credibility_score,
+    } });
+  }));
+}
+
+export async function refreshHumanComparison(id: string) {
+  const db = firestore();
+  const ref = db.collection("studies").doc(id);
+  const snapshot = await fire(() => ref.get());
+  if (!snapshot.exists) throw new StudyError("Study not found.", 404);
+  const study = snapshot.data() as StudyDocument;
+  if (!study.humanTotals?.count || comparisonIsCurrent(study)) return present(id, study);
+  const ratings = humanRatings(study.humanTotals);
+  const reportAt = study.report?.generated_at ?? null;
+  const entries = await fire(() => ref.collection("human_responses")
+    .where("sequence", "<=", ratings.participant_count).orderBy("sequence", "desc").limit(100).get());
+  const simulated = study.report?.persona_results.filter(result => result.status === "completed") ?? [];
+  const summary = await synthesizeHumanComparison(ratings, entries.docs.map(doc => doc.data() as HumanResponse), simulated);
+
+  return fire(() => db.runTransaction(async (tx) => {
+    const current = (await tx.get(ref)).data() as StudyDocument | undefined;
+    if (!current) throw new StudyError("Study not found.", 404);
+    if (current.humanTotals?.count !== ratings.participant_count ||
+        (current.report?.generated_at ?? null) !== reportAt || comparisonIsCurrent(current)) {
+      return present(id, current);
+    }
+    tx.update(ref, { humanComparison: summary, humanComparisonReportAt: reportAt });
+    return present(id, { ...current, humanComparison: summary, humanComparisonReportAt: reportAt });
+  }));
+}
+
+const focusGroupMaxBytes = 40 * 1024;
+
+function focusPanel(study: StudyDocument | undefined) {
+  if (!study) throw new StudyError("Study not found.", 404);
+  const report = study.report;
+  const completed = report?.persona_results.filter(result => result.status === "completed") ?? [];
+  if (!report || !completed.length) throw new StudyError("Complete at least one shopper evaluation before starting a focus group.", 409);
+  if (study.status === "running" && study.lease && study.lease.expiresAt > Date.now()) {
+    throw new StudyError("Wait for the study run to finish before opening the focus group.", 409);
+  }
+  return { study, report, completed };
+}
+
+function blindFounderText(intent: string) {
+  const phrase = intent.trim().split(/\s+/).map(word => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+");
+  if (!phrase) return (text: string) => text;
+  const pattern = new RegExp("(?<![\\p{L}\\p{N}])" + phrase + "(?![\\p{L}\\p{N}])", "giu");
+  return (text: string) => text.replace(pattern, "[withheld]");
+}
+
+export async function focusGroupSuggestions(id: string) {
+  const db = firestore();
+  const ref = db.collection("studies").doc(id);
+  const { study, report, completed } = focusPanel((await fire(() => ref.get())).data() as StudyDocument | undefined);
+  if (study.focusSuggestionsReportAt === report.generated_at && study.suggested_followup_questions) {
+    return study.suggested_followup_questions;
+  }
+  const questions = await generateFocusGroupQuestions(completed, blindFounderText(study.intendedMessage));
+  return fire(() => db.runTransaction(async (tx) => {
+    const current = focusPanel((await tx.get(ref)).data() as StudyDocument | undefined);
+    if (current.report.generated_at !== report.generated_at) {
+      throw new StudyError("The simulated panel changed. Reload the suggestions and try again.", 409);
+    }
+    if (current.study.focusSuggestionsReportAt === report.generated_at && current.study.suggested_followup_questions) {
+      return current.study.suggested_followup_questions;
+    }
+    tx.update(ref, { suggested_followup_questions: questions, focusSuggestionsReportAt: report.generated_at });
+    return questions;
+  }));
+}
+
+export async function askFocusGroup(id: string, question: string, target: string) {
+  const db = firestore();
+  const ref = db.collection("studies").doc(id);
+  const { study, report, completed } = focusPanel((await fire(() => ref.get())).data() as StudyDocument | undefined);
+  const turns = study.focus_group_turns ?? [];
+  const selected = target === "all" ? completed : completed.filter(result => result.persona_id === target);
+  if (!selected.length) throw new StudyError("Select a shopper with a completed evaluation.", 400);
+  if (Buffer.byteLength(JSON.stringify(turns)) >= focusGroupMaxBytes) {
+    throw new StudyError("This study's saved focus group has reached its storage limit.", 409);
+  }
+  const shoppers = selected.map(evaluation => {
+    const profile = study.personas.find(persona => persona.id === evaluation.persona_id);
+    if (!profile) throw new StudyError("The saved shopper profile is missing.", 409);
+    return { profile, evaluation };
+  });
+  const replies = await generateFocusGroupReplies({
+    image: parseStudyImage(study.imageDataUrl), extraction: report.extraction,
+    shoppers, question, history: turns, blindText: blindFounderText(study.intendedMessage),
+  });
+  const turn: FocusGroupTurn = {
+    id: randomUUID(), created_at: new Date().toISOString(), question, target, replies,
+    target_label: target === "all" ? `All ${selected.length} ${selected.length === 1 ? "Shopper" : "Shoppers"}` : selected[0].persona_name,
+  };
+  const updated = [...turns, turn];
+  if (Buffer.byteLength(JSON.stringify(updated)) > focusGroupMaxBytes) {
+    throw new StudyError("This exchange would exceed the study's focus group storage limit.", 409);
+  }
+  return fire(() => db.runTransaction(async (tx) => {
+    const current = focusPanel((await tx.get(ref)).data() as StudyDocument | undefined);
+    if (current.report.generated_at !== report.generated_at ||
+        (current.study.focus_group_turns?.length ?? 0) !== turns.length) {
+      throw new StudyError("The panel or conversation changed. Reload the findings before sending this question again.", 409);
+    }
+    tx.update(ref, { focus_group_turns: updated });
+    return updated;
+  }));
 }
 
 type Failure = Partial<GeminiDiagnostic> & {
