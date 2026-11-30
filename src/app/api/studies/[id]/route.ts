@@ -1,0 +1,9 @@
+import { studyId, studyResponse } from "@/lib/study-api";
+import { getStudy } from "@/lib/study-store";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  return studyResponse(async () => getStudy(studyId((await params).id)));
+}
