@@ -23,7 +23,7 @@ function object(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
-export async function studyBody(request: Request) {
+export async function studyBody(request: Request, maxBytes = maxImageDataUrlBytes + 64 * 1024) {
   if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
     throw new StudyError("Send Content-Type: application/json.", 415);
   }
@@ -36,9 +36,9 @@ export async function studyBody(request: Request) {
         const { done, value } = await reader.read();
         if (done) break;
         size += value.byteLength;
-        if (size > maxImageDataUrlBytes + 64 * 1024) {
+        if (size > maxBytes) {
           await reader.cancel().catch(() => undefined);
-          throw new StudyError("Study request is too large. Choose a smaller image.", 413);
+          throw new StudyError("Request body is too large.", 413);
         }
         chunks.push(value);
       }
@@ -55,7 +55,7 @@ export async function studyBody(request: Request) {
   return object(parsed);
 }
 
-function field(data: Record<string, unknown>, key: string, limit: number) {
+export function field(data: Record<string, unknown>, key: string, limit: number) {
   const value = data[key];
   if (typeof value !== "string" || !value.trim() || value.length > limit) {
     throw new StudyError(key + " must be a nonempty string of at most " + limit + " characters.", 400);

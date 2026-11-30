@@ -76,4 +76,63 @@ export interface SavedStudy extends StudyBrief {
   evaluatedCount: number;
   report: FullStudyReport | null;
   error: string | null;
+  humanRatings?: HumanRatingSummary;
+  humanComparison?: HumanComparisonSummary;
+  humanComparisonCurrent?: boolean;
+  focus_group_turns?: FocusGroupTurn[];
+  suggested_followup_questions?: string[];
+}
+
+export interface FocusGroupReply {
+  persona_id: string;
+  persona_name: string;
+  response: string;
+  visual_cue_referenced?: string;
+}
+
+export interface FocusGroupTurn {
+  id: string;
+  created_at: string;
+  target: "all" | string;
+  target_label: string;
+  question: string;
+  replies: FocusGroupReply[];
+}
+
+export interface PublicStudy {
+  id: string;
+  study_name: string;
+  product_category: string;
+  image_data_url: string;
+}
+
+export interface HumanRatingsInput {
+  first_impression: string;
+  clarity_score: number;
+  appeal_score: number;
+  credibility_score: number;
+  score_reason?: string;
+}
+
+export interface HumanResponse extends HumanRatingsInput {
+  id: string;
+  study_id: string;
+  created_at: string;
+  followup_question: string;
+  followup_answer: string;
+}
+
+export interface HumanRatingSummary {
+  participant_count: number;
+  avg_clarity: number;
+  avg_appeal: number;
+  avg_credibility: number;
+}
+
+export interface HumanComparisonSummary extends HumanRatingSummary {
+  themes: { theme: string; count: number; sample_quote: string }[];
+  themed_response_count: number;
+  ai_vs_human_agreements: string[];
+  ai_vs_human_differences: string[];
+  synthesized_at: string;
 }
