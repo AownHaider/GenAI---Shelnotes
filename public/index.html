@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f9f9f7">
+  <meta name="description" content="A packaging research workspace to explore how five simulated shoppers read your design.">
+  <title>Shelfnotes — A fresh perspective</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="minimal.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#home" aria-label="Shelfnotes home"><span class="brand-icon" aria-hidden="true"><i></i><i></i></span>shelfnotes<span class="brand-period">.</span></a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="#home" data-nav="home">Overview</a>
+        <a href="#library" data-nav="library">Study library</a>
+      </nav>
+      <button type="button" class="button dark top-new" data-action="new-study"><span aria-hidden="true">+</span> New study</button>
+    </div>
+  </header>
+  <main id="main" tabindex="-1"></main>
+  <footer class="site-footer"><span class="footer-word">shelfnotes.</span><span>AI-simulated shopper feedback</span></footer>
+  <dialog id="detail-dialog" aria-labelledby="dialog-heading"></dialog>
+  <input type="file" id="image-input" accept="image/png,image/jpeg,image/webp" hidden>
+  <div id="announcement" class="sr-only" aria-live="polite"></div>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>
