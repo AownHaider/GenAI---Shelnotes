@@ -64,12 +64,50 @@ export interface StudyBrief {
   title: string;
   productCategory: string;
   intendedMessage: string;
+  target_shopper?: string;
   imageDataUrl: string;
   personas: PersonaInput[];
+  designs?: DesignInput[];
+}
+
+export type VariantId = "A" | "B" | "C";
+export interface DesignInput { id: VariantId; label: string; image_data_url: string }
+
+export interface StudyVariant extends DesignInput {
+  status: SavedStudy["status"];
+  extraction?: ImageExtraction;
+  persona_evaluations?: PersonaEvaluationResult[];
+  synthesis?: StudyComparison;
+  human_comparison?: HumanComparisonSummary;
+  report: FullStudyReport | null;
+  humanRatings?: HumanRatingSummary;
+  humanComparisonCurrent?: boolean;
+  error: string | null;
+  stage: SavedStudy["stage"];
+  evaluatedCount: number;
+}
+
+export interface PersonaVote {
+  persona_id: string;
+  persona_name: string;
+  winning_variant_id: VariantId;
+  reason: string;
+  tradeoff_noted: string;
+}
+
+export interface MultiDesignComparison {
+  winner_variant_id: VariantId;
+  vote_counts: Record<string, number>;
+  persona_votes: PersonaVote[];
+  executive_verdict: string;
+  when_each_wins: string[];
+  tied_variant_ids?: VariantId[];
 }
 
 export interface SavedStudy extends StudyBrief {
   id: string;
+  owner_uid?: string;
+  owner_email?: string;
   createdAt: string;
   status: "pending" | "running" | "completed" | "partial" | "failed";
   stage: "extraction" | "personas" | "synthesis" | null;
@@ -81,6 +119,8 @@ export interface SavedStudy extends StudyBrief {
   humanComparisonCurrent?: boolean;
   focus_group_turns?: FocusGroupTurn[];
   suggested_followup_questions?: string[];
+  variants?: StudyVariant[];
+  multi_design_comparison?: MultiDesignComparison;
 }
 
 export interface FocusGroupReply {
@@ -100,7 +140,8 @@ export interface FocusGroupTurn {
 }
 
 export interface PublicStudy {
-  id: string;
+  variant_id: VariantId;
+  variant_label: string;
   study_name: string;
   product_category: string;
   image_data_url: string;
@@ -120,6 +161,7 @@ export interface HumanResponse extends HumanRatingsInput {
   created_at: string;
   followup_question: string;
   followup_answer: string;
+  variant_id?: VariantId; // Earlier responses without this field belong to Design A.
 }
 
 export interface HumanRatingSummary {
@@ -135,4 +177,23 @@ export interface HumanComparisonSummary extends HumanRatingSummary {
   ai_vs_human_agreements: string[];
   ai_vs_human_differences: string[];
   synthesized_at: string;
+}
+
+export interface TelemetryEntry {
+  id: string;
+  created_at: string;
+  study_id: string;
+  study_name: string;
+  operation: "study_run" | "retry_run" | "focus_group" | "human_followup" | "human_comparison";
+  status: "completed" | "partial" | "failed";
+  primary_model: string;
+  models_used: string[];
+  fallback_triggered: boolean;
+  retry_attempts: number;
+  latency_ms: number;
+  error_summary?: string;
+  primary_calls: number;
+  fallback_calls: number;
+  stage: string;
+  variant_id?: VariantId;
 }

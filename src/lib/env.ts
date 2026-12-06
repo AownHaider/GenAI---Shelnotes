@@ -1,6 +1,20 @@
 import "server-only";
 import { createPrivateKey } from "node:crypto";
 
+export function getFirebaseWebConfig() {
+  // Read by key so Next.js does not inline these values into a build artifact.
+  const read = (key: string) => process.env[key]?.trim() || null;
+  const apiKey = read("NEXT_PUBLIC_FIREBASE_API_KEY");
+  const authDomain = read("NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN");
+  const projectId = read("NEXT_PUBLIC_FIREBASE_PROJECT_ID");
+  const appId = read("NEXT_PUBLIC_FIREBASE_APP_ID");
+  const adminProject = read("FIREBASE_PROJECT_ID");
+  return {
+    configured: !!(apiKey && authDomain && projectId && appId && projectId === adminProject),
+    apiKey, authDomain, projectId, appId,
+  };
+}
+
 export type ServerEnv = {
   gemini: { apiKey: string | undefined; model: string; fallbackModel: string };
   firebase: { projectId: string; clientEmail: string; privateKey: string } | null;

@@ -8,6 +8,7 @@
   <title>Shelfnotes — A fresh perspective</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="minimal.css">
+  <script src="report-export.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -18,8 +19,15 @@
       <nav class="site-nav" aria-label="Main navigation">
         <a href="#home" data-nav="home">Overview</a>
         <a href="#library" data-nav="library">Study library</a>
+        <a href="/owner">Owner Dashboard</a>
       </nav>
-      <button type="button" class="button dark top-new" data-action="new-study"><span aria-hidden="true">+</span> New study</button>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <button type="button" class="button dark top-new" data-action="new-study" hidden><span aria-hidden="true">+</span> New study</button>
+        <div id="auth-session" hidden style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span id="auth-identity" class="field-note" style="max-width:23ch;overflow-wrap:anywhere"></span>
+          <button type="button" class="button outline" data-action="sign-out">Sign Out</button>
+        </div>
+      </div>
     </div>
   </header>
   <main id="main" tabindex="-1"></main>
