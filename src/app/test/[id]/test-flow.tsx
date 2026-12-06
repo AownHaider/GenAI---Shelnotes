@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { PublicStudy } from "@/types/study";
+import type { PublicStudy, VariantId } from "@/types/study";
 
 type Step = "intro" | "exposure" | "impression" | "ratings" | "thanks";
 const exposureMs = 5000;
@@ -26,8 +26,9 @@ function post<T>(url: string, body: object) {
   });
 }
 
-export default function TestFlow({ id }: { id: string }) {
+export default function TestFlow({ id, variant }: { id: string; variant: VariantId }) {
   const endpoint = "/api/public/studies/" + encodeURIComponent(id);
+  const query = "?variant=" + variant;
   const [study, setStudy] = useState<PublicStudy>();
   const [loading, setLoading] = useState(true);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -46,14 +47,14 @@ export default function TestFlow({ id }: { id: string }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    jsonRequest<PublicStudy>(endpoint, { signal: controller.signal })
+    jsonRequest<PublicStudy>(endpoint + query, { signal: controller.signal })
       .then(setStudy)
       .catch((error: unknown) => {
         if (!controller.signal.aborted) setError(error instanceof Error ? error.message : "Could not load the test.");
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [endpoint, loadAttempt]);
+  }, [endpoint, query, loadAttempt]);
 
   useEffect(() => { heading.current?.focus(); }, [step]);
 
@@ -114,12 +115,12 @@ export default function TestFlow({ id }: { id: string }) {
     const ratings = { firstImpression, ...scores, scoreReason };
     try {
       if (!question) {
-        const result = await post<{ question: string }>(endpoint + "/followup", ratings);
+        const result = await post<{ question: string }>(endpoint + "/followup" + query, ratings);
         setQuestion(result.question);
       } else {
         if (!answer.trim()) { setError("Answer the follow-up question before submitting."); return; }
         if (!submissionId.current) submissionId.current = crypto.randomUUID();
-        await post(endpoint + "/responses", {
+        await post(endpoint + "/responses" + query, {
           ...ratings, submissionId: submissionId.current, followupQuestion: question, followupAnswer: answer,
         });
         setStep("thanks");

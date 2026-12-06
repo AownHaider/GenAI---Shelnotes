@@ -1,13 +1,17 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import type { DocumentReference, Transaction } from "firebase-admin/firestore";
 import { getFirebaseAdmin } from "@/lib/firebase-admin";
+import type { AuthenticatedUser } from "@/lib/auth-server";
 import {
-  GeminiStageError, PipelineError, generateFocusGroupQuestions, generateFocusGroupReplies,
-  requireGeminiConfig, runStudyPipeline, synthesizeHumanComparison,
+  GeminiStageError, PipelineError, evaluateMultiDesignComparison, generateFocusGroupQuestions, generateFocusGroupReplies, generateHumanFollowup,
+  blindFounderText, redactDiagnostic, requireGeminiConfig, runStudyPipeline, synthesizeHumanComparison, type GeminiAttemptObserver,
 } from "@/lib/ai-pipeline";
+import { getServerEnv } from "@/lib/env";
+import { computeOwnerMetrics, type MetricHuman, type MetricStudy, type OwnerLog } from "@/lib/owner-metrics";
 import type {
-  FocusGroupTurn, FullStudyReport, GeminiDiagnostic, HumanRatingSummary, HumanResponse, ImageExtraction,
-  PersonaEvaluationResult, PublicStudy, SavedStudy, StudyBrief,
+  FocusGroupTurn, FullStudyReport, GeminiDiagnostic, HumanRatingsInput, HumanRatingSummary, HumanResponse, ImageExtraction,
+  PersonaEvaluationResult, PublicStudy, SavedStudy, StudyBrief, StudyVariant, TelemetryEntry, VariantId,
 } from "@/types/study";
 
 export class StudyError extends Error {
@@ -27,7 +31,34 @@ type StudyDocument = Omit<SavedStudy, "id"> & {
   humanTotals?: HumanTotals;
   humanComparisonReportAt?: string | null;
   focusSuggestionsReportAt?: string;
+  variantLabels?: Partial<Record<VariantId, string>>;
+  comparisonVersions?: string;
+  variantLabel?: string;
+  variant_id?: VariantId;
+  deleting?: boolean;
+  deleteLease?: { token: string; expiresAt: number } | null;
 };
+
+function designRef(id: string, variant: VariantId = "A") {
+  const study = firestore().collection("studies").doc(id);
+  return variant === "A" ? study : study.collection("variants").doc(variant);
+}
+
+function requireStudyOwner(data: StudyDocument | undefined, uid?: string) {
+  if (!data) throw new StudyError("Study not found.", 404);
+  if (uid !== undefined && data.owner_uid !== uid) throw new StudyError("This study does not belong to your account.", 403);
+  return data;
+}
+
+function requireActiveStudy(data: StudyDocument | undefined, uid?: string) {
+  data = requireStudyOwner(data, uid);
+  if (data.deleting) throw new StudyError("Study deletion is in progress. Return to the Library.", 409);
+  return data;
+}
+
+async function requireActiveRoot(tx: Transaction, id: string, variant: VariantId, uid?: string) {
+  if (variant !== "A") requireActiveStudy((await tx.get(designRef(id))).data() as StudyDocument | undefined, uid);
+}
 
 type HumanTotals = { count: number; clarity: number; appeal: number; credibility: number };
 const emptyHumanTotals = { count: 0, clarity: 0, appeal: 0, credibility: 0 };
@@ -73,9 +104,79 @@ async function fire<T>(operation: () => Promise<T>): Promise<T> {
   }
 }
 
+type TelemetryOutcome = Pick<TelemetryEntry, "status" | "error_summary"> & { stage?: string };
+
+function publicDiagnostic(message: string) {
+  return redactDiagnostic(message.split(" Response excerpt:")[0], 400);
+}
+
+async function recordOperation<T>(
+  study: { id: string; title: string; variant?: VariantId },
+  operation: TelemetryEntry["operation"],
+  stage: string,
+  execute: (observe: GeminiAttemptObserver) => Promise<T>,
+  model = getServerEnv().gemini.model,
+  outcome: (value: T) => TelemetryOutcome = () => ({ status: "completed" }),
+): Promise<T> {
+  const start = performance.now();
+  const models = new Set<string>();
+  let primaryCalls = 0;
+  let fallbackCalls = 0;
+  let retries = 0;
+  let latestStage = stage;
+  let fallbackStage: string | undefined;
+  let result: TelemetryOutcome = { status: "failed" };
+  try {
+    const value = await execute((used, kind, calledStage) => {
+      models.add(used);
+      latestStage = calledStage;
+      if (kind === "fallback") {
+        fallbackCalls++;
+        fallbackStage = calledStage;
+      }
+      else primaryCalls++;
+      if (kind === "retry") retries++;
+    });
+    result = outcome(value);
+    return value;
+  } catch (error) {
+    result = {
+      status: "failed",
+      error_summary: error instanceof GeminiStageError
+        ? `Gemini failed${error.diagnostic.provider_status === null ? "" : ` (HTTP ${error.diagnostic.provider_status})`}. ` +
+          publicDiagnostic(error.diagnostic.provider_message)
+        : error instanceof Error ? publicDiagnostic(error.message) : "Operation failed.",
+      ...(error instanceof GeminiStageError ? { stage: error.stage } : {}),
+    };
+    throw error;
+  } finally {
+    const id = randomUUID();
+    const entry: TelemetryEntry = {
+      id, created_at: new Date().toISOString(), study_id: study.id, study_name: study.title, operation,
+      status: result.status, primary_model: model, models_used: [...models],
+      fallback_triggered: fallbackCalls > 0, retry_attempts: retries,
+      primary_calls: primaryCalls, fallback_calls: fallbackCalls,
+      stage: result.stage ?? (result.status === "completed" ? fallbackStage : undefined) ?? latestStage,
+      latency_ms: Math.round(performance.now() - start),
+      ...(study.variant ? { variant_id: study.variant } : {}),
+      ...(result.error_summary ? { error_summary: publicDiagnostic(result.error_summary) } : {}),
+    };
+    try {
+      const db = firestore();
+      await db.runTransaction(async tx => {
+        const root = (await tx.get(designRef(study.id))).data();
+        if (root && !root.deleting) tx.create(db.collection("telemetry_logs").doc(id), entry);
+      });
+    } catch {
+      console.warn("ShelfNotes could not save operation telemetry.", { operation });
+    }
+  }
+}
+
 function present(id: string, data: StudyDocument): SavedStudy {
   const { lease, extraction, checkpoints, runModel, humanTotals, humanComparisonReportAt,
-    focusSuggestionsReportAt, suggested_followup_questions, ...study } = data;
+    focusSuggestionsReportAt, suggested_followup_questions, variantLabels, comparisonVersions, variantLabel,
+    variant_id, deleting, deleteLease, ...study } = data;
   const suggestions = suggested_followup_questions && focusSuggestionsReportAt === data.report?.generated_at
     ? { suggested_followup_questions } : {};
   const human = humanTotals ? {
@@ -107,70 +208,302 @@ export function parseStudyImage(imageDataUrl: string) {
   return { imageBase64, mimeType };
 }
 
-export async function createStudy(brief: StudyBrief, id: string) {
+export async function createStudy(brief: StudyBrief, id: string, user: AuthenticatedUser) {
+  const { designs, ...base } = brief;
   parseStudyImage(brief.imageDataUrl);
+  for (const design of designs ?? []) {
+    if (designs!.length > 1 && Buffer.byteLength(design.image_data_url) > 240 * 1024) {
+      throw new StudyError("Compress each design to 240 KiB or less before creating a comparison.", 413);
+    }
+    parseStudyImage(design.image_data_url);
+  }
   const db = firestore();
   const ref = db.collection("studies").doc(id);
+  const owner = { owner_uid: user.uid, ...(user.email ? { owner_email: user.email } : {}) };
+  const variantLabels = designs && (designs.length > 1 || designs[0].label !== "Design A")
+    ? Object.fromEntries(designs.map(design => [design.id, design.label])) : undefined;
   const data: StudyDocument = {
-    ...brief, createdAt: new Date().toISOString(), status: "pending", stage: null,
+    ...base, ...owner, ...(variantLabels ? { variantLabels } : {}),
+    createdAt: new Date().toISOString(), status: "pending", stage: null,
     evaluatedCount: 0, report: null, error: null,
   };
-  return fire(() => db.runTransaction(async (tx) => {
+  await fire(() => db.runTransaction(async (tx) => {
     const existing = await tx.get(ref);
     if (existing.exists) {
-      const saved = existing.data() as StudyDocument;
+      const saved = requireActiveStudy(existing.data() as StudyDocument, user.uid);
       if (saved.title !== brief.title || saved.productCategory !== brief.productCategory ||
           saved.intendedMessage !== brief.intendedMessage || saved.imageDataUrl !== brief.imageDataUrl ||
+          (saved.target_shopper ?? "") !== (brief.target_shopper ?? "") ||
+          (["A", "B", "C"] as const).some(key => saved.variantLabels?.[key] !== variantLabels?.[key]) ||
           saved.personas.some((persona, i) => Object.entries(persona).some(
             ([key, value]) => brief.personas[i][key as keyof typeof persona] !== value,
           ))) {
         throw new StudyError("This study ID is already in use. Start a new study for the changed brief.", 409);
       }
-      return present(ref.id, saved);
+      for (const design of designs?.slice(1) ?? []) {
+        const previous = await tx.get(ref.collection("variants").doc(design.id));
+        if (previous.data()?.imageDataUrl !== design.image_data_url) {
+          throw new StudyError("This study ID already has different packaging designs.", 409);
+        }
+      }
+      return;
     }
     tx.create(ref, data);
-    return present(ref.id, data);
+    for (const design of designs?.slice(1) ?? []) {
+      tx.create(ref.collection("variants").doc(design.id), {
+        ...base, ...owner, imageDataUrl: design.image_data_url, createdAt: data.createdAt,
+        status: "pending", stage: null, evaluatedCount: 0, report: null, error: null,
+        variant_id: design.id, variantLabel: design.label,
+      });
+    }
   }));
+  return getStudy(id, user.uid);
 }
 
-export async function listStudies() {
+export async function listStudies(uid: string) {
   return fire(async () => {
-    const snapshot = await firestore().collection("studies").orderBy("createdAt", "desc").get();
-    return snapshot.docs.map((doc) => present(doc.id, doc.data() as StudyDocument));
+    const db = firestore();
+    const snapshot = await db.collection("studies").where("owner_uid", "==", uid).get();
+    const owned = snapshot.docs.sort((a, b) => String(b.get("createdAt")).localeCompare(String(a.get("createdAt"))));
+    return Promise.all(owned.map(async doc => {
+      const data = doc.data() as StudyDocument;
+      const study = present(doc.id, data);
+      const ids = (["B", "C"] as const).filter(key => data.variantLabels?.[key]);
+      if (!ids.length) return study;
+      const children = await db.getAll(...ids.map(key => designRef(doc.id, key)), {
+        fieldMask: ["status", "lease.expiresAt", "report.generated_at", "report.completed_count"],
+      });
+      const reports = [data, ...children.map(child => child.data() as StudyDocument | undefined)];
+      const status = combinedDesignStatus(reports.map(item => ({
+        report: item?.report ?? null, status: item ? present(doc.id, item).status : "pending",
+      })), data.comparisonVersions === reports.map(item => item?.report?.generated_at ?? "").join("|"));
+      return { ...study, status };
+    }));
   });
 }
 
-export async function getStudy(id: string) {
+export async function getOwnerMetrics() {
+  return fire(async () => {
+    const db = firestore();
+    const [studyDocs, humanDocs, telemetryDocs, errorDocs] = await Promise.all([
+      db.collection("studies").select("title", "createdAt", "productCategory", "status", "lease.expiresAt",
+        "report.extraction", "report.persona_results", "report.models_attempted", "report.generated_at",
+        "focus_group_turns", "variantLabels", "comparisonVersions", "owner_email", "owner_uid").get(),
+      db.collectionGroup("human_responses").select("study_id", "variant_id", "clarity_score", "appeal_score", "credibility_score").get(),
+      db.collection("telemetry_logs").get(),
+      db.collection("run_logs").orderBy("createdAt", "desc").limit(25)
+        .select("createdAt", "studyId", "stage", "model", "message", "provider_message").get(),
+    ]);
+    const studies = await Promise.all(studyDocs.docs.map(async doc => {
+      const data = doc.data() as StudyDocument;
+      const keys = (["B", "C"] as const).filter(key => data.variantLabels?.[key]);
+      const children = keys.length ? await db.getAll(...keys.map(key => designRef(doc.id, key)), {
+        fieldMask: ["status", "lease.expiresAt", "report.extraction", "report.persona_results",
+          "report.models_attempted", "report.generated_at", "report.completed_count"],
+      }) : [];
+      const variants = keys.length ? [
+        {id:"A" as const, status:present(doc.id, data).status, report:data.report},
+        ...children.map((child, index) => {
+          const saved = child.data() as StudyDocument | undefined;
+          return {id:keys[index], status:saved ? present(doc.id, saved).status : "pending", report:saved?.report ?? null} as const;
+        }),
+      ] : undefined;
+      return {
+        id: doc.id, title: data.title, createdAt: data.createdAt,
+        ownerEmail: data.owner_email ?? (data.owner_uid ? "Email not available" : "Legacy (unassigned)"),
+        category: data.productCategory, status: variants
+          ? combinedDesignStatus(variants, data.comparisonVersions === variants.map(variant => variant.report?.generated_at ?? "").join("|"))
+          : present(doc.id, data).status,
+        report: data.report, focus_group_turns: data.focus_group_turns,
+        variants,
+      } satisfies MetricStudy;
+    }));
+    const names = new Map(studies.map(study => [study.id, study.title]));
+    const humans = humanDocs.docs.map(doc => doc.data() as MetricHuman).filter(response => names.has(response.study_id));
+    const telemetry = telemetryDocs.docs.map(doc => doc.data() as TelemetryEntry).map(entry => ({
+      ...entry, ...(entry.error_summary ? { error_summary: publicDiagnostic(entry.error_summary) } : {}),
+    }));
+    const errors = errorDocs.docs.map(doc => {
+      const data = doc.data();
+      return {
+        created_at: data.createdAt, study_name: names.get(data.studyId) ?? "Unknown study",
+        stage: data.stage ?? "Run", model: data.model ?? "Unknown",
+        message: publicDiagnostic(data.message || data.provider_message || "Run step failed."),
+      } satisfies OwnerLog;
+    });
+    return computeOwnerMetrics(studies, humans, telemetry, errors);
+  });
+}
+
+export async function getStudy(id: string, uid: string) {
   return fire(async () => {
     const doc = await firestore().collection("studies").doc(id).get();
     if (!doc.exists) throw new StudyError("Study not found.", 404);
-    return present(doc.id, doc.data() as StudyDocument);
+    const data = requireActiveStudy(doc.data() as StudyDocument, uid);
+    const study = present(doc.id, data);
+    if (!data.variantLabels?.B) {
+      return data.variantLabels?.A ? { ...study, variants: await readDesigns(id, data) } : study;
+    }
+    const variants = await readDesigns(id, data);
+    const currentComparison = data.comparisonVersions === designVersions(variants) ? study.multi_design_comparison : undefined;
+    const { multi_design_comparison, ...base } = study;
+    return {
+      ...base, variants, status: combinedDesignStatus(variants, !!currentComparison),
+      ...(currentComparison ? { multi_design_comparison: currentComparison } : {}),
+    };
   });
 }
 
-export async function getPublicStudy(id: string): Promise<PublicStudy> {
+export async function deleteStudy(id: string, uid: string) {
+  const db = firestore();
+  const root = designRef(id);
+  const token = randomUUID();
+  await fire(() => db.runTransaction(async tx => {
+    const study = await tx.get(root);
+    const data = requireStudyOwner(study.data() as StudyDocument | undefined, uid);
+    const [b, c] = await tx.getAll(root.collection("variants").doc("B"), root.collection("variants").doc("C"));
+    const now = Date.now();
+    if (data.deleteLease && data.deleteLease.expiresAt > now) {
+      throw new StudyError("This study is already being deleted.", 409);
+    }
+    if (!data.deleting && [study, b, c].some(doc => {
+      const saved = doc.data() as StudyDocument | undefined;
+      return saved?.status === "running" && !!saved.lease && saved.lease.expiresAt > now;
+    })) throw new StudyError("Wait for the study run to finish before deleting it.", 409);
+    tx.update(root, { deleting: true, deleteLease: { token, expiresAt: now + leaseMs } });
+  }));
+
+  try {
+    await fire(async () => {
+      const variants = await root.collection("variants").listDocuments();
+      const related = await Promise.all([
+        ...[root, ...variants].map(ref => ref.collection("human_responses").listDocuments()),
+        db.collection("human_responses").where("study_id", "==", id).select().get().then(result => result.docs.map(doc => doc.ref)),
+        db.collection("human_responses").where("studyId", "==", id).select().get().then(result => result.docs.map(doc => doc.ref)),
+        db.collection("run_logs").where("studyId", "==", id).select().get().then(result => result.docs.map(doc => doc.ref)),
+        db.collection("run_logs").where("study_id", "==", id).select().get().then(result => result.docs.map(doc => doc.ref)),
+        db.collection("telemetry_logs").where("study_id", "==", id).select().get().then(result => result.docs.map(doc => doc.ref)),
+      ]);
+      const byPath = new Map<string, DocumentReference>();
+      for (const ref of [...related.flat(), ...variants]) byPath.set(ref.path, ref);
+      const docs = [...byPath.values()];
+      // Delete descendants first. Retaining the root on failure makes cleanup retryable.
+      for (let index = 0; index < docs.length; index += 400) {
+        const batch = db.batch();
+        for (const ref of docs.slice(index, index + 400)) batch.delete(ref);
+        await batch.commit();
+      }
+      await db.runTransaction(async tx => {
+        const data = requireStudyOwner((await tx.get(root)).data() as StudyDocument | undefined, uid);
+        if (data.deleteLease?.token !== token) throw new StudyError("Deletion was interrupted. Retry from the Library.", 409);
+        tx.delete(root);
+      });
+    });
+  } catch (error) {
+    await fire(() => db.runTransaction(async tx => {
+      const data = (await tx.get(root)).data() as StudyDocument | undefined;
+      if (data?.deleteLease?.token === token) tx.update(root, { deleteLease: null });
+    })).catch(() => undefined);
+    throw error;
+  }
+  return { ok: true, deletedId: id };
+}
+
+function combinedDesignStatus(variants: Pick<StudyVariant, "status" | "report">[], compared: boolean): SavedStudy["status"] {
+  if (variants.some(variant => variant.status === "running")) return "running";
+  if (variants.some(variant => variant.status === "pending")) return "pending";
+  if (variants.every(variant => variant.status === "completed") && compared) return "completed";
+  return variants.some(variant => variant.report?.completed_count ||
+    variant.report?.persona_results?.some(persona => persona.status === "completed")) ? "partial" : "failed";
+}
+
+async function readDesigns(id: string, data: StudyDocument): Promise<StudyVariant[]> {
+  const ids = (["A", "B", "C"] as const).filter(key => key === "A" || data.variantLabels?.[key]);
+  return Promise.all(ids.map(async variant => {
+    const snapshot = variant === "A" ? null : await designRef(id, variant).get();
+    const saved = variant === "A" ? data : snapshot?.data() as StudyDocument | undefined;
+    if (!saved) throw new StudyError("Design " + variant + " is unavailable.", 404);
+    requireStudyOwner(saved, data.owner_uid);
+    const view = present(id, saved);
+    const { report } = view;
+    return {
+      id: variant, label: data.variantLabels?.[variant] ?? "Design " + variant, image_data_url: view.imageDataUrl,
+      status: view.status, report, stage: view.stage, error: view.error, evaluatedCount: view.evaluatedCount,
+      ...(report ? { extraction: report.extraction, persona_evaluations: report.persona_results, synthesis: report.comparison } : {}),
+      ...(view.humanRatings ? { humanRatings: view.humanRatings, humanComparisonCurrent: view.humanComparisonCurrent } : {}),
+      ...(view.humanComparison ? { human_comparison: view.humanComparison } : {}),
+    };
+  }));
+}
+
+const designVersions = (variants: StudyVariant[]) => variants.map(variant => variant.report?.generated_at ?? "").join("|");
+
+export async function compareSavedDesigns(id: string, uid: string) {
+  const db = firestore();
+  const ref = designRef(id);
+  const snapshot = await fire(() => ref.get());
+  if (!snapshot.exists) throw new StudyError("Study not found.", 404);
+  const data = requireActiveStudy(snapshot.data() as StudyDocument, uid);
+  if (!data.variantLabels?.B) throw new StudyError("Upload at least two designs to compare them.", 409);
+  const variants = await fire(() => readDesigns(id, data));
+  const version = designVersions(variants);
+  if (data.comparisonVersions === version && data.multi_design_comparison) return getStudy(id, uid);
+  if (variants.some(variant => variant.status !== "completed" || !variant.extraction ||
+      data.personas.some(persona => !variant.persona_evaluations?.some(
+        result => result.persona_id === persona.id && result.status === "completed",
+      )))) throw new StudyError("Finish all five independent evaluations for every design before voting.", 409);
+  await recordOperation({ id, title: data.title }, "study_run", "variant-vote", async observe => {
+    const comparison = await evaluateMultiDesignComparison({
+      variants, images: variants.map(variant => ({ id: variant.id, image: parseStudyImage(variant.image_data_url) })),
+      personas: data.personas, intendedMessage: data.intendedMessage, target_shopper: data.target_shopper, onAttempt: observe,
+    });
+    await fire(() => db.runTransaction(async tx => {
+      const current = await tx.getAll(...variants.map(variant => designRef(id, variant.id)));
+      for (const doc of current) requireActiveStudy(doc.data() as StudyDocument | undefined, uid);
+      if (current.map(doc => doc.data()?.report?.generated_at ?? "").join("|") !== version ||
+          current.some(doc => doc.data()?.status !== "completed")) {
+        throw new StudyError("A design changed during voting. Refresh Findings and try again.", 409);
+      }
+      if (current[0].data()?.comparisonVersions !== version) {
+        tx.update(ref, { multi_design_comparison: comparison, comparisonVersions: version });
+      }
+    }));
+  });
+  return getStudy(id, uid);
+}
+
+export async function getPublicStudy(id: string, variant: VariantId = "A"): Promise<PublicStudy> {
   return fire(async () => {
     const db = firestore();
-    const [doc] = await db.getAll(db.collection("studies").doc(id), {
-      fieldMask: ["title", "productCategory", "imageDataUrl"],
+    const refs = variant === "A" ? [designRef(id)] : [designRef(id, variant), designRef(id)];
+    const [doc, root] = await db.getAll(...refs, {
+      fieldMask: ["title", "productCategory", "imageDataUrl", "deleting", variant === "A" ? "variantLabels.A" : "variantLabel"],
     });
-    if (!doc.exists) throw new StudyError("Study not found.", 404);
-    const data = doc.data() as Pick<StudyBrief, "title" | "productCategory" | "imageDataUrl">;
-    return { id, study_name: data.title, product_category: data.productCategory, image_data_url: data.imageDataUrl };
+    if (root) requireActiveStudy(root.data() as StudyDocument | undefined);
+    const data = requireActiveStudy(doc.data() as StudyDocument | undefined);
+    return { variant_id: variant, variant_label: data.variantLabels?.A ?? data.variantLabel ?? "Design " + variant,
+      study_name: data.title, product_category: data.productCategory, image_data_url: data.imageDataUrl };
   });
+}
+
+export async function runHumanFollowup(id: string, input: HumanRatingsInput, variant: VariantId = "A") {
+  const study = await getPublicStudy(id, variant);
+  return recordOperation({ id, title: study.study_name, variant }, "human_followup", "human-followup",
+    observe => generateHumanFollowup(input, observe));
 }
 
 export async function saveHumanResponse(response: HumanResponse) {
   const db = firestore();
-  const study = db.collection("studies").doc(response.study_id);
+  const study = designRef(response.study_id, response.variant_id);
   const entry = study.collection("human_responses").doc(response.id);
   await fire(() => db.runTransaction(async (tx) => {
+    await requireActiveRoot(tx, response.study_id, response.variant_id ?? "A");
     const [parent, existing] = await tx.getAll(study, entry);
-    if (!parent.exists) throw new StudyError("Study not found.", 404);
+    const saved = requireActiveStudy(parent.data() as StudyDocument | undefined);
     if (existing.exists) return; // A retry after a lost response must not inflate the totals.
-    const totals = (parent.data() as StudyDocument).humanTotals ?? emptyHumanTotals;
+    const totals = saved.humanTotals ?? emptyHumanTotals;
     const count = totals.count + 1;
-    tx.create(entry, { ...response, sequence: count });
+    tx.create(entry, { ...response, variant_id: response.variant_id ?? "A", sequence: count });
     tx.update(study, { humanTotals: {
       count, clarity: totals.clarity + response.clarity_score, appeal: totals.appeal + response.appeal_score,
       credibility: totals.credibility + response.credibility_score,
@@ -178,36 +511,43 @@ export async function saveHumanResponse(response: HumanResponse) {
   }));
 }
 
-export async function refreshHumanComparison(id: string) {
+export async function refreshHumanComparison(id: string, variant: VariantId = "A", uid?: string) {
   const db = firestore();
-  const ref = db.collection("studies").doc(id);
-  const snapshot = await fire(() => ref.get());
+  const ref = designRef(id, variant);
+  const snapshot = await fire(async () => {
+    if (variant !== "A" && uid !== undefined) {
+      requireActiveStudy((await designRef(id).get()).data() as StudyDocument | undefined, uid);
+    }
+    return ref.get();
+  });
   if (!snapshot.exists) throw new StudyError("Study not found.", 404);
-  const study = snapshot.data() as StudyDocument;
+  const study = requireActiveStudy(snapshot.data() as StudyDocument, uid);
   if (!study.humanTotals?.count || comparisonIsCurrent(study)) return present(id, study);
   const ratings = humanRatings(study.humanTotals);
   const reportAt = study.report?.generated_at ?? null;
   const entries = await fire(() => ref.collection("human_responses")
     .where("sequence", "<=", ratings.participant_count).orderBy("sequence", "desc").limit(100).get());
   const simulated = study.report?.persona_results.filter(result => result.status === "completed") ?? [];
-  const summary = await synthesizeHumanComparison(ratings, entries.docs.map(doc => doc.data() as HumanResponse), simulated);
+  return recordOperation({ id, title: study.title, variant }, "human_comparison", "human-comparison", async observe => {
+    const summary = await synthesizeHumanComparison(ratings, entries.docs.map(doc => doc.data() as HumanResponse), simulated, observe);
 
-  return fire(() => db.runTransaction(async (tx) => {
-    const current = (await tx.get(ref)).data() as StudyDocument | undefined;
-    if (!current) throw new StudyError("Study not found.", 404);
-    if (current.humanTotals?.count !== ratings.participant_count ||
-        (current.report?.generated_at ?? null) !== reportAt || comparisonIsCurrent(current)) {
-      return present(id, current);
-    }
-    tx.update(ref, { humanComparison: summary, humanComparisonReportAt: reportAt });
-    return present(id, { ...current, humanComparison: summary, humanComparisonReportAt: reportAt });
-  }));
+    return fire(() => db.runTransaction(async (tx) => {
+      await requireActiveRoot(tx, id, variant, uid);
+      const current = requireActiveStudy((await tx.get(ref)).data() as StudyDocument | undefined, uid);
+      if (current.humanTotals?.count !== ratings.participant_count ||
+          (current.report?.generated_at ?? null) !== reportAt || comparisonIsCurrent(current)) {
+        return present(id, current);
+      }
+      tx.update(ref, { humanComparison: summary, humanComparisonReportAt: reportAt });
+      return present(id, { ...current, humanComparison: summary, humanComparisonReportAt: reportAt });
+    }));
+  });
 }
 
 const focusGroupMaxBytes = 40 * 1024;
 
-function focusPanel(study: StudyDocument | undefined) {
-  if (!study) throw new StudyError("Study not found.", 404);
+function focusPanel(study: StudyDocument | undefined, uid: string) {
+  study = requireActiveStudy(study, uid);
   const report = study.report;
   const completed = report?.persona_results.filter(result => result.status === "completed") ?? [];
   if (!report || !completed.length) throw new StudyError("Complete at least one shopper evaluation before starting a focus group.", 409);
@@ -217,38 +557,36 @@ function focusPanel(study: StudyDocument | undefined) {
   return { study, report, completed };
 }
 
-function blindFounderText(intent: string) {
-  const phrase = intent.trim().split(/\s+/).map(word => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+");
-  if (!phrase) return (text: string) => text;
-  const pattern = new RegExp("(?<![\\p{L}\\p{N}])" + phrase + "(?![\\p{L}\\p{N}])", "giu");
-  return (text: string) => text.replace(pattern, "[withheld]");
-}
-
-export async function focusGroupSuggestions(id: string) {
+export async function focusGroupSuggestions(id: string, uid: string) {
   const db = firestore();
   const ref = db.collection("studies").doc(id);
-  const { study, report, completed } = focusPanel((await fire(() => ref.get())).data() as StudyDocument | undefined);
+  const { study, report, completed } = focusPanel((await fire(() => ref.get())).data() as StudyDocument | undefined, uid);
   if (study.focusSuggestionsReportAt === report.generated_at && study.suggested_followup_questions) {
     return study.suggested_followup_questions;
   }
-  const questions = await generateFocusGroupQuestions(completed, blindFounderText(study.intendedMessage));
-  return fire(() => db.runTransaction(async (tx) => {
-    const current = focusPanel((await tx.get(ref)).data() as StudyDocument | undefined);
-    if (current.report.generated_at !== report.generated_at) {
-      throw new StudyError("The simulated panel changed. Reload the suggestions and try again.", 409);
-    }
-    if (current.study.focusSuggestionsReportAt === report.generated_at && current.study.suggested_followup_questions) {
-      return current.study.suggested_followup_questions;
-    }
-    tx.update(ref, { suggested_followup_questions: questions, focusSuggestionsReportAt: report.generated_at });
-    return questions;
-  }));
+  return recordOperation({ id, title: study.title }, "focus_group", "focus-questions", async observe => {
+    const questions = await generateFocusGroupQuestions(completed, blindFounderText(study.intendedMessage), observe);
+    return fire(() => db.runTransaction(async (tx) => {
+      const current = focusPanel((await tx.get(ref)).data() as StudyDocument | undefined, uid);
+      if (current.report.generated_at !== report.generated_at) {
+        throw new StudyError("The simulated panel changed. Reload the suggestions and try again.", 409);
+      }
+      if (current.study.focusSuggestionsReportAt === report.generated_at && current.study.suggested_followup_questions) {
+        return current.study.suggested_followup_questions;
+      }
+      tx.update(ref, { suggested_followup_questions: questions, focusSuggestionsReportAt: report.generated_at });
+      return questions;
+    }));
+  });
 }
 
-export async function askFocusGroup(id: string, question: string, target: string) {
+export async function askFocusGroup(id: string, question: string, target: string, uid: string) {
   const db = firestore();
   const ref = db.collection("studies").doc(id);
-  const { study, report, completed } = focusPanel((await fire(() => ref.get())).data() as StudyDocument | undefined);
+  const { study, report, completed } = focusPanel((await fire(() => ref.get())).data() as StudyDocument | undefined, uid);
+  const designs = study.variantLabels?.B ? await fire(() => readDesigns(id, study)) : undefined;
+  const votes = designs && study.comparisonVersions === designVersions(designs) ? study.multi_design_comparison?.persona_votes : undefined;
+  if (designs && !votes) throw new StudyError("Finish the design vote before starting a multi-design focus group.", 409);
   const turns = study.focus_group_turns ?? [];
   const selected = target === "all" ? completed : completed.filter(result => result.persona_id === target);
   if (!selected.length) throw new StudyError("Select a shopper with a completed evaluation.", 400);
@@ -260,27 +598,31 @@ export async function askFocusGroup(id: string, question: string, target: string
     if (!profile) throw new StudyError("The saved shopper profile is missing.", 409);
     return { profile, evaluation };
   });
-  const replies = await generateFocusGroupReplies({
-    image: parseStudyImage(study.imageDataUrl), extraction: report.extraction,
-    shoppers, question, history: turns, blindText: blindFounderText(study.intendedMessage),
-  });
-  const turn: FocusGroupTurn = {
-    id: randomUUID(), created_at: new Date().toISOString(), question, target, replies,
-    target_label: target === "all" ? `All ${selected.length} ${selected.length === 1 ? "Shopper" : "Shoppers"}` : selected[0].persona_name,
-  };
-  const updated = [...turns, turn];
-  if (Buffer.byteLength(JSON.stringify(updated)) > focusGroupMaxBytes) {
-    throw new StudyError("This exchange would exceed the study's focus group storage limit.", 409);
-  }
-  return fire(() => db.runTransaction(async (tx) => {
-    const current = focusPanel((await tx.get(ref)).data() as StudyDocument | undefined);
-    if (current.report.generated_at !== report.generated_at ||
-        (current.study.focus_group_turns?.length ?? 0) !== turns.length) {
-      throw new StudyError("The panel or conversation changed. Reload the findings before sending this question again.", 409);
+  return recordOperation({ id, title: study.title }, "focus_group", "focus-group", async observe => {
+    const replies = await generateFocusGroupReplies({
+      image: designs ? designs.map(design => ({ id: design.id, image: parseStudyImage(design.image_data_url) })) : parseStudyImage(study.imageDataUrl),
+      extraction: report.extraction, designs, votes,
+      shoppers, question, history: turns, target_shopper: study.target_shopper,
+      blindText: blindFounderText(study.intendedMessage), onAttempt: observe,
+    });
+    const turn: FocusGroupTurn = {
+      id: randomUUID(), created_at: new Date().toISOString(), question, target, replies,
+      target_label: target === "all" ? `All ${selected.length} ${selected.length === 1 ? "Shopper" : "Shoppers"}` : selected[0].persona_name,
+    };
+    const updated = [...turns, turn];
+    if (Buffer.byteLength(JSON.stringify(updated)) > focusGroupMaxBytes) {
+      throw new StudyError("This exchange would exceed the study's focus group storage limit.", 409);
     }
-    tx.update(ref, { focus_group_turns: updated });
-    return updated;
-  }));
+    return fire(() => db.runTransaction(async (tx) => {
+      const current = focusPanel((await tx.get(ref)).data() as StudyDocument | undefined, uid);
+      if (current.report.generated_at !== report.generated_at ||
+          (current.study.focus_group_turns?.length ?? 0) !== turns.length) {
+        throw new StudyError("The panel or conversation changed. Reload the findings before sending this question again.", 409);
+      }
+      tx.update(ref, { focus_group_turns: updated });
+      return updated;
+    }));
+  });
 }
 
 type Failure = Partial<GeminiDiagnostic> & {
@@ -289,23 +631,25 @@ type Failure = Partial<GeminiDiagnostic> & {
   persona_id?: string;
 };
 
-async function writeRun(id: string, token: string, update: (data: StudyDocument) => Partial<StudyDocument>, failure?: Failure) {
+async function writeRun(id: string, token: string, uid: string, variant: VariantId,
+  update: (data: StudyDocument) => Partial<StudyDocument>, failure?: Failure) {
   const db = firestore();
-  const ref = db.collection("studies").doc(id);
+  const ref = designRef(id, variant);
   const log = failure ? db.collection("run_logs").doc() : null;
   return fire(() => db.runTransaction(async (tx) => {
-    const current = (await tx.get(ref)).data() as StudyDocument | undefined;
+    await requireActiveRoot(tx, id, variant, uid);
+    const current = requireActiveStudy((await tx.get(ref)).data() as StudyDocument | undefined, uid);
     if (current?.lease?.token !== token) throw new StudyError("This run no longer owns the study.", 409);
     const patch = update(current);
     tx.update(ref, patch);
-    if (failure && log) tx.create(log, { ...failure, studyId: id, runId: token, createdAt: new Date().toISOString() });
+    if (failure && log) tx.create(log, { ...failure, studyId: id, variant_id: variant, runId: token, createdAt: new Date().toISOString() });
     return present(id, { ...current, ...patch });
   }));
 }
 
-export function updateStudyReport(id: string, token: string, report: FullStudyReport) {
+function updateStudyReport(id: string, token: string, uid: string, variant: VariantId, report: FullStudyReport) {
   const status = report.completed_count === 5 ? "completed" : report.completed_count ? "partial" : "failed";
-  return writeRun(id, token, () => ({
+  return writeRun(id, token, uid, variant, () => ({
     report, status, stage: null, error: null, lease: null, extraction: null, checkpoints: [],
     evaluatedCount: report.persona_results.length,
   }), report.comparison_error ? {
@@ -313,13 +657,13 @@ export function updateStudyReport(id: string, token: string, report: FullStudyRe
   } : undefined);
 }
 
-export async function runSavedStudy(id: string, retry: boolean) {
+export async function runSavedStudy(id: string, retry: boolean, uid: string, variant: VariantId = "A") {
   const db = firestore();
-  const ref = db.collection("studies").doc(id);
+  const ref = designRef(id, variant);
   const token = randomUUID();
   const study = await fire(() => db.runTransaction(async (tx) => {
-    const data = (await tx.get(ref)).data() as StudyDocument | undefined;
-    if (!data) throw new StudyError("Study not found.", 404);
+    await requireActiveRoot(tx, id, variant, uid);
+    const data = requireActiveStudy((await tx.get(ref)).data() as StudyDocument | undefined, uid);
     const view = present(id, data);
     if (view.status === "running") throw new StudyError("A run is already in progress for this study.", 409);
     const recoverable = view.status === "partial" || view.status === "failed" || !!data.report?.comparison_error;
@@ -338,37 +682,48 @@ export async function runSavedStudy(id: string, retry: boolean) {
     return { data, extraction, previous, completed, model };
   }));
 
-  try {
-    const report = await runStudyPipeline({
-      ...parseStudyImage(study.data.imageDataUrl),
-      productCategory: study.data.productCategory, intendedMessage: study.data.intendedMessage,
-      personas: study.data.personas,
-    }, {
-      model: study.model,
-      extraction: study.extraction,
-      previousResults: study.previous,
-      onExtracted: async (extraction) => {
-        await writeRun(id, token, () => ({ extraction, stage: "personas" }));
-      },
-      onPersona: async (result) => {
-        study.completed.add(result.persona_id);
-        await writeRun(id, token, (current) => ({
-          checkpoints: [...(current.checkpoints ?? []).filter((item) => item.persona_id !== result.persona_id), result],
-          evaluatedCount: study.completed.size,
-        }), result.status === "failed" ? {
-          stage: "persona", persona_id: result.persona_id, message: result.error_message ?? "Persona evaluation failed.",
-          ...result.error_diagnostic,
-        } : undefined);
-      },
-      onSynthesis: async () => {
-        await writeRun(id, token, () => ({ stage: "synthesis" }));
-      },
-    });
-    return await updateStudyReport(id, token, report);
-  } catch (error) {
-    if (!(error instanceof GeminiStageError) || error.stage !== "extraction") throw error;
-    return writeRun(id, token, () => ({
-      status: "failed", stage: null, error: error.message, lease: null,
-    }), { stage: error.stage, message: error.message, ...error.diagnostic });
-  }
+  await recordOperation({ id, title: study.data.title, variant }, retry ? "retry_run" : "study_run", "extraction", async observe => {
+    try {
+      const report = await runStudyPipeline({
+        ...parseStudyImage(study.data.imageDataUrl),
+        productCategory: study.data.productCategory, intendedMessage: study.data.intendedMessage,
+        personas: study.data.personas, target_shopper: study.data.target_shopper,
+      }, {
+        model: study.model,
+        extraction: study.extraction,
+        previousResults: study.previous,
+        onAttempt: observe,
+        onExtracted: async (extraction) => {
+          await writeRun(id, token, uid, variant, () => ({ extraction, stage: "personas" }));
+        },
+        onPersona: async (result) => {
+          study.completed.add(result.persona_id);
+          await writeRun(id, token, uid, variant, (current) => ({
+            checkpoints: [...(current.checkpoints ?? []).filter((item) => item.persona_id !== result.persona_id), result],
+            evaluatedCount: study.completed.size,
+          }), result.status === "failed" ? {
+            stage: "persona", persona_id: result.persona_id, message: result.error_message ?? "Persona evaluation failed.",
+            ...result.error_diagnostic,
+          } : undefined);
+        },
+        onSynthesis: async () => {
+          await writeRun(id, token, uid, variant, () => ({ stage: "synthesis" }));
+        },
+      });
+      return await updateStudyReport(id, token, uid, variant, report);
+    } catch (error) {
+      if (!(error instanceof GeminiStageError) || error.stage !== "extraction") throw error;
+      return writeRun(id, token, uid, variant, () => ({
+        status: "failed", stage: null, error: error.message, lease: null,
+      }), { stage: error.stage, message: error.message, ...error.diagnostic });
+    }
+  }, study.model, result => {
+    const failures = result.report?.persona_results.filter(persona => persona.status === "failed") ?? [];
+    const comparisonError = result.report?.comparison_error;
+    const status = result.status === "failed" ? "failed" : result.status === "partial" || comparisonError ? "partial" : "completed";
+    const stage = result.error ? "extraction" : comparisonError ? "synthesis" : failures.length ? "persona" : undefined;
+    const error_summary = result.error || comparisonError || failures[0]?.error_message;
+    return { status, stage, error_summary };
+  });
+  return getStudy(id, uid);
 }

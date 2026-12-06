@@ -200,3 +200,73 @@ Date: 30 November 2026
 The Q&A lets founders probe why a shopper reacted a certain way while keeping the initial evaluation comparable with the human test. It uses the Stage 1 evidence and saved Stage 2 responses as context, with the original scores held fixed.
 
 The production build, TypeScript check, and JavaScript syntax check passed. Chrome checks with API fixtures covered suggested chips, single and whole-panel selection, loading, error recovery, reply cards, and reload. Controlled Gemini and Firestore checks verified exact target membership, removal of the founder's intent from prompt text, preservation of scores, suggestion caching, transcript persistence, and rejection of a stale write. Both stylesheet hashes matched. Verification used test fixtures for Gemini and Firestore.
+
+## Step 8 Owner usage and evaluation dashboard
+
+Date: 5 December 2026
+
+- Added Firestore `telemetry_logs` for study runs, run retries, focus group exchanges and generated suggestions, participant follow-ups, and human comparison refreshes. Each entry records the outcome, study, pipeline stage, configured primary model, models called, latency, and errors. Counts come from actual SDK HTTP attempts. Primary calls include retries, and fallback calls are counted separately. Cache hits do not count as Gemini operations. A failed telemetry write does not undo a completed study or response.
+- Added `GET /api/owner/metrics` and `/owner`. The public demo dashboard shows totals, a study evaluation table, and the most recent 25 errors or fallback events from telemetry and run logs. It reads scores and counts from saved studies and human response documents. It does not return image data, raw participant answers, or model response excerpts.
+- Visual grounding is the percentage of valid completed persona rating dimensions with a nonempty saved cue. It is a measure of cue coverage. The dashboard also counts visible claims, design cues, and unclear details from Stage 1. Persona differentiation uses population standard deviation across completed personas' three-score means when at least two complete sets exist. Human alignment uses the mean absolute error across the groups' three average ratings when each comparison is available. Global grounding pools rated dimensions; global SD and MAE average the eligible studies equally.
+- Older studies still get evaluation metrics. Each terminal study without run telemetry contributes one inferred run outcome, with its latency labeled **Legacy run**. Average latency and model call share use measured telemetry only. Historical reports that identify multiple attempted models can still flag fallback, but their actual request counts cannot be recovered.
+- Linked the dashboard from the top navigation and added a one-click CSV export of evaluation and usage by study. CSV fields are escaped for quotes, delimiters, and spreadsheet formulas. Both existing stylesheets are unchanged.
+
+This gives DISC 472 reproducible measures for cue coverage, shopper score variation, and agreement with human ratings, while separating model reliability from evaluation quality. The dashboard reads the demo collections on request and is intended for the current course project dataset.
+
+The production build and TypeScript check passed. A production smoke test verified the home-page link, dashboard route, and the Firestore-unavailable response from both API formats. Controlled Firestore and Gemini fixtures verified legacy calculations, retry and fallback accounting, failure logging, filtering of raw excerpts, and CSV escaping. Both stylesheet hashes matched. Verification made no writes to the live Firestore project.
+
+## Step 9 Editable shoppers and target audience
+
+Date: 5 December 2026
+
+- Added an optional **Target shopper** field to the Brief. Drafts keep the current value when navigating between the Brief and Panel. The create API accepts `target_shopper`, trims it, enforces a 300-character limit, and omits blank values. It accepts the new snake-case brief payload and still supports the earlier camel-case callers. Saved studies return the field to the founder and display it when reopened.
+- The Panel modal edits name, priority, buying goal, what the shopper checks first, and reason for doubt. **Save Profile** updates the draft card immediately. **Reset to Default** restores that shopper's original fields. Running the panel saves all five profiles and the optional audience as a Firestore snapshot. Saved profiles stay read-only so the displayed brief and panel continue to match the original evaluation and linked human test.
+- Stage 2 uses the saved profile and audience as context for each independent evaluation. Stage 3 receives the completed profiles, their evaluations, the audience, and the intended message. Focus Group Q&A uses the stored audience and selected profiles. Stage 1 uses only the image and category. Stage 2 and Q&A withhold the intent and redact verbatim copies found in the new free text. The anonymous test still uses a dedicated projection of ID, study name, category, and image.
+
+Audience context helps Gemini make recommendations relevant to the intended shopping situation while retaining the differences among the five shopper profiles. A saved snapshot makes the evaluation and Q&A traceable to the brief that produced them. Both stylesheet files retain their original bytes.
+
+The production build, TypeScript, and JavaScript syntax checks passed. Chrome with fixture APIs verified image upload, all five edits, reset, the creation payload, and reopening a saved brief and panel. Controlled Firestore and Gemini checks verified validation, round-trip persistence, legacy studies without an audience, exact customized profiles across the three relevant operations, and strict participant projection. No fixture studies were written to live Firestore.
+
+## Step 10 Multi-design comparison and variant-specific human tests
+
+Date: 5 December 2026
+
+- The Brief accepts up to three labeled packaging designs, with optional titles, individual previews, and replace/remove controls. The browser compresses each image to JPEG at 0.82 quality, starting at a maximum of 1,200 pixels and scaling down further when necessary to stay within a 240 KiB data URL. The server validates each image and caps the encoded size for multi-design uploads. Design A uses the original study document and report fields. Designs B and C use separate Firestore documents to avoid combining the images and reports under the 1 MiB document limit.
+- The browser runs each design in its own request to stay within the existing Vercel function duration. Each image goes through blind extraction and independent persona evaluation with no rival design in the prompt. A pending or failed design can continue without rerunning successful personas. Once all designs have five completed evaluations, five separate forced-choice requests send the labeled images and only that voter's locked evaluations. The founder's intent appears only in comparison synthesis, which also receives the target shopper. The server tallies votes, resolves a tied vote with the locked rating totals and then design order, and caches the verdict against the independent report versions. Telemetry records each design run and comparative voting.
+- Findings keeps the original single-design report path. For multiple designs it adds a scoreboard with vote counts, score averages, the winner, trade-offs, and individual votes. The design switcher shows that design's extraction, persona cards, and human comparison. Focus Group Q&A opens after voting for a multi-design study. It receives all images and each selected shopper's own locked assessments and vote.
+- The copy buttons share `/test/[id]?variant=A|B|C`. The test defaults to A for a missing or invalid query. A valid but unuploaded design returns an error. The participant route projects only the selected design's ID, title, image, and the study name and product category. Anonymous responses and human summaries are stored per design. Existing responses without a variant ID remain assigned to A.
+- Owner metrics count one row per study, sum ratings and responses across its designs, and compute SD and human alignment within each design before averaging them. CSV includes the total persona slots so completed evaluations have the correct denominator. Both existing stylesheets remain byte-for-byte unchanged.
+
+Independent first impressions keep a competing design from anchoring the initial ratings. The later votes record direct trade-offs, and the separate human links preserve a one-to-one match between each package and its participant ratings.
+
+The app advances through `POST /api/runs` with `{ studyId, variant }` and then `{ studyId, compare: true }`. A design retry uses the existing retry route with its variant query. If the browser closes, completed design reports stay saved and Findings can continue the remaining work.
+
+Controlled Firestore and Gemini checks verified split storage, three isolated image evaluations, five blind votes, deterministic tallying, cached verdicts, isolated public payloads and human summaries, Q&A vote context, variant-matched owner metrics, and the single-design run. Chrome fixtures verified compressed uploads, request order, the scoreboard, design switching, and opening the copied Design B test link. No fixture data went to live Firestore.
+
+The final production build, TypeScript check, and JavaScript syntax check passed. Both stylesheet hashes matched.
+
+## Step 11 Study deletion and Findings exports
+
+Date: 5 December 2026
+
+- Added a **Delete** control to each saved Library card. The confirmation names the study and explains that its evaluations, designs, and human responses are permanently removed. When the API confirms deletion, the card disappears immediately, any open view of that study returns to the Library, and a toast confirms the result.
+- Added `DELETE /api/studies/[id]`. Firestore batches delete variant documents, nested or linked human responses, run logs, and study-specific telemetry. Cleanup removes the root last so an interrupted deletion can be retried. A short transaction lease excludes duplicate deletions, rejects deletion during active design runs, and prevents new linked writes during cleanup. The route returns 404 for a missing study. It follows the existing public demo access model, with confirmation in the Library UI.
+- Added **Export Markdown (.md)** and **Print / Save PDF** to Findings when at least one shopper evaluation is complete. Both use the same saved snapshot, with the brief and profiles, multi-design vote results if available, design-by-design evidence and ratings, human comparison where available, and the Q&A transcript. The Markdown downloads as `<study-slug>-findings.md`.
+- The PDF control opens a self-contained print view with editorial typography, inline page rules, and embedded packaging images. It waits for the thumbnails before opening the browser's print dialog, where the founder can choose Save as PDF. Neither shared stylesheet changed.
+
+The shared export content keeps the downloadable brief and printable report aligned with Findings. Cascading deletion keeps the participant records and owner telemetry tied to the lifetime of their study.
+
+`npm run build`, `npx tsc --noEmit`, and JavaScript syntax checks passed. Both stylesheet hashes matched. A controlled Firestore test covered missing IDs, active runs, multiple deletion batches, an interrupted cleanup followed by a retry, and unrelated records. Chrome verified the Markdown download, both embedded images in the print view, PDF rendering, and that canceling deletion sends no request. No live Firestore records were deleted during verification.
+
+## Step 12 Founder sign-in and private study history
+
+Date: 6 December 2026
+
+- The founder workspace signs in through Firebase Google popup or email and password, with an account creation option. The browser loads the official Firebase web modules and uses the public configuration endpoint at runtime. It sends a current Firebase ID token with each founder API request. Sign-out clears the draft and cached history, closes private dialogs, and aborts outstanding browser requests.
+- The server verifies the token with Firebase Admin and uses the verified UID to scope study lists and authorize detail, runs, retries, focus group prompts and replies, human comparison refresh, and deletion. New studies and variant documents store the creator UID and, when present, email from the verified token. A missing or invalid token returns 401. A signed-in user without ownership receives 403. Existing unowned studies are excluded from founder libraries.
+- The five-second test and participant APIs remain anonymous, including variant links, follow-up, and response submission. The public data route still returns only the chosen design and its display metadata. The Owner Dashboard and metrics endpoint stay open by design. They expose study creator emails where present and identify unowned studies as **Legacy (unassigned)**.
+- For deployment, register a Firebase web app in the same project as the Admin service account. Set the four `NEXT_PUBLIC_FIREBASE_*` values from `.env.example`, enable Google and Email/Password in Firebase Authentication, and add the deployment hostname and any local test hostname to Authorized domains. Publish the included `firestore.rules` in the target project to block direct browser reads and writes. ShelfNotes accesses Firestore through the server's Admin SDK. Both stylesheet files remain unchanged.
+
+Founder ownership protects saved briefs, reports, and run controls while leaving the participant experience shareable without an account.
+
+`npm run build`, `npx tsc --noEmit`, and the browser script syntax check passed. Both stylesheet hashes matched. Controlled Firebase fixtures verified 401/403 handling across the founder routes, stable owner attribution on parent and variant documents, exclusion of legacy studies from private lists, and the anonymous public projection. Chrome fixtures verified Google sign-in and account creation controls, inline email/password errors, token attachment, and clearing a prior account's draft and Library. This verification did not create live Firebase accounts or publish rules.

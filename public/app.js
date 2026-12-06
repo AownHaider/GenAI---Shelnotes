@@ -26,24 +26,179 @@ let libraryLoading = true;
 let detailError = '';
 let runError;
 const refreshingHuman = new Set();
+const designSelection = new Map();
+const runningDesign = new Map();
 const focusGroupForms = new Map();
+const deletingStudies = new Set();
+const removedStudyIds = new Set();
 let pollTimer;
 let requestVersion = 0;
 let toastTimer;
 let dialogTrigger;
 let imageTarget;
+let authUser = null;
+let authReady = false;
+let authBusy = false;
+let authMode = 'sign-in';
+let authEmail = '';
+let authError = '';
+let authSetupError = '';
+let firebaseAuth;
+let firebaseSdk;
+let authRequests = new AbortController();
 
 function copyPersonas() { return personas.map(persona => ({...persona})); }
 function escape(value = '') {
   return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[char]);
 }
-async function api(path, data) {
-  const response = await fetch(path, data === undefined ? {cache:'no-store'} : {
-    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)
+async function api(path, data, method) {
+  const user = authUser;
+  const signal = authRequests.signal;
+  if (!user) throw new Error('Sign in to access your studies.');
+  const token = await user.getIdToken();
+  if (signal.aborted) throw new DOMException('The account changed.', 'AbortError');
+  const headers = {Authorization:'Bearer ' + token};
+  if (data !== undefined) headers['Content-Type'] = 'application/json';
+  const response = await fetch(path, {
+    cache:'no-store', signal, headers, method:method || (data === undefined ? 'GET' : 'POST'),
+    ...(data === undefined ? {} : {body:JSON.stringify(data)})
   });
   const result = await response.json().catch(() => null);
+  if (signal.aborted) throw new DOMException('The account changed.', 'AbortError');
   if (!response.ok || !result) throw new Error(result?.error || 'ShelfNotes could not reach the server.');
   return result;
+}
+
+function clearPrivateState() {
+  authRequests.abort();
+  authRequests = new AbortController();
+  ++requestVersion;
+  clearTimeout(pollTimer);
+  clearTimeout(toastTimer);
+  document.querySelector('#toast').hidden = true;
+  announce('');
+  studies = [];
+  draft = undefined;
+  imageTarget = undefined;
+  imageInput.value = '';
+  runError = undefined;
+  detailError = '';
+  libraryError = '';
+  libraryLoading = false;
+  for (const collection of [submitting, refreshingHuman, deletingStudies, removedStudyIds,
+    designSelection, runningDesign, focusGroupForms]) collection.clear();
+  if (dialog.open) dialog.close();
+  dialog.innerHTML = '';
+  dialogTrigger = undefined;
+}
+
+function setAuthUser(user) {
+  const changed = authUser?.uid !== user?.uid;
+  if (changed) clearPrivateState();
+  authUser = user;
+  authReady = true;
+  if (user) authError = '';
+  render();
+  if (user && changed) void refreshRoute();
+}
+
+async function startAuthentication() {
+  try {
+    const response = await fetch('/api/public/auth-config', {cache:'no-store'});
+    if (!response.ok) throw new Error('The sign-in configuration could not be loaded.');
+    const {configured, apiKey, authDomain, projectId, appId} = await response.json();
+    if (!configured) {
+      authSetupError = 'Firebase sign-in is not configured. Set the four NEXT_PUBLIC_FIREBASE_* values for the same Firebase project as the server.';
+      authReady = true;
+      render();
+      return;
+    }
+    const [appSdk, authSdk] = await Promise.all([
+      import('https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js'),
+      import('https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js')
+    ]);
+    firebaseSdk = authSdk;
+    firebaseAuth = authSdk.getAuth(appSdk.initializeApp({apiKey, authDomain, projectId, appId}));
+    authSdk.onAuthStateChanged(firebaseAuth, setAuthUser, () => {
+      authSetupError = 'ShelfNotes could not restore sign-in. Reload the page and try again.';
+      setAuthUser(null);
+    });
+  } catch {
+    authSetupError = 'ShelfNotes could not start sign-in. Check the Firebase web configuration and reload.';
+    authReady = true;
+    render();
+  }
+}
+
+function authenticationMessage(error) {
+  return ({
+    'auth/invalid-credential':'The email or password did not match.',
+    'auth/user-not-found':'The email or password did not match.',
+    'auth/wrong-password':'The email or password did not match.',
+    'auth/email-already-in-use':'An account already uses this email. Try signing in.',
+    'auth/invalid-email':'Enter a valid email address.',
+    'auth/weak-password':'Use a password with at least six characters that meets the project’s password requirements.',
+    'auth/password-does-not-meet-requirements':'Use a password that meets the project’s password requirements.',
+    'auth/popup-closed-by-user':'The Google sign-in window was closed. Try again.',
+    'auth/popup-blocked':'Allow pop-ups for ShelfNotes and try again.',
+    'auth/unauthorized-domain':'Google sign-in is unavailable on this domain. Ask the project admin to authorize it in Firebase.',
+    'auth/operation-not-allowed':'This sign-in method has not been enabled in Firebase.',
+    'auth/account-exists-with-different-credential':'Sign in using the method you originally used for this email.',
+    'auth/too-many-requests':'Too many attempts. Wait a moment and try again.',
+    'auth/network-request-failed':'The sign-in request could not reach Firebase. Check your connection and try again.'
+  })[error.code] || 'Sign-in could not be completed. Try again.';
+}
+
+async function runSignIn(action) {
+  if (!firebaseAuth || authBusy) return;
+  authBusy = true;
+  authError = '';
+  render();
+  try {
+    await action();
+  } catch (error) {
+    authError = authenticationMessage(error);
+  } finally {
+    authBusy = false;
+    render();
+  }
+}
+
+async function signOutFounder() {
+  if (!authUser || !firebaseAuth) return;
+  authBusy = true;
+  authEmail = '';
+  authMode = 'sign-in';
+  setAuthUser(null);
+  try {
+    await firebaseSdk.signOut(firebaseAuth);
+  } catch {
+    setAuthUser(firebaseAuth.currentUser);
+    toast('Sign-out could not be completed. Try again.');
+  } finally {
+    authBusy = false;
+    render();
+  }
+}
+
+function renderAuthCard() {
+  const create = authMode === 'create-account';
+  return `<section class="container workspace" style="max-width:520px">
+    <div class="inner-paper" style="background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,5vw,38px)">
+      <div class="paper-heading"><div><h2>${create ? 'Create your ShelfNotes account' : 'Sign in to ShelfNotes'}</h2><p>Save studies and return to your private Library.</p></div></div>
+      ${!authReady ? '<p role="status">Loading sign-in…</p>' : authSetupError ? `<p class="notice" role="alert">${escape(authSetupError)}</p>` : `
+        <button type="button" class="button outline" data-action="sign-in-google" ${authBusy ? 'disabled' : ''}>Continue with Google</button>
+        <div class="paper-actions" role="group" aria-label="Email and password" style="justify-content:flex-start">
+          <button type="button" class="button ${create ? 'outline' : 'dark'}" data-action="auth-mode" data-mode="sign-in" aria-pressed="${!create}" ${authBusy ? 'disabled' : ''}>Sign In</button>
+          <button type="button" class="button ${create ? 'dark' : 'outline'}" data-action="auth-mode" data-mode="create-account" aria-pressed="${create}" ${authBusy ? 'disabled' : ''}>Create Account</button>
+        </div>
+        <form id="founder-auth-form">
+          <div class="field"><label for="auth-email">Email</label><input id="auth-email" name="email" type="email" required autocomplete="email" value="${escape(authEmail)}" ${authBusy ? 'disabled' : ''}></div>
+          <div class="field"><label for="auth-password">Password</label><input id="auth-password" name="password" type="password" required autocomplete="${create ? 'new-password' : 'current-password'}" ${create ? 'minlength="6"' : ''} ${authBusy ? 'disabled' : ''}></div>
+          ${authError ? `<p class="notice" role="alert">${escape(authError)}</p>` : ''}
+          <button type="submit" class="button dark" ${authBusy ? 'disabled' : ''}>${authBusy ? 'Please wait…' : create ? 'Create Account' : 'Sign In'}</button>
+        </form>`}
+    </div></section>`;
 }
 function fromServer(saved) {
   return {
@@ -56,6 +211,7 @@ function fromServer(saved) {
 }
 function remember(saved) {
   const study = fromServer(saved);
+  if (removedStudyIds.has(study.id)) return study;
   studies = [study, ...studies.filter(item => item.id !== study.id)]
     .sort((a,b) => b.createdAt.localeCompare(a.createdAt));
   return study;
@@ -84,7 +240,8 @@ function navigate(hash) {
 }
 function newStudy() {
   const id = crypto.randomUUID();
-  draft = { id, title:'', category:'Protein snacks', intent:'', image:null, profiles:copyPersonas(), report:null };
+  draft = { id, title:'', category:'Protein snacks', intent:'', target_shopper:'', image:null,
+    designs:[{label:'',image:null}], profiles:copyPersonas(), report:null };
   navigate(studyUrl(draft));
 }
 function blob(id, options = {}) {
@@ -112,7 +269,14 @@ function renderLibrary(page) {
       : !studies.length ? '<p class="report-empty">Upload an image of packaging to start.</p>' : ''}
     <div class="library-grid">${displayed.map(study=>{
       const status = {pending:'Pending', running:'Panel running', completed:'Findings ready', partial:'Partial findings', failed:'Failed'}[study.status];
-      return `<a href="${studyUrl(study,'findings')}" class="folder-card study-card"><div class="card-topline"><span>${escape(study.category)}</span><span class="study-status ${study.report?'ready':''}">${status}</span></div><div class="folder-thumbnail">${study.image?thumbnail(study.image,''): `<div class="draft-illustration">${blob('mina')}<span>Your next big idea<br>starts here.</span></div>`}</div><h3>${escape(titleOf(study))}</h3><p class="card-intent">${escape(study.intent||'Add your packaging and tell the panel what it should say.')}</p><div class="card-bottom"><span class="mini-panel">${study.profiles.map(p=>blob(p.id)).join('')}</span><span>${study.report?'Explore findings':'Continue study'} ↗</span></div></a>`;
+      const card = `<div class="card-topline"><span>${escape(study.category)}</span><span class="study-status ${study.report?'ready':''}">${status}</span></div><div class="folder-thumbnail">${study.image?thumbnail(study.image,''): `<div class="draft-illustration">${blob('mina')}<span>Your next big idea<br>starts here.</span></div>`}</div><h3>${escape(titleOf(study))}</h3><p class="card-intent">${escape(study.intent||'Add your packaging and tell the panel what it should say.')}</p><div class="card-bottom"><span class="mini-panel">${study.profiles.map(p=>blob(p.id)).join('')}</span><span>${study.report?'Explore findings':'Continue study'} ↗</span></div>`;
+      const link = studyUrl(study,'findings');
+      if (!page) return `<a href="${link}" class="folder-card study-card">${card}</a>`;
+      const busy = deletingStudies.has(study.id);
+      return `<article class="folder-card study-card"><a href="${link}" style="text-decoration:none">${card}</a>
+        <div style="margin-top:auto;padding-top:8px"><button type="button" class="button quiet" data-action="delete-study"
+          data-id="${escape(study.id)}" aria-label="Delete ${escape(titleOf(study))}" ${busy ? 'disabled' : ''}>${busy ? 'Deleting…' : 'Delete'}</button></div>
+        </article>`;
     }).join('')}<button class="folder-card new-folder" data-action="new-study"><div class="new-study-art">${blob('rafa')}<span>+</span></div><h3>A fresh perspective?</h3><span class="meta">Drop a new idea into the mix.</span><span class="new-study-link">Create a study ↗</span></button></div>
   </section>`;
 }
@@ -134,24 +298,69 @@ function renderWorkspace(study, tab) {
   return `<section class="container workspace">
     <a class="crumb" href="#library"><span aria-hidden="true">←</span> Study library</a>
     <div class="study-header"><div><p class="mono">Packaging study</p><h1 id="study-title">${escape(titleOf(study))}</h1></div>
-    ${tab === 'findings' && study.createdAt ? '<button type="button" class="button outline" data-action="copy-test-link">Copy 5-Second Test Link</button>' : ''}</div>
+    ${tab === 'findings' && study.createdAt ? `<div style="display:flex;flex-wrap:wrap;gap:8px">
+      ${!(study.variants?.length >= 2) ? '<button type="button" class="button outline" data-action="copy-test-link">Copy 5-Second Test Link</button>' : ''}
+      ${hasExportableFindings(study) ? '<button type="button" class="button outline" data-action="export-markdown">Export Markdown (.md)</button><button type="button" class="button outline" data-action="print-findings">Print / Save PDF</button>' : ''}
+    </div>` : ''}</div>
     <nav class="folder-tabs" aria-label="Study sections">${Object.entries(sections).map(([id,label]) => `<a class="folder-tab" href="${studyUrl(study,id)}" ${tab === id ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
     <div class="folder-shell"><div class="inner-paper">${body}</div></div>
   </section>`;
 }
+
+function hasExportableFindings(study) {
+  return [study.report, ...(study.variants || []).map(variant => variant.report)].some(report =>
+    report?.persona_results?.some(result => result.status === 'completed'));
+}
+
+async function removeLibraryStudy(id) {
+  const study = studies.find(item => item.id === id);
+  if (!study || deletingStudies.has(id)) return;
+  if (!window.confirm('Permanently delete “' + titleOf(study) + '”? This will remove its AI evaluations, packaging variants, and human responses.')) return;
+  deletingStudies.add(id);
+  render();
+  try {
+    await api('/api/studies/' + encodeURIComponent(id), undefined, 'DELETE');
+    removedStudyIds.add(id);
+    studies = studies.filter(item => item.id !== id);
+    focusGroupForms.delete(id);
+    designSelection.delete(id);
+    runningDesign.delete(id);
+    if (draft?.id === id) draft = undefined;
+    if (runError?.id === id) runError = undefined;
+    const view = route();
+    if (view.id === id || view.page === 'library' || view.page === 'home') {
+      ++requestVersion;
+      clearTimeout(pollTimer);
+      libraryLoading = false;
+    }
+    if (view.id === id) {
+      if (dialog.open) dialog.close();
+      navigate('#library');
+    } else if (view.page !== 'study') render();
+    announce('Study deleted.');
+    toast('Study deleted.');
+  } catch (error) {
+    if (error.name !== 'AbortError') toast(error.message);
+  } finally {
+    deletingStudies.delete(id);
+    if (route().page === 'library') render();
+  }
+}
 function renderBrief(study) {
   if (study.createdAt) {
     return `<div class="paper-heading"><div><h2>Study brief</h2><p>${escape(study.category)}</p></div></div>
-      <div class="brief-grid">${packPreview(study.image,'Saved packaging image')}<div><h3>Intended message</h3><p>${escape(study.intent)}</p></div></div>
+      <div class="brief-grid"><div>${study.variants?.length ? study.variants.map(variant =>
+        `<h3>Design ${variant.id}${variant.label === 'Design ' + variant.id ? '' : ' · ' + escape(variant.label)}</h3>
+        ${packPreview({src:variant.image_data_url},'Saved design ' + variant.id)}`).join('') : packPreview(study.image,'Saved packaging image')}</div><div><h3>Intended message</h3><p>${escape(study.intent)}</p>
+        <div class="field"><label for="saved-target-shopper">Target shopper (optional)</label><input id="saved-target-shopper" value="${escape(study.target_shopper || '')}" placeholder="No target shopper specified" readonly></div>
+      </div></div>
       <div class="paper-actions"><a class="button dark" href="${studyUrl(study,'findings')}">View findings →</a></div>`;
   }
   return `<div class="paper-heading"><div><h2>Set the brief</h2><p>Upload the front of the pack and capture what it should communicate.</p></div></div>
     <form id="brief-form" novalidate>
       <div class="brief-grid">
         <div>
-          ${study.image ? packPreview(study.image,'Packaging image for ' + titleOf(study)) +
-          `<div class="pack-controls"><button type="button" class="button quiet" data-action="choose-image">Replace image</button><button type="button" class="button quiet" data-action="remove-image">Remove image</button></div>` :
-          `<button type="button" class="drop-zone" data-action="choose-image"><span class="drop-icon" aria-hidden="true">↑</span><strong>Choose a packaging image</strong><span>or drag a photo here</span><small>JPG, PNG or WebP · Up to 10 MB</small></button>`}
+          ${renderDesignUploader(study)}
           <p class="form-error" data-error="image" role="alert"></p>
         </div>
         <div>
@@ -159,10 +368,27 @@ function renderBrief(study) {
           <div class="field"><label for="category-input">Product category</label><select id="category-input" name="category">${categories.map(category => `<option ${study.category === category ? 'selected' : ''}>${category}</option>`).join('')}</select></div>
           <div class="field"><label for="intent-input">What should the packaging communicate?</label><textarea id="intent-input" name="intent" maxlength="500" placeholder="e.g. A high-protein snack that still feels like a treat." required>${escape(study.intent)}</textarea><small>Shown in the findings after first impressions.</small></div>
           <p class="form-error" data-error="intent" role="alert"></p>
+          <div class="field"><label for="target-shopper-input">Target shopper (optional)</label><input id="target-shopper-input" name="target_shopper" maxlength="300"
+            placeholder="e.g. Busy commuters grabbing an afternoon snack, or gym-goers comparing protein bars"
+            value="${escape(study.target_shopper || '')}"></div>
         </div>
       </div>
       <div class="paper-actions"><p>The brief and panel are saved when you run the study.</p><button type="submit" class="button dark">Continue to panel <span aria-hidden="true">→</span></button></div>
     </form>`;
+}
+function renderDesignUploader(study) {
+  const cards = study.designs.map(({image,label}, index) => {
+    const id = 'ABC'[index];
+    return `<div style="margin-bottom:12px">
+      <h3>Design ${id}</h3>
+      ${image ? packPreview(image,'Packaging design ' + id) : `<button type="button" class="drop-zone" data-action="choose-image" data-design="${index}">
+        <span class="drop-icon" aria-hidden="true">↑</span><strong>Choose a packaging image</strong><span>or drag a photo here</span><small>JPG, PNG or WebP · Up to 10 MB</small></button>`}
+      ${image ? `<div class="field"><label for="design-title-${id}">Design ${id} title (optional)</label><input id="design-title-${id}" data-design-title="${index}" maxlength="80" placeholder="e.g. Minimalist Matte" value="${escape(label)}"></div>` : ''}
+      <div class="pack-controls">${image ? `<button type="button" class="button quiet" data-action="choose-image" data-design="${index}">Replace image</button>` : ''}
+        ${image || index ? `<button type="button" class="button quiet" data-action="remove-image" data-design="${index}">Remove Design ${id}</button>` : ''}</div></div>`;
+  }).join('');
+  return cards + (study.designs.length < 3 && study.designs.every(design => design.image)
+    ? `<button type="button" class="button outline" data-action="add-design">+ Add Design ${'ABC'[study.designs.length]} (up to 3)</button>` : '');
 }
 function renderPanel(study) {
   const missing = !study.image || !study.intent.trim();
@@ -172,7 +398,7 @@ function renderPanel(study) {
       ? `<article class="persona" data-persona="${escape(profile.id)}">${portrait}<p>${escape(profile.goal)}</p><p>${escape(profile.first)}</p><p>${escape(profile.doubt)}</p></article>`
       : `<button type="button" class="persona" data-persona="${escape(profile.id)}" data-action="edit-persona" data-id="${escape(profile.id)}">${portrait}<span class="edit-label">Edit profile ↗</span></button>`;
   }).join('');
-  return `<div class="paper-heading"><div><h2>Meet your panel</h2><p>Five simulated shoppers with different priorities.</p></div></div>
+  return `<div class="paper-heading"><div><h2>Meet your panel</h2><p>${study.createdAt ? 'Saved shopper profiles for this study.' : 'Edit any shopper’s profile before running the panel.'}</p></div></div>
     <div class="panel-grid">${cards}</div>
     <details class="question-list"><summary>Questions each shopper gets</summary><ol>${questions.map(q => `<li>${q}</li>`).join('')}</ol></details>
     <div class="paper-actions"><p>${missing ? 'Add an image and an intended message in the Brief.' : 'Each shopper answers independently.'}</p>
@@ -362,12 +588,60 @@ function renderHumanComparison(study) {
     <div class="paper-actions">${refresh}</div>
   </section>`;
 }
+function selectedDesign(study) {
+  const id = runningDesign.get(study.id) || designSelection.get(study.id) || 'A';
+  return study.variants?.find(variant => variant.id === id);
+}
+function designView(study, variant = selectedDesign(study)) {
+  return variant ? {...study, ...variant, id:study.id, image:{src:variant.image_data_url},
+    humanComparison:variant.human_comparison} : study;
+}
+function renderScoreboard(study) {
+  const variants = study.variants;
+  const comparison = study.multi_design_comparison;
+  const active = selectedDesign(study)?.id;
+  const ready = variants.every(variant => variant.status === 'completed');
+  const busy = submitting.has(study.id) || study.status === 'running';
+  const score = (variant, rating) => {
+    const numbers = variant.report?.persona_results.filter(item => item.status === 'completed')
+      .map(item => item[rating.toLowerCase() + '_score']).filter(Number.isFinite) || [];
+    return numbers.length ? (numbers.reduce((total, value) => total + value, 0) / numbers.length).toFixed(2) : '—';
+  };
+  return `<section class="report-empty" style="max-width:none">
+    <h2>Multi-Design A/B Scoreboard &amp; Persona Vote</h2>
+    <div class="ratings-wrap"><table class="ratings"><thead><tr><th scope="col">Results</th>${variants.map(variant =>
+      `<th scope="col">Design ${variant.id}${variant.label === 'Design ' + variant.id ? '' : ' · ' + escape(variant.label)}
+        ${comparison?.winner_variant_id === variant.id ? '<strong> · Winner</strong>' : ''}</th>`).join('')}</tr></thead>
+      <tbody><tr><th scope="row">Votes</th>${variants.map(variant => `<td>${comparison?.vote_counts[variant.id] ?? '—'}</td>`).join('')}</tr>
+      <tr><th scope="row">Evaluation status</th>${variants.map(variant => `<td>${escape(variant.status)}</td>`).join('')}</tr>
+      ${ratings.map(rating => `<tr><th scope="row">${rating} (1–5)</th>${variants.map(variant => `<td>${score(variant,rating)}</td>`).join('')}</tr>`).join('')}
+      </tbody></table></div>
+    ${comparison ? `<p>${escape(comparison.executive_verdict)}</p>
+      ${comparison.tied_variant_ids?.length ? `<p class="field-note">Votes tied for ${escape(comparison.tied_variant_ids.join(', '))}. The winner uses average scores, then design order if needed.</p>` : ''}
+      <div class="findings-list">${reportList('When each design wins',comparison.when_each_wins)}</div>
+      <div class="report-notes">${comparison.persona_votes.map(vote => `<article class="sticky tint-${escape(vote.persona_id)}">
+        <strong>${blob(vote.persona_id)} ${escape(vote.persona_name)} · Design ${escape(vote.winning_variant_id)}</strong>
+        <p>${escape(vote.reason)}</p><p class="field-note">Trade-off: ${escape(vote.tradeoff_noted)}</p></article>`).join('')}</div>`
+      : busy ? '<p role="status">Evaluating the designs or collecting votes…</p>'
+        : `<p>Voting opens after every design has five completed shopper evaluations.</p>
+        <button class="button dark" data-action="run-panel">${ready ? 'Run persona vote' : 'Continue design evaluations'}</button>`}
+    <div class="paper-actions" style="flex-wrap:wrap">${variants.map(variant =>
+      `<button class="button outline" data-action="copy-test-link" data-variant="${variant.id}">Copy 5-Second Test Link (Design ${variant.id})</button>`).join('')}</div>
+  </section>
+  <div class="paper-actions" role="group" aria-label="Choose a design" style="justify-content:flex-start;flex-wrap:wrap">${variants.map(variant =>
+    `<button class="button ${variant.id === active ? 'dark' : 'outline'}" aria-pressed="${variant.id === active}" data-action="switch-design" data-variant="${variant.id}" ${runningDesign.has(study.id) ? 'disabled' : ''}>Design ${variant.id}</button>`).join('')}</div>`;
+}
 function renderFindings(study) {
-  if (submitting.has(study.id) || study.status === 'running') return renderProgress(study);
+  if (!(study.variants?.length >= 2)) return renderDesignFindings(study);
+  return renderScoreboard(study) + renderDesignFindings(designView(study), true) +
+    (study.multi_design_comparison ? renderFocusGroup(study) : '');
+}
+function renderDesignFindings(study, multi = false) {
+  if ((!multi && submitting.has(study.id)) || study.status === 'running' || (multi && runningDesign.has(study.id))) return renderProgress(study);
   const report = study.report;
   if (!report) {
     const message = study.error || (study.image ? 'Run the panel to see how shoppers read this pack.' : 'Upload an image of packaging to start.');
-    const action = study.status === 'failed' ? retryButton() : study.image && study.intent.trim()
+    const action = multi ? '' : study.status === 'failed' ? retryButton() : study.image && study.intent.trim()
       ? '<button class="button dark" data-action="run-panel">Run panel</button>'
       : `<a class="button dark" href="${studyUrl(study,'brief')}">Set the brief →</a>`;
     return `<div class="paper-heading"><h2>Findings</h2></div><div class="report-empty"><p>${escape(message)}</p>${action}</div>${renderHumanComparison(study)}`;
@@ -402,13 +676,13 @@ function renderFindings(study) {
       const scores = ratings.map(r => r + ' ' + escape(result[r.toLowerCase() + '_score']) + '/5').join(' · ');
       return `<button class="sticky tint-${id}" data-action="open-response" data-index="${index}" aria-label="Read ${name}’s answers, scores and evidence"><span>${escape(result.caught_eye)}</span><span>${scores}</span><small>${blob(id)} ${name} · View answers and cues</small></button>`;
     }).join('')}</div>
-    ${renderFocusGroup(study)}
+    ${multi ? '' : renderFocusGroup(study)}
     ${renderHumanComparison(study)}
     <div class="paper-actions"><a class="button outline" href="${studyUrl(study,'panel')}">Back to panel</a></div>`;
 }
 
-async function copyTestLink(study) {
-  const url = window.location.origin + '/test/' + encodeURIComponent(study.id);
+async function copyTestLink(study, variant) {
+  const url = window.location.origin + '/test/' + encodeURIComponent(study.id) + (variant ? '?variant=' + variant : '');
   try {
     await navigator.clipboard.writeText(url);
     toast('5-second test link copied.');
@@ -422,8 +696,11 @@ async function refreshHuman(study) {
   refreshingHuman.add(study.id);
   render();
   try {
-    remember(await api('/api/studies/' + encodeURIComponent(study.id) + '/human-comparison', {}));
+    const variant = selectedDesign(study);
+    remember(await api('/api/studies/' + encodeURIComponent(study.id) + '/human-comparison' +
+      (variant ? '?variant=' + variant.id : ''), {}));
   } catch (error) {
+    if (error.name === 'AbortError') return;
     toast(error.message);
     if (route().id === study.id) await refreshRoute();
   } finally {
@@ -433,6 +710,13 @@ async function refreshHuman(study) {
 }
 function render() {
   const view = route();
+  document.querySelector('#auth-session').hidden = !authUser;
+  document.querySelector('.top-new').hidden = !authUser;
+  document.querySelector('#auth-identity').textContent = authUser?.email || authUser?.displayName || 'Signed in';
+  if (!authUser) {
+    main.innerHTML = renderAuthCard();
+    return;
+  }
   document.querySelectorAll('[data-nav]').forEach(link => {
     if (link.dataset.nav === view.page || (link.dataset.nav === 'library' && view.page === 'study')) link.setAttribute('aria-current','page');
     else link.removeAttribute('aria-current');
@@ -454,6 +738,7 @@ function render() {
 async function refreshRoute() {
   clearTimeout(pollTimer);
   const version = ++requestVersion;
+  if (!authUser) { render(); return; }
   const view = route();
   detailError = '';
   if (view.page === 'study' && draft?.id === view.id) { render(); return; }
@@ -477,7 +762,7 @@ async function refreshRoute() {
     try {
       const saved = await api('/api/studies');
       if (version !== requestVersion) return;
-      studies = saved.map(fromServer);
+      studies = saved.filter(item => !removedStudyIds.has(item.id)).map(fromServer);
     } catch (error) {
       if (version !== requestVersion) return;
       studies = [];
@@ -498,27 +783,59 @@ function goToPanel(study) {
   const upload = main.querySelector('.drop-zone');
   const intent = main.querySelector('#intent-input');
   if (!study.image) { upload?.focus(); return; }
+  if (study.designs?.some(design => !design.image)) {
+    formError('image','Upload an image for each design or remove the empty design.');
+    return;
+  }
   if (!study.intent.trim()) { intent?.focus(); return; }
   navigate(studyUrl(study,'panel'));
 }
 
 async function startRun(study, retry = false) {
-  if (!study.image || !study.intent.trim() || submitting.has(study.id)) return;
+  if (!study.image || !study.intent.trim() || submitting.has(study.id) ||
+      study.designs?.some(design => !design.image)) return;
   submitting.add(study.id);
   detailError = '';
   runError = undefined;
   navigate(studyUrl(study,'findings'));
   try {
+    let current = study;
     if (!study.createdAt) {
       const saved = await api('/api/studies', {
-        id:study.id, title:study.title.trim(), productCategory:study.category,
-        intendedMessage:study.intent, imageDataUrl:study.image.src, personas:study.profiles.map(p => ({
+        id:study.id, study_name:study.title.trim(), product_category:study.category,
+        intended_message:study.intent, image_data_url:study.image.src,
+        target_shopper:study.target_shopper?.trim() || undefined,
+        variants:study.designs.length > 1 || study.designs[0].label.trim()
+          ? study.designs.map((design,index) => ({
+            id:'ABC'[index], label:design.label.trim(), image_data_url:design.image.src
+          })) : undefined,
+        personas:study.profiles.map(p => ({
           id:p.id, name:p.name, focus_area:p.role, buying_goal:p.goal,
           checks_first:p.first, reason_for_doubt:p.doubt
         }))
       });
-      remember(saved);
+      current = remember(saved);
       if (draft?.id === study.id) draft = undefined;
+    }
+    if (current.variants?.length >= 2) {
+      const snapshot = current.variants;
+      for (const variant of snapshot) {
+        if (!['pending','partial','failed'].includes(variant.status)) continue;
+        runningDesign.set(study.id, variant.id);
+        if (route().id === study.id) render();
+        const pending = variant.status === 'pending'
+          ? api('/api/runs', {studyId:study.id,variant:variant.id})
+          : api('/api/runs/' + encodeURIComponent(study.id) + '/retry?variant=' + variant.id, {});
+        if (route().id === study.id) void refreshRoute();
+        current = remember(await pending);
+      }
+      runningDesign.delete(study.id);
+      if (current.variants.every(variant => variant.status === 'completed') && !current.multi_design_comparison) {
+        if (route().id === study.id) render();
+        remember(await api('/api/runs', {studyId:study.id,compare:true}));
+      }
+      announce('Design results updated.');
+      return;
     }
     const path = retry ? '/api/runs/' + encodeURIComponent(study.id) + '/retry' : '/api/runs';
     const pending = api(path, retry ? {} : {studyId:study.id});
@@ -527,9 +844,11 @@ async function startRun(study, retry = false) {
     remember(saved);
     announce(saved.status === 'failed' ? 'The study failed. See findings for details.' : 'Findings saved.');
   } catch (error) {
+    if (error.name === 'AbortError') return;
     runError = {id:study.id, message:error.message};
     toast(error.message);
   } finally {
+    runningDesign.delete(study.id);
     submitting.delete(study.id);
     if (route().id === study.id || route().page === 'library') await refreshRoute();
   }
@@ -542,28 +861,31 @@ async function prepareImage(file) {
     const picture = new Image();
     picture.src = objectUrl;
     await picture.decode().catch(() => { throw new Error('This image could not be opened. Try a different file.'); });
-    const scale = Math.min(1, 1250 / Math.max(picture.naturalWidth,picture.naturalHeight));
+    const scale = Math.min(1, 1200 / Math.max(picture.naturalWidth,picture.naturalHeight));
     const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1,Math.round(picture.naturalWidth * scale));
-    canvas.height = Math.max(1,Math.round(picture.naturalHeight * scale));
     const context = canvas.getContext('2d');
     if (!context) throw new Error('This browser could not prepare the image.');
-    context.fillStyle = '#fffdf7';
-    context.fillRect(0,0,canvas.width,canvas.height);
-    context.drawImage(picture,0,0,canvas.width,canvas.height);
-    for (const quality of [.81, .68, .55, .42]) {
-      const src = canvas.toDataURL('image/jpeg', quality);
-      if (src.length <= 750 * 1024) return {name:file.name,src};
+    for (const size of [1,.8,.64,.5,.4]) {
+      canvas.width = Math.max(1,Math.round(picture.naturalWidth * scale * size));
+      canvas.height = Math.max(1,Math.round(picture.naturalHeight * scale * size));
+      context.fillStyle = '#fffdf7';
+      context.fillRect(0,0,canvas.width,canvas.height);
+      context.drawImage(picture,0,0,canvas.width,canvas.height);
+      const src = canvas.toDataURL('image/jpeg', .82);
+      if (src.length <= 240 * 1024) return {name:file.name,src};
     }
     throw new Error('The compressed image is too large. Crop the image or choose a smaller file.');
   } finally { URL.revokeObjectURL(objectUrl); }
 }
-async function attachImage(study,file) {
+async function attachImage(study,file,index = 0) {
   if (!file) return;
+  const slot = study.designs?.[index];
+  if (!slot) return;
   try {
     const image = await prepareImage(file);
-    if (draft !== study || submitting.has(study.id)) return;
-    study.image = image;
+    if (draft !== study || submitting.has(study.id) || study.designs[index] !== slot) return;
+    slot.image = image;
+    study.image = study.designs[0].image;
     const view = route();
     if (view.study?.id === study.id && view.tab === 'brief') render();
       announce('Packaging image added.');
@@ -577,6 +899,7 @@ function dialogHead(profile,title,subtext) {
     <button class="dialog-close" data-action="close-dialog" type="button" aria-label="Close" autofocus>×</button></div>`;
 }
 function openEditor(study,id,trigger) {
+  if (study !== draft || submitting.has(study.id)) return;
   const profile = study.profiles.find(p => p.id === id);
   if (!profile) return;
   dialogTrigger = trigger;
@@ -586,13 +909,21 @@ function openEditor(study,id,trigger) {
       <div class="field"><label for="profile-name">Name</label><input id="profile-name" name="name" value="${escape(profile.name)}" required maxlength="28"></div>
       <div class="field"><label for="profile-role">Shopping priority</label><input id="profile-role" name="role" value="${escape(profile.role)}" required maxlength="68"></div>
       ${profileFields(profile)}
-      <div class="dialog-actions"><button class="button quiet" type="button" data-action="reset-persona">Use default profile</button><button class="button dark" type="submit">Save profile</button></div>
+      <div class="dialog-actions"><button class="button quiet" type="button" data-action="reset-persona">Reset to Default</button><button class="button dark" type="submit">Save Profile</button></div>
     </form>
   </div>`;
   dialog.showModal();
 }
 function profileFields(profile) {
-  return Object.entries({goal:'Buying goal',first:'What they check first',doubt:'What makes them skeptical'}).map(([key,label]) => `<div class="field"><label for="profile-${key}">${label}</label><textarea id="profile-${key}" name="${key}" required maxlength="350" rows="2">${escape(profile[key])}</textarea></div>`).join('');
+  return Object.entries({goal:'Buying goal',first:'What they check first',doubt:'Reason for doubt'}).map(([key,label]) => `<div class="field"><label for="profile-${key}">${label}</label><textarea id="profile-${key}" name="${key}" required maxlength="350" rows="2">${escape(profile[key])}</textarea></div>`).join('');
+}
+function saveDraftProfile(study, profile, message) {
+  if (study !== draft || submitting.has(study.id)) return;
+  study.profiles = study.profiles.map(item => item.id === profile.id ? profile : item);
+  dialog.close();
+  render();
+  main.querySelector(`[data-action="edit-persona"][data-id="${CSS.escape(profile.id)}"]`)?.focus();
+  toast(message);
 }
 function openResponse(study, index, trigger) {
   const result = study.report?.persona_results[index];
@@ -614,7 +945,20 @@ document.addEventListener('click',event => {
   const trigger = event.target.closest('[data-action]');
   if (!trigger) return;
   const action = trigger.dataset.action;
+  if (action === 'sign-in-google') {
+    void runSignIn(() => firebaseSdk.signInWithPopup(firebaseAuth, new firebaseSdk.GoogleAuthProvider()));
+    return;
+  }
+  if (action === 'auth-mode') {
+    authMode = trigger.dataset.mode;
+    authError = '';
+    render();
+    return;
+  }
+  if (action === 'sign-out') { void signOutFounder(); return; }
+  if (!authUser) return;
   if (action === 'new-study') { newStudy(); return; }
+  if (action === 'delete-study') { void removeLibraryStudy(trigger.dataset.id); return; }
   if (action === 'reload-library' || action === 'reload-study') {
     runError = undefined;
     void refreshRoute();
@@ -623,7 +967,10 @@ document.addEventListener('click',event => {
   if (action === 'close-dialog') { dialog.close(); return; }
   const {study} = route();
   if (!study) return;
-  if (action === 'copy-test-link') { void copyTestLink(study); return; }
+  if (action === 'export-markdown') { downloadFindingsMarkdown(study); return; }
+  if (action === 'print-findings') { void printFindings(study).catch(error => toast(error.message)); return; }
+  if (action === 'copy-test-link') { void copyTestLink(study,trigger.dataset.variant); return; }
+  if (action === 'switch-design') { designSelection.set(study.id,trigger.dataset.variant); render(); return; }
   if (action === 'refresh-human') { void refreshHuman(study); return; }
   if (action === 'focus-target') {
     focusState(study).target = trigger.dataset.target;
@@ -642,19 +989,25 @@ document.addEventListener('click',event => {
     return;
   }
   if (action === 'retry-focus-suggestions') { void loadFocusSuggestions(study, true); return; }
-  if (action === 'choose-image') { imageTarget = study; imageInput.value = ''; imageInput.click(); }
-  else if (action === 'remove-image') { study.image = null; render(); main.querySelector('.drop-zone')?.focus(); }
+  if (action === 'choose-image') { imageTarget = {study,index:Number(trigger.dataset.design)}; imageInput.value = ''; imageInput.click(); }
+  else if (action === 'add-design' && study.designs.length < 3) { study.designs.push({label:'',image:null}); render(); main.querySelector('.drop-zone')?.focus(); }
+  else if (action === 'remove-image') {
+    study.designs.splice(Number(trigger.dataset.design),1);
+    if (!study.designs.length) study.designs.push({label:'',image:null});
+    study.image = study.designs[0].image;
+    render(); main.querySelector('.drop-zone')?.focus();
+  }
   else if (action === 'edit-persona') openEditor(study,trigger.dataset.id,trigger);
   else if (action === 'reset-persona') {
     const baseline = personas.find(p => p.id === dialog.dataset.persona);
-    const form = dialog.querySelector('form');
-    if (baseline && form) for (const field of ['name','role','goal','first','doubt']) form.elements[field].value = baseline[field];
+    if (baseline) saveDraftProfile(study, {...baseline}, 'Default profile restored.');
   }
   else if (action === 'run-panel') startRun(study);
   else if (action === 'retry-run') startRun(study, true);
-  else if (action === 'open-response') openResponse(study,Number(trigger.dataset.index),trigger);
+  else if (action === 'open-response') openResponse(designView(study),Number(trigger.dataset.index),trigger);
 });
 document.addEventListener('input',event => {
+  if (event.target.id === 'auth-email') { authEmail = event.target.value; return; }
   if (event.target.id === 'focus-question') {
     const {study} = route();
     if (study) focusState(study).question = event.target.value;
@@ -662,13 +1015,28 @@ document.addEventListener('input',event => {
   }
   if (event.target.form?.id !== 'brief-form') return;
   const study = route().study;
+  if (study?.designs && event.target.dataset.designTitle !== undefined) {
+    study.designs[Number(event.target.dataset.designTitle)].label = event.target.value;
+    return;
+  }
   const {name,value} = event.target;
-  if (!study || !['title','category','intent'].includes(name)) return;
+  if (!study || !['title','category','intent','target_shopper'].includes(name)) return;
   study[name] = value;
   if (name === 'title') main.querySelector('#study-title').textContent = titleOf(study);
   if (name === 'intent' && value.trim()) formError('intent','');
 });
 document.addEventListener('submit',event => {
+  if (event.target.id === 'founder-auth-form') {
+    event.preventDefault();
+    const {email, password} = event.target.elements;
+    const address = email.value.trim();
+    const secret = password.value;
+    const create = authMode === 'create-account';
+    void runSignIn(() => create
+      ? firebaseSdk.createUserWithEmailAndPassword(firebaseAuth, address, secret)
+      : firebaseSdk.signInWithEmailAndPassword(firebaseAuth, address, secret));
+    return;
+  }
   if (event.target.id === 'focus-group-form') {
     event.preventDefault();
     const {study} = route();
@@ -692,13 +1060,12 @@ document.addEventListener('submit',event => {
   }
   const profile = study.profiles.find(p => p.id === dialog.dataset.persona);
   if (!profile) return;
-  for (const name of fields) profile[name] = event.target.elements[name].value.trim();
-  dialog.close();
-  render();
-  main.querySelector('[data-action="edit-persona"][data-id="' + profile.id + '"]')?.focus();
-  toast('Profile saved.');
+  const edits = Object.fromEntries(fields.map(name => [name, event.target.elements[name].value.trim()]));
+  saveDraftProfile(study, {...profile, ...edits}, 'Profile saved.');
 });
-imageInput.addEventListener('change',() => { if (imageTarget) attachImage(imageTarget,imageInput.files[0]); });
+imageInput.addEventListener('change',() => {
+  if (imageTarget) attachImage(imageTarget.study,imageInput.files[0],imageTarget.index);
+});
 main.addEventListener('dragover',event => {
   const zone = event.target.closest('.drop-zone');
   if (zone) { event.preventDefault(); zone.classList.add('dragging'); }
@@ -713,7 +1080,7 @@ main.addEventListener('drop',event => {
   event.preventDefault();
   zone.classList.remove('dragging');
   const {study} = route();
-  if (study) attachImage(study,event.dataTransfer.files[0]);
+  if (study) attachImage(study,event.dataTransfer.files[0],Number(zone.dataset.design));
 });
 dialog.addEventListener('close',() => {
   if (dialogTrigger?.isConnected) dialogTrigger.focus();
@@ -728,4 +1095,4 @@ window.addEventListener('hashchange',() => {
   main.focus({preventScroll:true});
 });
 render();
-void refreshRoute();
+void startAuthentication();
