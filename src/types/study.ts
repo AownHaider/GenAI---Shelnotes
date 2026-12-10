@@ -194,6 +194,8 @@ export interface TelemetryEntry {
   error_summary?: string;
   primary_calls: number;
   fallback_calls: number;
+  cost_usd?: number;
+  billed_responses?: number;
   stage: string;
   variant_id?: VariantId;
 }

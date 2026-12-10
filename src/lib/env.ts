@@ -17,6 +17,7 @@ export function getFirebaseWebConfig() {
 
 export type ServerEnv = {
   gemini: { apiKey: string | undefined; model: string; fallbackModel: string };
+  openRouter: { apiKey: string | undefined; model: string };
   firebase: { projectId: string; clientEmail: string; privateKey: string } | null;
   issues: string[];
 };
@@ -28,6 +29,10 @@ export function getServerEnv(): ServerEnv {
   const apiKey = process.env.GEMINI_API_KEY?.trim() || undefined;
   const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash";
   const fallbackModel = process.env.GEMINI_FALLBACK_MODEL?.trim() || "gemini-3.5-flash-lite";
+  const openRouter = {
+    apiKey: process.env.OPENROUTER_API_KEY?.trim() || undefined,
+    model: process.env.OPENROUTER_MODEL?.trim() || "openai/gpt-5-nano",
+  };
   const modelId = /^[a-zA-Z0-9][a-zA-Z0-9._/-]*$/;
   if (!apiKey) issues.push("GEMINI_API_KEY is missing");
   if (!modelId.test(model)) issues.push("GEMINI_MODEL has an invalid format");
@@ -56,6 +61,7 @@ export function getServerEnv(): ServerEnv {
   issues.push(...firebaseIssues);
   return {
     gemini: { apiKey, model, fallbackModel },
+    openRouter,
     firebase: firebaseIssues.length ? null : { projectId, clientEmail, privateKey },
     issues,
   };
