@@ -5,7 +5,7 @@ import { getFirebaseAdmin } from "@/lib/firebase-admin";
 import type { AuthenticatedUser } from "@/lib/auth-server";
 import {
   GeminiStageError, PipelineError, evaluateMultiDesignComparison, generateFocusGroupQuestions, generateFocusGroupReplies, generateHumanFollowup,
-  blindFounderText, redactDiagnostic, requireGeminiConfig, runStudyPipeline, synthesizeHumanComparison, type GeminiAttemptObserver,
+  blindFounderText, redactDiagnostic, requireModelConfig, runStudyPipeline, synthesizeHumanComparison, type AiAttemptObserver,
 } from "@/lib/ai-pipeline";
 import { getServerEnv } from "@/lib/env";
 import { computeOwnerMetrics, type MetricHuman, type MetricStudy, type OwnerLog } from "@/lib/owner-metrics";
@@ -114,20 +114,24 @@ async function recordOperation<T>(
   study: { id: string; title: string; variant?: VariantId },
   operation: TelemetryEntry["operation"],
   stage: string,
-  execute: (observe: GeminiAttemptObserver) => Promise<T>,
-  model = getServerEnv().gemini.model,
+  execute: (observe: AiAttemptObserver) => Promise<T>,
+  model?: string,
   outcome: (value: T) => TelemetryOutcome = () => ({ status: "completed" }),
 ): Promise<T> {
+  const { openRouter, gemini } = getServerEnv();
+  const primaryModel = model ?? (openRouter.apiKey ? openRouter.model : gemini.model);
   const start = performance.now();
   const models = new Set<string>();
   let primaryCalls = 0;
   let fallbackCalls = 0;
   let retries = 0;
+  let reportedCost = 0;
+  let billedResponses = 0;
   let latestStage = stage;
   let fallbackStage: string | undefined;
   let result: TelemetryOutcome = { status: "failed" };
   try {
-    const value = await execute((used, kind, calledStage) => {
+    const observe: AiAttemptObserver = (used, kind, calledStage) => {
       models.add(used);
       latestStage = calledStage;
       if (kind === "fallback") {
@@ -136,14 +140,19 @@ async function recordOperation<T>(
       }
       else primaryCalls++;
       if (kind === "retry") retries++;
-    });
+    };
+    observe.recordCost = usd => {
+      reportedCost += usd;
+      billedResponses++;
+    };
+    const value = await execute(observe);
     result = outcome(value);
     return value;
   } catch (error) {
     result = {
       status: "failed",
       error_summary: error instanceof GeminiStageError
-        ? `Gemini failed${error.diagnostic.provider_status === null ? "" : ` (HTTP ${error.diagnostic.provider_status})`}. ` +
+        ? `Model request failed${error.diagnostic.provider_status === null ? "" : ` (HTTP ${error.diagnostic.provider_status})`}. ` +
           publicDiagnostic(error.diagnostic.provider_message)
         : error instanceof Error ? publicDiagnostic(error.message) : "Operation failed.",
       ...(error instanceof GeminiStageError ? { stage: error.stage } : {}),
@@ -151,16 +160,24 @@ async function recordOperation<T>(
     throw error;
   } finally {
     const id = randomUUID();
+    const cost = billedResponses ? { cost_usd: Math.round(reportedCost * 1e12) / 1e12, billed_responses: billedResponses } : {};
     const entry: TelemetryEntry = {
       id, created_at: new Date().toISOString(), study_id: study.id, study_name: study.title, operation,
-      status: result.status, primary_model: model, models_used: [...models],
+      status: result.status, primary_model: primaryModel, models_used: [...models],
       fallback_triggered: fallbackCalls > 0, retry_attempts: retries,
       primary_calls: primaryCalls, fallback_calls: fallbackCalls,
       stage: result.stage ?? (result.status === "completed" ? fallbackStage : undefined) ?? latestStage,
       latency_ms: Math.round(performance.now() - start),
+      ...cost,
       ...(study.variant ? { variant_id: study.variant } : {}),
       ...(result.error_summary ? { error_summary: publicDiagnostic(result.error_summary) } : {}),
     };
+    if (billedResponses && (operation === "study_run" || operation === "retry_run")) {
+      console.info("ShelfNotes OpenRouter usage", {
+        study_id: study.id, operation, variant_id: study.variant ?? null,
+        model: primaryModel, status: result.status, requests: primaryCalls + fallbackCalls, ...cost,
+      });
+    }
     try {
       const db = firestore();
       await db.runTransaction(async tx => {
@@ -670,9 +687,8 @@ export async function runSavedStudy(id: string, retry: boolean, uid: string, var
     if (retry ? !recoverable : view.status !== "pending") {
       throw new StudyError(retry ? "This study has no failed steps to retry." : "This study already ran. Open its findings or retry a failed step.", 409);
     }
-    const configured = requireGeminiConfig();
     const extraction = data.extraction ?? data.report?.extraction;
-    const model = extraction ? data.runModel ?? data.report?.model_used ?? configured.model : configured.model;
+    const model = requireModelConfig(extraction ? data.runModel ?? data.report?.model_used : undefined).model;
     const previous = [...(data.report?.persona_results ?? []), ...(data.checkpoints ?? [])];
     const completed = new Set(previous.filter((result) => result.status === "completed").map((result) => result.persona_id));
     tx.update(ref, {
