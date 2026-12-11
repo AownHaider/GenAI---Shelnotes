@@ -72,6 +72,7 @@ export interface StudyBrief {
 
 export type VariantId = "A" | "B" | "C";
 export interface DesignInput { id: VariantId; label: string; image_data_url: string }
+export interface HumanMcqQuestion { question: string; options: string[] }
 
 export interface StudyVariant extends DesignInput {
   status: SavedStudy["status"];
@@ -106,6 +107,7 @@ export interface MultiDesignComparison {
 
 export interface SavedStudy extends StudyBrief {
   id: string;
+  evaluation_backend?: "n8n";
   owner_uid?: string;
   owner_email?: string;
   createdAt: string;
@@ -145,6 +147,7 @@ export interface PublicStudy {
   study_name: string;
   product_category: string;
   image_data_url: string;
+  human_mcq_questions?: HumanMcqQuestion[];
 }
 
 export interface HumanRatingsInput {
@@ -162,6 +165,7 @@ export interface HumanResponse extends HumanRatingsInput {
   followup_question: string;
   followup_answer: string;
   variant_id?: VariantId; // Earlier responses without this field belong to Design A.
+  mcq_answers?: (string | null)[];
 }
 
 export interface HumanRatingSummary {

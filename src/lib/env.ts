@@ -15,9 +15,19 @@ export function getFirebaseWebConfig() {
   };
 }
 
+export function getN8nEnv() {
+  return {
+    secret: process.env.N8N_WEBHOOK_SECRET?.trim(),
+    evaluateUrl: process.env.N8N_EVALUATE_WEBHOOK_URL?.trim() || undefined,
+    focusGroupUrl: process.env.N8N_FOCUS_GROUP_WEBHOOK_URL?.trim() || undefined,
+    humanCompareUrl: process.env.N8N_HUMAN_COMPARE_WEBHOOK_URL?.trim() || undefined,
+  };
+}
+
 export type ServerEnv = {
   gemini: { apiKey: string | undefined; model: string; fallbackModel: string };
   openRouter: { apiKey: string | undefined; model: string };
+  n8n: ReturnType<typeof getN8nEnv>;
   firebase: { projectId: string; clientEmail: string; privateKey: string } | null;
   issues: string[];
 };
@@ -62,6 +72,7 @@ export function getServerEnv(): ServerEnv {
   return {
     gemini: { apiKey, model, fallbackModel },
     openRouter,
+    n8n: getN8nEnv(),
     firebase: firebaseIssues.length ? null : { projectId, clientEmail, privateKey },
     issues,
   };

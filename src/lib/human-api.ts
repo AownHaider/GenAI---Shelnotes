@@ -26,8 +26,14 @@ export function parseHumanSubmission(data: Record<string, unknown>) {
   }
   const question = field(data, "followupQuestion", 160);
   if (!/^[^?\r\n]+\?$/.test(question)) throw new StudyError("A single follow-up question is required.", 400);
+  const answers = data.mcqAnswers;
+  if (answers !== undefined && (!Array.isArray(answers) || answers.length > 6 ||
+    answers.some(answer => answer !== null && (typeof answer !== "string" || !answer.trim() || answer.length > 160)))) {
+    throw new StudyError("Provide up to six test answers as option labels or null.", 400);
+  }
   return {
     id: data.submissionId.toLowerCase(), ...parseHumanRatings(data),
     followup_question: question, followup_answer: field(data, "followupAnswer", 600),
+    ...(answers === undefined ? {} : { mcq_answers: answers as (string | null)[] }),
   };
 }

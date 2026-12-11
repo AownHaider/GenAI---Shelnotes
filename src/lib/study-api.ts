@@ -2,6 +2,7 @@ import "server-only";
 import { AuthError, requireAuthenticatedUser, type AuthenticatedUser } from "@/lib/auth-server";
 import { randomUUID } from "node:crypto";
 import { PipelineError } from "@/lib/ai-pipeline";
+import { N8nWebhookError } from "@/lib/n8n-client";
 import { maxImageDataUrlBytes, StudyError } from "@/lib/study-store";
 import type { DesignInput, PersonaInput, VariantId } from "@/types/study";
 
@@ -12,7 +13,9 @@ export async function studyResponse(action: () => Promise<unknown>, status = 200
   try {
     return json(await action(), status);
   } catch (error) {
-    if (error instanceof StudyError || error instanceof PipelineError || error instanceof AuthError) return json({ error: error.message }, error.status);
+    if (error instanceof StudyError || error instanceof PipelineError || error instanceof AuthError || error instanceof N8nWebhookError) {
+      return json({ error: error.message }, error.status);
+    }
     return json({ error: "ShelfNotes could not complete the request." }, 500);
   }
 }

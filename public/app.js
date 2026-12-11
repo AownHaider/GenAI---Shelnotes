@@ -817,6 +817,16 @@ async function startRun(study, retry = false) {
       current = remember(saved);
       if (draft?.id === study.id) draft = undefined;
     }
+    if (current.evaluation_backend === 'n8n' && current.variants?.length >= 2) {
+      const allRated = current.variants.every(variant => variant.status === 'completed');
+      const pending = retry
+        ? api('/api/runs/' + encodeURIComponent(study.id) + '/retry', {})
+        : api('/api/runs', {studyId:study.id, ...(allRated ? {compare:true} : {})});
+      if (route().id === study.id) void refreshRoute();
+      const saved = remember(await pending);
+      announce(saved.status === 'failed' ? 'The study failed. See findings for details.' : 'Design results updated.');
+      return;
+    }
     if (current.variants?.length >= 2) {
       const snapshot = current.variants;
       for (const variant of snapshot) {
