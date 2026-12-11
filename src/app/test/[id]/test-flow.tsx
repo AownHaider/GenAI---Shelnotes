@@ -37,6 +37,7 @@ export default function TestFlow({ id, variant }: { id: string; variant: Variant
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [firstImpression, setFirstImpression] = useState("");
+  const [mcqAnswers, setMcqAnswers] = useState<Record<number, string>>({});
   const [scores, setScores] = useState<Ratings>({ clarityScore: 0, appealScore: 0, credibilityScore: 0 });
   const [scoreReason, setScoreReason] = useState("");
   const [question, setQuestion] = useState("");
@@ -122,6 +123,9 @@ export default function TestFlow({ id, variant }: { id: string; variant: Variant
         if (!submissionId.current) submissionId.current = crypto.randomUUID();
         await post(endpoint + "/responses" + query, {
           ...ratings, submissionId: submissionId.current, followupQuestion: question, followupAnswer: answer,
+          ...(study?.human_mcq_questions?.length ? {
+            mcqAnswers: study.human_mcq_questions.map((_, index) => mcqAnswers[index] || null),
+          } : {}),
         });
         setStep("thanks");
       }
@@ -184,6 +188,16 @@ export default function TestFlow({ id, variant }: { id: string; variant: Variant
               <div className="field"><label htmlFor="impression">{impressionQuestion}</label>
                 <textarea id="impression" rows={4} required maxLength={600} value={firstImpression} onChange={e => setFirstImpression(e.target.value)} />
               </div>
+              {study?.human_mcq_questions?.map(({ question, options }, index) => (
+                <div className="field" key={index}>
+                  <label htmlFor={`recall-${index}`}>{question}</label>
+                  <select id={`recall-${index}`} value={mcqAnswers[index] ?? ""}
+                    onChange={event => setMcqAnswers(previous => ({ ...previous, [index]: event.target.value }))}>
+                    <option value="">Choose an answer (optional)</option>
+                    {options.map(option => <option key={option} value={option}>{option}</option>)}
+                  </select>
+                </div>
+              ))}
               <div className="paper-actions"><button className="button dark">Continue to ratings</button></div>
             </form>
           )}

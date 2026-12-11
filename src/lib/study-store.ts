@@ -7,10 +7,12 @@ import {
   GeminiStageError, PipelineError, evaluateMultiDesignComparison, generateFocusGroupQuestions, generateFocusGroupReplies, generateHumanFollowup,
   blindFounderText, redactDiagnostic, requireModelConfig, runStudyPipeline, synthesizeHumanComparison, type AiAttemptObserver,
 } from "@/lib/ai-pipeline";
-import { getServerEnv } from "@/lib/env";
+import { getN8nEnv, getServerEnv } from "@/lib/env";
+import { callNn8nWebhook, N8nWebhookError, n8nModel } from "@/lib/n8n-client";
+import { parseN8nComparison, parseN8nEvaluation, parseN8nFocusTurn } from "@/lib/n8n-results";
 import { computeOwnerMetrics, type MetricHuman, type MetricStudy, type OwnerLog } from "@/lib/owner-metrics";
 import type {
-  FocusGroupTurn, FullStudyReport, GeminiDiagnostic, HumanRatingsInput, HumanRatingSummary, HumanResponse, ImageExtraction,
+  FocusGroupTurn, FullStudyReport, GeminiDiagnostic, HumanMcqQuestion, HumanRatingsInput, HumanRatingSummary, HumanResponse, ImageExtraction,
   PersonaEvaluationResult, PublicStudy, SavedStudy, StudyBrief, StudyVariant, TelemetryEntry, VariantId,
 } from "@/types/study";
 
@@ -35,6 +37,7 @@ type StudyDocument = Omit<SavedStudy, "id"> & {
   comparisonVersions?: string;
   variantLabel?: string;
   variant_id?: VariantId;
+  human_mcq_questions?: HumanMcqQuestion[];
   deleting?: boolean;
   deleteLease?: { token: string; expiresAt: number } | null;
 };
@@ -117,11 +120,12 @@ async function recordOperation<T>(
   execute: (observe: AiAttemptObserver) => Promise<T>,
   model?: string,
   outcome: (value: T) => TelemetryOutcome = () => ({ status: "completed" }),
+  external = false,
 ): Promise<T> {
   const { openRouter, gemini } = getServerEnv();
   const primaryModel = model ?? (openRouter.apiKey ? openRouter.model : gemini.model);
   const start = performance.now();
-  const models = new Set<string>();
+  const models = new Set<string>(external ? [primaryModel] : []);
   let primaryCalls = 0;
   let fallbackCalls = 0;
   let retries = 0;
@@ -193,7 +197,7 @@ async function recordOperation<T>(
 function present(id: string, data: StudyDocument): SavedStudy {
   const { lease, extraction, checkpoints, runModel, humanTotals, humanComparisonReportAt,
     focusSuggestionsReportAt, suggested_followup_questions, variantLabels, comparisonVersions, variantLabel,
-    variant_id, deleting, deleteLease, ...study } = data;
+    variant_id, human_mcq_questions, deleting, deleteLease, ...study } = data;
   const suggestions = suggested_followup_questions && focusSuggestionsReportAt === data.report?.generated_at
     ? { suggested_followup_questions } : {};
   const human = humanTotals ? {
@@ -357,7 +361,9 @@ export async function getStudy(id: string, uid: string) {
     const doc = await firestore().collection("studies").doc(id).get();
     if (!doc.exists) throw new StudyError("Study not found.", 404);
     const data = requireActiveStudy(doc.data() as StudyDocument, uid);
-    const study = present(doc.id, data);
+    const study: SavedStudy = {
+      ...present(doc.id, data), ...(getN8nEnv().evaluateUrl ? { evaluation_backend: "n8n" } : {}),
+    };
     if (!data.variantLabels?.B) {
       return data.variantLabels?.A ? { ...study, variants: await readDesigns(id, data) } : study;
     }
@@ -455,6 +461,121 @@ async function readDesigns(id: string, data: StudyDocument): Promise<StudyVarian
 
 const designVersions = (variants: StudyVariant[]) => variants.map(variant => variant.report?.generated_at ?? "").join("|");
 
+export async function runN8nEvaluation(id: string, uid: string, url: string,
+  options: { retry?: boolean; compare?: boolean; requestedVariant?: VariantId } = {}) {
+  const db = firestore();
+  const root = designRef(id);
+  const token = randomUUID();
+  const snapshot = await fire(() => db.runTransaction(async tx => {
+    const data = requireActiveStudy((await tx.get(root)).data() as StudyDocument | undefined, uid);
+    const ids = (["A", "B", "C"] as const).filter(key => key === "A" || data.variantLabels?.[key]);
+    const refs = ids.map(key => designRef(id, key));
+    const children = refs.length > 1 ? await tx.getAll(...refs.slice(1)) : [];
+    const docs = [data, ...children.map(doc => requireActiveStudy(doc.data() as StudyDocument | undefined, uid))];
+    const views = docs.map(doc => present(id, doc));
+    if (options.requestedVariant && !ids.includes(options.requestedVariant)) throw new StudyError("Design not found.", 404);
+    if (views.some(view => view.status === "running")) throw new StudyError("A run is already in progress for this study.", 409);
+    if (options.compare && ids.length < 2) throw new StudyError("Upload at least two designs to compare them.", 409);
+    const version = views.map(v => v.report?.generated_at ?? "").join("|");
+    const compared = !!data.multi_design_comparison && data.comparisonVersions === version;
+    const retryable = views.some(view => view.status === "partial" || view.status === "failed" || view.report?.comparison_error);
+    const pending = views.some(view => view.status === "pending");
+    if (options.compare && views.some(view => view.status !== "completed")) {
+      throw new StudyError("Finish all five independent evaluations for every design before voting.", 409);
+    }
+    if (options.requestedVariant && !options.retry && !options.compare &&
+        views[ids.indexOf(options.requestedVariant)].status !== "pending") return null;
+    if (!pending && (compared || (!options.retry && !options.compare) ||
+      (!retryable && (ids.length < 2 || views.some(view => view.status !== "completed"))))) return null;
+    const variants = docs.map((doc, i) => {
+      const extraction = doc.extraction ?? doc.report?.extraction;
+      const previous = [...(doc.report?.persona_results ?? []), ...(doc.checkpoints ?? [])];
+      const locked = [...new Map(previous.filter(r => r.status === "completed").map(r => [r.persona_id, r])).values()];
+      return { id: ids[i], label: data.variantLabels?.[ids[i]] ?? "Design " + ids[i], image_data_url: doc.imageDataUrl,
+        extraction, locked, questions: doc.human_mcq_questions, view: views[i] };
+    });
+    refs.forEach((ref, i) => tx.update(ref, {
+      status: "running", stage: variants[i].extraction ? "personas" : "extraction", error: null,
+      lease: { token, expiresAt: Date.now() + leaseMs }, evaluatedCount: variants[i].locked.length,
+    }));
+    return { data, refs, variants };
+  }));
+  if (!snapshot) return getStudy(id, uid);
+  const { data, refs, variants } = snapshot;
+  const operation = options.retry ? "retry_run" : "study_run";
+  const stage = options.compare ? "variant-vote" : "extraction";
+  const runLog = (tx: Transaction, variant_id: VariantId, stage: string, message: string, persona_id?: string) => {
+    tx.create(db.collection("run_logs").doc(), {
+      studyId: id, variant_id, runId: token, stage, message: publicDiagnostic(message),
+      model: n8nModel, createdAt: new Date().toISOString(), ...(persona_id ? { persona_id } : {}),
+    });
+  };
+  const verifyRun = async (tx: Transaction) => {
+    const documents = await tx.getAll(...refs);
+    return documents.map(doc => {
+      const current = requireActiveStudy(doc.data() as StudyDocument | undefined, uid);
+      if (current.lease?.token !== token) throw new StudyError("This run no longer owns the study.", 409);
+      return current;
+    });
+  };
+  await recordOperation({ id, title: data.title, ...(variants.length === 1 ? { variant: "A" as const } : {}) },
+    operation, stage, async () => {
+      try {
+        const upstream = await callNn8nWebhook<unknown>(url, {
+          study_id: id, product_category: data.productCategory, intended_message: data.intendedMessage,
+          target_shopper: data.target_shopper, personas: data.personas,
+          variants: variants.map(({ id, label, image_data_url, extraction, locked, questions }) => ({
+            id, label, image_data_url, extraction, persona_evaluations: locked, human_mcq_questions: questions,
+          })),
+        }, 270_000);
+        const result = parseN8nEvaluation(upstream, id, data.personas, variants);
+        await fire(() => db.runTransaction(async tx => {
+          const current = await verifyRun(tx);
+          result.variants.forEach((variant, i) => {
+            const { report } = variant;
+            const error = variant.error || (i === 0 && !result.comparison ? result.error : null);
+            tx.update(refs[i], {
+              status: variant.status, stage: null, lease: null, error, report, extraction: null, checkpoints: [],
+              evaluatedCount: report?.persona_results.length ?? 0, runModel: report?.model_used ?? n8nModel,
+              ...(!current[i].human_mcq_questions?.length && variant.questions.length ? { human_mcq_questions: variant.questions } : {}),
+              ...(i === 0 && result.comparison ? {
+                multi_design_comparison: result.comparison,
+                comparisonVersions: result.variants.map(v => v.report?.generated_at ?? "").join("|"),
+              } : {}),
+            });
+            if (!report && error) runLog(tx, variant.id, "extraction", error);
+            if (report?.comparison_error) runLog(tx, variant.id, "synthesis", report.comparison_error);
+            for (const persona of report?.persona_results ?? []) {
+              if (persona.status === "failed") runLog(tx, variant.id, "persona", persona.error_message ?? "Persona evaluation failed.", persona.persona_id);
+            }
+          });
+          if (result.error && variants.length > 1 && result.variants.every(v => v.status === "completed")) {
+            runLog(tx, "A", "variant-vote", result.error);
+          }
+        }));
+        return result;
+      } catch (error) {
+        await fire(() => db.runTransaction(async tx => {
+          await verifyRun(tx);
+          const message = error instanceof Error ? error.message : "The n8n evaluation failed.";
+          variants.forEach(({ view }, i) => {
+            tx.update(refs[i], {
+              status: view.status === "pending" ? "failed" : view.status, stage: null, lease: null,
+              evaluatedCount: view.evaluatedCount, error: view.status === "completed" && i !== 0 ? view.error : message,
+            });
+          });
+          runLog(tx, "A", stage, message);
+        })).catch(() => undefined);
+        throw error;
+      }
+    }, n8nModel, result => ({
+      status: combinedDesignStatus(result.variants, variants.length === 1 || !!result.comparison) as TelemetryEntry["status"],
+      error_summary: result.error ?? result.variants.find(v => v.error)?.error ?? undefined,
+      stage: variants.length > 1 && result.variants.every(v => v.status === "completed") ? "variant-vote" : undefined,
+    }), true);
+  return getStudy(id, uid);
+}
+
 export async function compareSavedDesigns(id: string, uid: string) {
   const db = firestore();
   const ref = designRef(id);
@@ -494,12 +615,14 @@ export async function getPublicStudy(id: string, variant: VariantId = "A"): Prom
     const db = firestore();
     const refs = variant === "A" ? [designRef(id)] : [designRef(id, variant), designRef(id)];
     const [doc, root] = await db.getAll(...refs, {
-      fieldMask: ["title", "productCategory", "imageDataUrl", "deleting", variant === "A" ? "variantLabels.A" : "variantLabel"],
+      fieldMask: ["title", "productCategory", "imageDataUrl", "deleting", "human_mcq_questions",
+        variant === "A" ? "variantLabels.A" : "variantLabel"],
     });
     if (root) requireActiveStudy(root.data() as StudyDocument | undefined);
     const data = requireActiveStudy(doc.data() as StudyDocument | undefined);
     return { variant_id: variant, variant_label: data.variantLabels?.A ?? data.variantLabel ?? "Design " + variant,
-      study_name: data.title, product_category: data.productCategory, image_data_url: data.imageDataUrl };
+      study_name: data.title, product_category: data.productCategory, image_data_url: data.imageDataUrl,
+      ...(data.human_mcq_questions?.length ? { human_mcq_questions: data.human_mcq_questions } : {}) };
   });
 }
 
@@ -518,6 +641,10 @@ export async function saveHumanResponse(response: HumanResponse) {
     const [parent, existing] = await tx.getAll(study, entry);
     const saved = requireActiveStudy(parent.data() as StudyDocument | undefined);
     if (existing.exists) return; // A retry after a lost response must not inflate the totals.
+    if (response.mcq_answers && (response.mcq_answers.length !== (saved.human_mcq_questions?.length ?? 0) ||
+      response.mcq_answers.some((answer, index) => answer !== null && !saved.human_mcq_questions?.[index]?.options.includes(answer)))) {
+      throw new StudyError("One or more answers do not match this design's test questions. Reload the test and try again.", 400);
+    }
     const totals = saved.humanTotals ?? emptyHumanTotals;
     const count = totals.count + 1;
     tx.create(entry, { ...response, variant_id: response.variant_id ?? "A", sequence: count });
@@ -542,11 +669,22 @@ export async function refreshHumanComparison(id: string, variant: VariantId = "A
   if (!study.humanTotals?.count || comparisonIsCurrent(study)) return present(id, study);
   const ratings = humanRatings(study.humanTotals);
   const reportAt = study.report?.generated_at ?? null;
-  const entries = await fire(() => ref.collection("human_responses")
-    .where("sequence", "<=", ratings.participant_count).orderBy("sequence", "desc").limit(100).get());
+  const { humanCompareUrl } = getN8nEnv();
+  const query = ref.collection("human_responses").where("sequence", "<=", ratings.participant_count).orderBy("sequence", "desc");
+  const entries = await fire(() => (humanCompareUrl ? query : query.limit(100)).get());
   const simulated = study.report?.persona_results.filter(result => result.status === "completed") ?? [];
   return recordOperation({ id, title: study.title, variant }, "human_comparison", "human-comparison", async observe => {
-    const summary = await synthesizeHumanComparison(ratings, entries.docs.map(doc => doc.data() as HumanResponse), simulated, observe);
+    const responses = entries.docs.map(doc => doc.data() as HumanResponse);
+    const summary = humanCompareUrl
+      ? parseN8nComparison(await callNn8nWebhook<unknown>(humanCompareUrl, {
+        study_id: id, variant_id: variant, product_category: study.productCategory,
+        ai_persona_evaluations: simulated, human_mcq_questions: study.human_mcq_questions ?? [],
+        human_responses: responses.map(({ first_impression, score_reason, followup_answer, clarity_score, appeal_score, credibility_score, mcq_answers }, i) => ({
+          clarity_score, appeal_score, credibility_score, mcq_answers,
+          ...(i < 100 ? { first_impression, score_reason, followup_answer } : {}),
+        })),
+      }, 50_000), ratings)
+      : await synthesizeHumanComparison(ratings, responses, simulated, observe);
 
     return fire(() => db.runTransaction(async (tx) => {
       await requireActiveRoot(tx, id, variant, uid);
@@ -558,7 +696,7 @@ export async function refreshHumanComparison(id: string, variant: VariantId = "A
       tx.update(ref, { humanComparison: summary, humanComparisonReportAt: reportAt });
       return present(id, { ...current, humanComparison: summary, humanComparisonReportAt: reportAt });
     }));
-  });
+  }, humanCompareUrl ? n8nModel : undefined, undefined, !!humanCompareUrl);
 }
 
 const focusGroupMaxBytes = 40 * 1024;
@@ -615,17 +753,37 @@ export async function askFocusGroup(id: string, question: string, target: string
     if (!profile) throw new StudyError("The saved shopper profile is missing.", 409);
     return { profile, evaluation };
   });
+  const { focusGroupUrl } = getN8nEnv();
   return recordOperation({ id, title: study.title }, "focus_group", "focus-group", async observe => {
-    const replies = await generateFocusGroupReplies({
-      image: designs ? designs.map(design => ({ id: design.id, image: parseStudyImage(design.image_data_url) })) : parseStudyImage(study.imageDataUrl),
-      extraction: report.extraction, designs, votes,
-      shoppers, question, history: turns, target_shopper: study.target_shopper,
-      blindText: blindFounderText(study.intendedMessage), onAttempt: observe,
-    });
+    const blindText = blindFounderText(study.intendedMessage);
     const turn: FocusGroupTurn = {
-      id: randomUUID(), created_at: new Date().toISOString(), question, target, replies,
+      id: randomUUID(), created_at: new Date().toISOString(), question, target, replies: [],
       target_label: target === "all" ? `All ${selected.length} ${selected.length === 1 ? "Shopper" : "Shoppers"}` : selected[0].persona_name,
     };
+    if (focusGroupUrl) {
+      const blindContext = (value: unknown) => JSON.parse(JSON.stringify(value, (key, item) =>
+        typeof item === "string" && !["id", "persona_id", "status", "winning_variant_id", "image_data_url"].includes(key)
+          ? blindText(item) : item));
+      const variants = designs ?? [{ id: "A", label: study.variantLabels?.A ?? "Design A",
+        image_data_url: study.imageDataUrl, extraction: report.extraction, persona_evaluations: report.persona_results }];
+      const blindQuestion = blindText(question);
+      const upstream = await callNn8nWebhook<unknown>(focusGroupUrl, {
+        study_id: id, question: blindQuestion, target_persona_id: target, product_category: blindText(study.productCategory),
+        variants: variants.map(({ id, label, image_data_url, extraction }) => ({ id, label: blindText(label), image_data_url, extraction: blindContext(extraction ?? null) })),
+        personas: blindContext(study.personas),
+        prior_evaluations: blindContext(Object.fromEntries(variants.map(v => [v.id, v.persona_evaluations ?? []]))),
+        persona_votes: blindContext(votes ?? []),
+        conversation_history: blindContext(turns.map(({ question, replies }) => ({ question, replies }))),
+      }, 50_000);
+      Object.assign(turn, parseN8nFocusTurn(upstream, target, blindQuestion, selected));
+    } else {
+      turn.replies = await generateFocusGroupReplies({
+        image: designs ? designs.map(design => ({ id: design.id, image: parseStudyImage(design.image_data_url) })) : parseStudyImage(study.imageDataUrl),
+        extraction: report.extraction, designs, votes,
+        shoppers, question, history: turns, target_shopper: study.target_shopper,
+        blindText, onAttempt: observe,
+      });
+    }
     const updated = [...turns, turn];
     if (Buffer.byteLength(JSON.stringify(updated)) > focusGroupMaxBytes) {
       throw new StudyError("This exchange would exceed the study's focus group storage limit.", 409);
@@ -639,7 +797,7 @@ export async function askFocusGroup(id: string, question: string, target: string
       tx.update(ref, { focus_group_turns: updated });
       return updated;
     }));
-  });
+  }, focusGroupUrl ? n8nModel : undefined, undefined, !!focusGroupUrl);
 }
 
 type Failure = Partial<GeminiDiagnostic> & {
