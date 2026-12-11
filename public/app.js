@@ -414,18 +414,12 @@ function renderProgress(study) {
     <div class="panel-grid live-panel">${study.profiles.map(p => `<div class="persona ${study.stage === 'personas' ? 'thinking' : 'waiting'}" data-persona="${escape(p.id)}"><span class="portrait">${blob(p.id)}</span><h3>${escape(p.name)}</h3><p class="role">${escape(p.role)}</p></div>`).join('')}</div></div>
     <div class="session-footer"><p role="status">${count} of 5 evaluations processed</p><progress value="${count}" max="5" aria-label="Evaluations processed"></progress></div>`;
 }
-function reportList(title, items) {
-  const contents = items.length
-    ? '<ul>' + items.map(item => '<li>' + escape(item) + '</li>').join('') + '</ul>'
-    : '<p>None reported.</p>';
-  return `<details class="finding" open><summary>${title}</summary><div>${contents}</div></details>`;
-}
 function retryButton() {
   return '<button class="button outline" data-action="retry-run">Retry</button>';
 }
 function focusState(study) {
   if (!focusGroupForms.has(study.id)) {
-    focusGroupForms.set(study.id, {target:'all', question:'', sending:false, error:''});
+    focusGroupForms.set(study.id, {view:'overview', target:'all', question:'', sending:false, error:''});
   }
   return focusGroupForms.get(study.id);
 }
@@ -444,55 +438,15 @@ function renderFocusSuggestions(study) {
   const state = focusState(study);
   const questions = focusQuestions(study);
   if (questions.length) {
-    return `<p class="field-note">Suggested questions</p>
-      <div style="display:flex;flex-wrap:wrap;gap:8px">${questions.map((question, index) =>
-        `<button type="button" class="button outline" data-action="focus-suggestion" data-index="${index}" ${state.sending ? 'disabled' : ''}>${escape(question)}</button>`).join('')}</div>`;
+    return `<details class="chat-suggestions"><summary>Suggested questions</summary>
+      <div class="chat-prompts">${questions.map((question, index) =>
+        `<button type="button" class="button outline" data-action="focus-suggestion" data-index="${index}" ${state.sending ? 'disabled' : ''}>${escape(question)}</button>`).join('')}</div></details>`;
   }
   if (state.suggestionError) {
     return '<p class="field-note">Suggested questions are unavailable. You can still ask your own.</p>' +
       '<button class="button outline" type="button" data-action="retry-focus-suggestions">Retry suggestions</button>';
   }
   return '<p class="field-note" role="status">Preparing suggested questions…</p>';
-}
-
-function renderFocusGroup(study) {
-  const completed = focusShoppers(study);
-  if (!completed.length) return '';
-  const state = focusState(study);
-  if (state.target !== 'all' && !completed.some(result => result.persona_id === state.target)) state.target = 'all';
-  const targets = [{persona_id:'all', persona_name:`All ${completed.length} ${completed.length === 1 ? 'Shopper' : 'Shoppers'}`},
-    ...completed.filter(result => result.persona_id !== 'all')];
-  const turns = study.focus_group_turns || [];
-  return `<section id="focus-group" aria-labelledby="focus-group-title">
-    <h3 class="subheading" id="focus-group-title">Focus Group Q&amp;A</h3>
-    <div class="findings-list">
-      ${turns.map(turn => `<article class="finding">
-        <h4 style="margin:0;padding:14px 14px 8px">Founder · ${escape(turn.target_label)}</h4>
-        <div><p>${escape(turn.question)}</p><div class="report-notes" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))">
-          ${turn.replies.map(reply => `<article class="sticky tint-${escape(reply.persona_id)}">
-            <small>${blob(reply.persona_id)} ${escape(reply.persona_name)}</small>
-            <p>${escape(reply.response)}</p>
-            ${reply.visual_cue_referenced ? `<p class="field-note">On pack: ${escape(reply.visual_cue_referenced)}</p>` : ''}
-          </article>`).join('')}
-        </div></div>
-      </article>`).join('')}
-    </div>
-    <div class="report-empty" style="max-width:none">
-      <form id="focus-group-form">
-        <div role="group" aria-label="Choose shoppers" style="display:flex;flex-wrap:wrap;gap:8px">
-          ${targets.map(({persona_id, persona_name}) => `<button type="button" class="button ${persona_id === state.target ? 'dark' : 'outline'}"
-            aria-pressed="${persona_id === state.target}" data-action="focus-target" data-target="${escape(persona_id)}"
-            ${state.sending ? 'disabled' : ''}>${escape(persona_name)}</button>`).join('')}
-        </div>
-        <div id="focus-suggestions" style="margin-block:16px">${renderFocusSuggestions(study)}</div>
-        <div class="field"><label for="focus-question">Your follow-up question</label>
-          <textarea id="focus-question" rows="3" maxlength="500" required ${state.sending ? 'disabled' : ''}
-            placeholder="Ask about something a shopper noticed or questioned.">${escape(state.question)}</textarea></div>
-        ${state.error ? `<p class="notice" role="alert">${escape(state.error)}</p>` : ''}
-        <button class="button dark" type="submit" ${state.sending ? 'disabled' : ''}>${state.sending ? 'Shoppers are responding…' : 'Send question'}</button>
-      </form>
-    </div>
-  </section>`;
 }
 
 function visibleFocusStudy(id) {
@@ -503,7 +457,15 @@ function visibleFocusStudy(id) {
 function redrawFocusGroup(id) {
   const study = visibleFocusStudy(id);
   const section = main.querySelector('#focus-group');
-  if (study && section) section.outerHTML = renderFocusGroup(study);
+  if (!study || !section) return;
+  const scroll = section.querySelector('.chat-log')?.scrollTop;
+  section.outerHTML = renderFocusGroup(study);
+  positionChat(scroll);
+}
+
+function positionChat(scroll) {
+  const log = main.querySelector('.chat-log');
+  if (log) log.scrollTop = scroll ?? log.scrollHeight;
 }
 
 async function loadFocusSuggestions(study, retry = false) {
@@ -539,6 +501,7 @@ async function sendFocusQuestion(study) {
   state.error = '';
   state.sending = true;
   redrawFocusGroup(study.id);
+  positionChat();
   try {
     const turns = await api('/api/studies/' + encodeURIComponent(study.id) + '/focus-group', {question, target:state.target});
     const saved = studies.find(item => item.id === study.id);
@@ -550,44 +513,13 @@ async function sendFocusQuestion(study) {
   } finally {
     state.sending = false;
     redrawFocusGroup(study.id);
-    if (visibleFocusStudy(study.id)) main.querySelector('#focus-question')?.focus({preventScroll:true});
+    if (visibleFocusStudy(study.id) && main.querySelector('#focus-group')) {
+      positionChat();
+      if (document.activeElement === document.body) main.querySelector('#focus-question')?.focus({preventScroll:true});
+    }
   }
 }
 
-function renderHumanComparison(study) {
-  if (!study.createdAt) return '';
-  const human = study.humanRatings;
-  const count = human?.participant_count || 0;
-  const refreshing = refreshingHuman.has(study.id);
-  const refresh = `<button class="button outline" data-action="refresh-human" ${refreshing ? 'disabled' : ''}>${refreshing ? 'Refreshing…' : 'Refresh comparison'}</button>`;
-  const header = '<h3 class="subheading">Simulated vs. Human Comparison</h3>';
-  if (!count) {
-    return `<section>${header}<div class="report-empty"><p>Share the 5-second test link to collect your first human response.</p>${refresh}</div></section>`;
-  }
-  const ai = study.report?.persona_results.filter(result => result.status === 'completed') || [];
-  const summary = study.humanComparisonCurrent ? study.humanComparison : null;
-  const aiLabel = ai.length === 5 ? '5 AI Personas' : `${ai.length} of 5 AI Personas`;
-  const scores = ratings.map(label => {
-    const key = label.toLowerCase();
-    const values = ai.map(result => result[key + '_score']).filter(Number.isFinite);
-    const average = values.length ? (values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(2) : '—';
-    return `<tr><th scope="row">${label}</th><td>${average}</td><td>${human['avg_' + key].toFixed(2)}</td></tr>`;
-  }).join('');
-  const themes = summary?.themes.map(theme =>
-    `${theme.theme} (${theme.count}) · “${theme.sample_quote}”`) || [];
-  return `<section>${header}
-    <div class="ratings-wrap"><table class="ratings">
-      <thead><tr><th scope="col">Average (1–5)</th><th scope="col">${aiLabel}</th><th scope="col">${count} Real Participant${count === 1 ? '' : 's'}</th></tr></thead>
-      <tbody>${scores}</tbody>
-    </table></div>
-    <div class="findings-list">${summary ? `
-      ${summary.themed_response_count < count ? `<p class="field-note">Themes reflect the latest ${summary.themed_response_count} responses. Averages use all ${count}.</p>` : ''}
-      ${reportList('Human themes and sample quotes', themes)}
-      ${ai.length ? reportList('Where AI and humans agree', summary.ai_vs_human_agreements) + reportList('Where AI and humans differ', summary.ai_vs_human_differences) : '<p class="notice">Run the AI panel to compare its reactions with participants.</p>'}
-    ` : '<p class="notice">Ratings are saved. Refresh to update the themes and comparison.</p>'}</div>
-    <div class="paper-actions">${refresh}</div>
-  </section>`;
-}
 function selectedDesign(study) {
   const id = runningDesign.get(study.id) || designSelection.get(study.id) || 'A';
   return study.variants?.find(variant => variant.id === id);
@@ -596,91 +528,6 @@ function designView(study, variant = selectedDesign(study)) {
   return variant ? {...study, ...variant, id:study.id, image:{src:variant.image_data_url},
     humanComparison:variant.human_comparison} : study;
 }
-function renderScoreboard(study) {
-  const variants = study.variants;
-  const comparison = study.multi_design_comparison;
-  const active = selectedDesign(study)?.id;
-  const ready = variants.every(variant => variant.status === 'completed');
-  const busy = submitting.has(study.id) || study.status === 'running';
-  const score = (variant, rating) => {
-    const numbers = variant.report?.persona_results.filter(item => item.status === 'completed')
-      .map(item => item[rating.toLowerCase() + '_score']).filter(Number.isFinite) || [];
-    return numbers.length ? (numbers.reduce((total, value) => total + value, 0) / numbers.length).toFixed(2) : '—';
-  };
-  return `<section class="report-empty" style="max-width:none">
-    <h2>Multi-Design A/B Scoreboard &amp; Persona Vote</h2>
-    <div class="ratings-wrap"><table class="ratings"><thead><tr><th scope="col">Results</th>${variants.map(variant =>
-      `<th scope="col">Design ${variant.id}${variant.label === 'Design ' + variant.id ? '' : ' · ' + escape(variant.label)}
-        ${comparison?.winner_variant_id === variant.id ? '<strong> · Winner</strong>' : ''}</th>`).join('')}</tr></thead>
-      <tbody><tr><th scope="row">Votes</th>${variants.map(variant => `<td>${comparison?.vote_counts[variant.id] ?? '—'}</td>`).join('')}</tr>
-      <tr><th scope="row">Evaluation status</th>${variants.map(variant => `<td>${escape(variant.status)}</td>`).join('')}</tr>
-      ${ratings.map(rating => `<tr><th scope="row">${rating} (1–5)</th>${variants.map(variant => `<td>${score(variant,rating)}</td>`).join('')}</tr>`).join('')}
-      </tbody></table></div>
-    ${comparison ? `<p>${escape(comparison.executive_verdict)}</p>
-      ${comparison.tied_variant_ids?.length ? `<p class="field-note">Votes tied for ${escape(comparison.tied_variant_ids.join(', '))}. The winner uses average scores, then design order if needed.</p>` : ''}
-      <div class="findings-list">${reportList('When each design wins',comparison.when_each_wins)}</div>
-      <div class="report-notes">${comparison.persona_votes.map(vote => `<article class="sticky tint-${escape(vote.persona_id)}">
-        <strong>${blob(vote.persona_id)} ${escape(vote.persona_name)} · Design ${escape(vote.winning_variant_id)}</strong>
-        <p>${escape(vote.reason)}</p><p class="field-note">Trade-off: ${escape(vote.tradeoff_noted)}</p></article>`).join('')}</div>`
-      : busy ? '<p role="status">Evaluating the designs or collecting votes…</p>'
-        : `<p>Voting opens after every design has five completed shopper evaluations.</p>
-        <button class="button dark" data-action="run-panel">${ready ? 'Run persona vote' : 'Continue design evaluations'}</button>`}
-    <div class="paper-actions" style="flex-wrap:wrap">${variants.map(variant =>
-      `<button class="button outline" data-action="copy-test-link" data-variant="${variant.id}">Copy 5-Second Test Link (Design ${variant.id})</button>`).join('')}</div>
-  </section>
-  <div class="paper-actions" role="group" aria-label="Choose a design" style="justify-content:flex-start;flex-wrap:wrap">${variants.map(variant =>
-    `<button class="button ${variant.id === active ? 'dark' : 'outline'}" aria-pressed="${variant.id === active}" data-action="switch-design" data-variant="${variant.id}" ${runningDesign.has(study.id) ? 'disabled' : ''}>Design ${variant.id}</button>`).join('')}</div>`;
-}
-function renderFindings(study) {
-  if (!(study.variants?.length >= 2)) return renderDesignFindings(study);
-  return renderScoreboard(study) + renderDesignFindings(designView(study), true) +
-    (study.multi_design_comparison ? renderFocusGroup(study) : '');
-}
-function renderDesignFindings(study, multi = false) {
-  if ((!multi && submitting.has(study.id)) || study.status === 'running' || (multi && runningDesign.has(study.id))) return renderProgress(study);
-  const report = study.report;
-  if (!report) {
-    const message = study.error || (study.image ? 'Run the panel to see how shoppers read this pack.' : 'Upload an image of packaging to start.');
-    const action = multi ? '' : study.status === 'failed' ? retryButton() : study.image && study.intent.trim()
-      ? '<button class="button dark" data-action="run-panel">Run panel</button>'
-      : `<a class="button dark" href="${studyUrl(study,'brief')}">Set the brief →</a>`;
-    return `<div class="paper-heading"><h2>Findings</h2></div><div class="report-empty"><p>${escape(message)}</p>${action}</div>${renderHumanComparison(study)}`;
-  }
-  const {extraction, comparison} = report;
-  return `<p class="notice">${report.completed_count} completed · ${report.failed_count} failed · AI-simulated shopper feedback</p>
-    ${study.error ? '<p class="notice" role="alert">' + escape(study.error) + '</p>' + retryButton() : ''}
-    <div class="report-layout">
-      <div><div class="report-head"><h2>Intent vs. perception</h2><p>${escape(comparison.intent_vs_perception_summary)}</p></div>
-      ${report.comparison_error ? retryButton() : ''}
-      <div class="findings-list">
-        ${reportList('Agreements', comparison.agreements)}
-        ${reportList('Disagreements', comparison.disagreements)}
-        ${reportList('Suggested revisions', comparison.suggested_revisions)}
-      </div></div>
-      <div class="report-pack">${packPreview(study.image,'Packaging from this study')}<dl><dt>Intended message</dt><dd>${escape(study.intent)}</dd><dt>Category</dt><dd>${escape(study.category)}</dd></dl></div>
-    </div>
-    <h3 class="subheading">What the AI Saw on Pack</h3>
-    <div class="findings-list">
-      ${reportList('Visible claims', extraction.visible_claims)}
-      ${reportList('Prominent text', extraction.prominent_text)}
-      ${reportList('Design cues', extraction.design_cues)}
-      ${reportList('Unclear details', extraction.unclear_details)}
-    </div>
-    <h3 class="subheading">Notes from the panel</h3>
-    <div class="report-notes">${report.persona_results.map((result, index) => {
-      const id = escape(result.persona_id);
-      const name = escape(result.persona_name);
-      if (result.status === 'failed') {
-        return `<article class="sticky tint-${id}"><strong>${name} · Failed</strong><p>${escape(result.error_message || 'Evaluation could not complete.')}</p>${retryButton()}</article>`;
-      }
-      const scores = ratings.map(r => r + ' ' + escape(result[r.toLowerCase() + '_score']) + '/5').join(' · ');
-      return `<button class="sticky tint-${id}" data-action="open-response" data-index="${index}" aria-label="Read ${name}’s answers, scores and evidence"><span>${escape(result.caught_eye)}</span><span>${scores}</span><small>${blob(id)} ${name} · View answers and cues</small></button>`;
-    }).join('')}</div>
-    ${multi ? '' : renderFocusGroup(study)}
-    ${renderHumanComparison(study)}
-    <div class="paper-actions"><a class="button outline" href="${studyUrl(study,'panel')}">Back to panel</a></div>`;
-}
-
 async function copyTestLink(study, variant) {
   const url = window.location.origin + '/test/' + encodeURIComponent(study.id) + (variant ? '?variant=' + variant : '');
   try {
@@ -727,10 +574,12 @@ function render() {
   }
   const errorMessage = detailError || (runError?.id === view.id ? runError.message : '');
   const error = errorMessage ? `<p class="notice" role="alert">${escape(errorMessage)}</p><button class="button outline" data-action="reload-study">Reload study</button>` : '';
+  const chatScroll = main.querySelector('.chat-log')?.scrollTop;
   main.innerHTML = view.study
     ? renderWorkspace(view.study,view.tab) + (error ? '<section class="container">' + error + '</section>' : '')
     : `<section class="container workspace">${error || '<p role="status">Loading study…</p>'}<a class="button outline" href="#library">Study library</a></section>`;
   if (view.study && view.tab === 'findings' && main.querySelector('#focus-group')) {
+    positionChat(chatScroll);
     void loadFocusSuggestions(view.study);
   }
 }
@@ -935,6 +784,18 @@ function saveDraftProfile(study, profile, message) {
   main.querySelector(`[data-action="edit-persona"][data-id="${CSS.escape(profile.id)}"]`)?.focus();
   toast(message);
 }
+function openFindingsEvidence(study, topic, trigger) {
+  const evidence = findingsEvidence(study)[topic];
+  if (!evidence) return;
+  dialogTrigger = trigger;
+  dialog.innerHTML = `<div class="dialog-content findings-evidence">
+    <header><h2 id="dialog-heading">${escape(evidence.title)}</h2>
+      <button class="dialog-close" data-action="close-dialog" type="button" aria-label="Close" autofocus>×</button></header>
+    ${evidence.body}
+  </div>`;
+  dialog.showModal();
+}
+
 function openResponse(study, index, trigger) {
   const result = study.report?.persona_results[index];
   if (result?.status !== 'completed') return;
@@ -948,7 +809,8 @@ function openResponse(study, index, trigger) {
     ${ratings.map(r => {
       const field = r.toLowerCase();
       return `<div><dt>${r} · ${escape(result[field + '_score'])}/5</dt><dd>${escape(result[field + '_cue'])}</dd></div>`;
-    }).join('')}</dl></div>`;
+    }).join('')}</dl>
+    ${canOpenChat(route().study) ? `<div class="dialog-actions"><button class="button dark" data-action="ask-persona" data-target="${escape(result.persona_id)}">Ask ${escape(result.persona_name)} about this</button></div>` : ''}</div>`;
   dialog.showModal();
 }
 document.addEventListener('click',event => {
@@ -980,8 +842,35 @@ document.addEventListener('click',event => {
   if (action === 'export-markdown') { downloadFindingsMarkdown(study); return; }
   if (action === 'print-findings') { void printFindings(study).catch(error => toast(error.message)); return; }
   if (action === 'copy-test-link') { void copyTestLink(study,trigger.dataset.variant); return; }
-  if (action === 'switch-design') { designSelection.set(study.id,trigger.dataset.variant); render(); return; }
+  if (action === 'switch-design') {
+    designSelection.set(study.id, trigger.dataset.variant);
+    render();
+    main.querySelector('[data-action="switch-design"][aria-pressed="true"]')?.focus({preventScroll:true});
+    return;
+  }
   if (action === 'refresh-human') { void refreshHuman(study); return; }
+  if (action === 'findings-view' || action === 'ask-persona') {
+    const state = focusState(study);
+    if (action === 'ask-persona') {
+      if (!canOpenChat(study) || state.sending) return;
+      state.target = trigger.dataset.target;
+      if (!state.question.trim()) state.question = 'What on the pack most influenced your first impression?';
+      dialog.close();
+    }
+    state.view = action === 'ask-persona' ? 'chat' : trigger.dataset.view;
+    render();
+    const focus = action === 'ask-persona' ? '#focus-question' : '[data-action="findings-view"][aria-pressed="true"]';
+    main.querySelector(focus)?.focus({preventScroll:action !== 'ask-persona'});
+    return;
+  }
+  if (action === 'findings-evidence') { openFindingsEvidence(designView(study), trigger.dataset.topic, trigger); return; }
+  if (action === 'human-metric') {
+    const key = trigger.dataset.metric;
+    trigger.closest('.human-chart').querySelectorAll('[data-metric]').forEach(button =>
+      button.setAttribute('aria-pressed', String(button === trigger)));
+    trigger.closest('.human-chart').querySelector('.human-gap').textContent = humanGap(designView(study), key);
+    return;
+  }
   if (action === 'focus-target') {
     focusState(study).target = trigger.dataset.target;
     redrawFocusGroup(study.id);
