@@ -41,9 +41,9 @@ function renderDesignFindings(study) {
   const {report} = study;
   const {comparison} = report;
   const insights = [
-    ['agreements', 'What landed', '✓', 'success'],
-    ['disagreements', 'Needs attention', '!', 'attention'],
-    ['suggested_revisions', 'Ideas to try', '✦', 'idea']
+    ['agreements', 'What landed'],
+    ['disagreements', 'Needs attention'],
+    ['suggested_revisions', 'Ideas to try']
   ];
   const canAsk = canOpenChat(route().study);
   return `<div class="findings-overview">
@@ -60,8 +60,7 @@ function renderDesignFindings(study) {
       </aside>
       <div class="insight-stack">
         ${comparison.intent_vs_perception_summary ? `<p class="findings-synthesis">${escape(comparison.intent_vs_perception_summary)}</p>` : ''}
-        ${insights.map(([key, label, icon, style]) => `<button class="insight" data-action="findings-evidence" data-topic="${key}" aria-haspopup="dialog">
-          <span class="insight-icon ${style}" aria-hidden="true"><span>${icon}</span></span>
+        ${insights.map(([key, label]) => `<button class="insight" data-action="findings-evidence" data-topic="${key}" aria-haspopup="dialog">
           <span><strong>${label}</strong><span class="clamp">${escape(comparison[key]?.[0] || 'No observations available.')}</span></span>
         </button>`).join('')}
       </div>
