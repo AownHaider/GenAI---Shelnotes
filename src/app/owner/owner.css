@@ -1,0 +1,262 @@
+.owner-dashboard {
+  padding-bottom: 48px;
+}
+
+.owner-dashboard .study-header {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.owner-section {
+  --owner-green: #218477;
+  --owner-amber: #ae641b;
+  --owner-red: #b74658;
+  margin-block: 18px;
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+}
+
+.owner-section h2 {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: -.025em;
+}
+
+.owner-section h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+
+.owner-section h3 span {
+  margin-inline-start: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.owner-stats,
+.owner-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 14px;
+  margin: 16px 0;
+}
+
+.owner-stats > div {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.owner-stats dt,
+.owner-facts dt,
+.owner-help,
+.owner-match-count {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.owner-stats dd,
+.owner-facts dd,
+.owner-outcome-legend dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.owner-stats dd {
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.owner-outcomes {
+  padding: 14px 0 4px;
+}
+
+.owner-bar {
+  display: flex;
+  overflow: hidden;
+  height: 8px;
+  border-radius: 8px;
+}
+
+.owner-bar span,
+.owner-outcome-legend i {
+  background: var(--status-color);
+}
+
+.owner-outcomes [data-status="completed"],
+.owner-status[data-status="completed"] {
+  --status-color: var(--owner-green);
+}
+
+.owner-outcomes [data-status="partial"],
+.owner-status[data-status="partial"] {
+  --status-color: var(--owner-amber);
+}
+
+.owner-outcomes [data-status="failed"],
+.owner-status[data-status="failed"] {
+  --status-color: var(--owner-red);
+}
+
+.owner-outcome-legend,
+.owner-outcome-legend > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.owner-outcome-legend {
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.owner-outcome-legend dt,
+.owner-status {
+  text-transform: capitalize;
+}
+
+.owner-outcome-legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 5px;
+  border-radius: 50%;
+}
+
+.owner-disclosure,
+.owner-record {
+  border-top: 1px solid var(--line);
+}
+
+.owner-disclosure summary,
+.owner-record summary {
+  cursor: pointer;
+  list-style: none;
+  padding-block: 12px;
+}
+
+.owner-disclosure summary {
+  font-weight: 600;
+}
+
+.owner-record summary::-webkit-details-marker,
+.owner-disclosure summary::-webkit-details-marker {
+  display: none;
+}
+
+.owner-disclosure summary::before {
+  content: "+";
+  margin-inline-end: 8px;
+}
+
+.owner-record summary::after {
+  content: "+";
+  padding-inline: 4px;
+  font-size: 16px;
+}
+
+.owner-disclosure[open] summary::before,
+.owner-record[open] summary::after {
+  content: "−";
+}
+
+.owner-disclosure summary:hover,
+.owner-record summary:hover {
+  background: #f7f7f5;
+}
+
+.owner-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.owner-filters label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.owner-filters label:first-child {
+  flex: 1 1 220px;
+}
+
+.owner-filters label:last-child {
+  flex: 0 1 170px;
+}
+
+.owner-filters input,
+.owner-filters select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.owner-filters select {
+  text-transform: capitalize;
+}
+
+.owner-match-count {
+  margin: 10px 0 8px;
+}
+
+.owner-record summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 8px 14px;
+  overflow-wrap: anywhere;
+}
+
+.owner-record small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.owner-status {
+  justify-self: start;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #f2f2ef;
+  color: var(--status-color, var(--ink));
+  font-size: 12px;
+}
+
+.owner-record-counts {
+  font-size: 12px;
+}
+
+.owner-record-body {
+  padding: 0 12px 16px;
+}
+
+.owner-log summary {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.owner-help + .owner-help {
+  margin-top: 6px;
+}
+
+@media (max-width: 600px) {
+  .owner-record:not(.owner-log) summary {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .owner-record-counts {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}

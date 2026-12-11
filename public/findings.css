@@ -130,3 +130,26 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+.findings-evidence .evidence-list {
+  display: block;
+  margin-block: 8px 0;
+}
+
+.findings-evidence .evidence-list li {
+  padding-inline-start: 3px;
+  margin-block: 4px;
+}
+
+.visible-cue-groups section {
+  padding-block: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.findings-evidence .visible-cue-groups section + section {
+  margin-top: 0;
+}
+
+.visible-cue-groups h3 {
+  font-size: 14px;
+}

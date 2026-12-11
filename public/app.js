@@ -264,8 +264,8 @@ function renderLibrary(page) {
   const displayed = page ? studies : studies.slice(0,2);
   const ready = studies.filter(s=>s.report).length;
   return `<section class="container library ${page ? 'page' : ''}" id="studies">
-    ${page ? `<div class="library-welcome"><div><p class="eyebrow">YOUR RESEARCH SPACE</p><h1>Good ideas deserve<br>a second opinion.</h1><p>Bring a new pack. Revisit a reaction. Find your next direction.</p><button class="button dark" data-action="new-study">Start a study</button></div><div class="library-cast" aria-hidden="true">${personas.slice(0,3).map(p=>blob(p.id)).join('')}<span>Ready when you are.</span></div></div><div class="library-stats"><span><strong>${studies.length}</strong> studies</span><span><strong>${ready}</strong> reports ready</span><span><strong>5</strong> perspectives per panel</span></div>` : ''}
-    <div class="section-heading"><div><${page?'h2':'h2'}>${page?'Your studies':'Study library'}</h2><p>${page?'Pick up where you left off.':'Your ideas, explored from different perspectives.'}</p></div>${!page && studies.length>2?'<a class="button outline" href="#library">View all studies</a>':''}</div>
+    ${page ? `<div class="library-welcome"><div><p class="eyebrow">YOUR RESEARCH SPACE</p><h1>Good ideas deserve<br>a second opinion.</h1><button class="button dark" data-action="new-study">Start a study</button></div><div class="library-cast" aria-hidden="true">${personas.slice(0,3).map(p=>blob(p.id)).join('')}<span>Ready when you are.</span></div></div><div class="library-stats"><span><strong>${studies.length}</strong> studies</span><span><strong>${ready}</strong> reports ready</span><span><strong>5</strong> perspectives per panel</span></div>` : ''}
+    <div class="section-heading"><div><${page?'h2':'h2'}>${page?'Your studies':'Study library'}</h2>${page?'<p>Pick up where you left off.</p>':''}</div>${!page && studies.length>2?'<a class="button outline" href="#library">View all studies</a>':''}</div>
     ${libraryLoading ? '<p class="notice">Loading studies…</p>' : libraryError
       ? '<p class="notice" role="alert">' + escape(libraryError) + '</p><button class="button outline" data-action="reload-library">Reload library</button>'
       : !studies.length ? '<p class="report-empty">Upload an image of packaging to start.</p>' : ''}
@@ -289,7 +289,6 @@ function renderHome() {
     <p class="intro">Five different minds. One fresh perspective on your packaging.<br>See what stands out, what lands, and what gets lost.</p>
     <div class="hero-actions"><button class="button dark" data-action="new-study">Try your packaging</button></div>
     <div class="cast-stage" aria-label="Meet the five simulated shoppers">${personas.map((p,i)=>`<a href="#library" class="cast-member cast-${p.id}" style="--i:${i}" aria-label="Meet ${p.name}"><span class="cast-thought">${['Protein per bar?','Sounds delicious.','Worth the price?','What’s inside?','Show me the proof.'][i]}</span>${blob(p.id)}<span class="cast-caption"><strong>${p.name}</strong><span>${p.role}</span></span></a>`).join('')}</div>
-    <div class="hero-bottom"><span>Different priorities. More useful questions.</span><span>01 — 05 / Your simulated panel</span></div>
   </section>
   <section class="how-it-works container"><h2>A fresh set of eyes.<br>Without the guesswork.</h2><div class="how-steps"><div><span>01</span><h3>Show your idea</h3><p>Upload a pack and set the message you want to get across.</p></div><div><span>02</span><h3>Meet your panel</h3><p>Edit five shoppers, each with their own priorities.</p></div><div><span>03</span><h3>See what lands</h3><p>Explore individual reactions and the patterns between them.</p></div></div></section>
   ${renderLibrary(false)}`;
