@@ -183,23 +183,25 @@ async function signOutFounder() {
 
 function renderAuthCard() {
   const create = authMode === 'create-account';
-  return `<section class="container workspace" style="max-width:520px">
-    <div class="inner-paper" style="background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,5vw,38px)">
-      <div class="paper-heading"><div><h2>${create ? 'Create your ShelfNotes account' : 'Sign in to ShelfNotes'}</h2><p>Save studies and return to your private Library.</p></div></div>
+  return `<section class="container auth-page">
+    <div class="auth-card">
+      <h1>${create ? 'Create your account' : 'Sign in to ShelfNotes'}</h1>
       ${!authReady ? '<p role="status">Loading sign-in…</p>' : authSetupError ? `<p class="notice" role="alert">${escape(authSetupError)}</p>` : `
-        <button type="button" class="button outline" data-action="sign-in-google" ${authBusy ? 'disabled' : ''}>Continue with Google</button>
-        <div class="paper-actions" role="group" aria-label="Email and password" style="justify-content:flex-start">
-          <button type="button" class="button ${create ? 'outline' : 'dark'}" data-action="auth-mode" data-mode="sign-in" aria-pressed="${!create}" ${authBusy ? 'disabled' : ''}>Sign In</button>
-          <button type="button" class="button ${create ? 'dark' : 'outline'}" data-action="auth-mode" data-mode="create-account" aria-pressed="${create}" ${authBusy ? 'disabled' : ''}>Create Account</button>
-        </div>
         <form id="founder-auth-form">
           <div class="field"><label for="auth-email">Email</label><input id="auth-email" name="email" type="email" required autocomplete="email" value="${escape(authEmail)}" ${authBusy ? 'disabled' : ''}></div>
           <div class="field"><label for="auth-password">Password</label><input id="auth-password" name="password" type="password" required autocomplete="${create ? 'new-password' : 'current-password'}" ${create ? 'minlength="6"' : ''} ${authBusy ? 'disabled' : ''}></div>
           ${authError ? `<p class="notice" role="alert">${escape(authError)}</p>` : ''}
-          <button type="submit" class="button dark" ${authBusy ? 'disabled' : ''}>${authBusy ? 'Please wait…' : create ? 'Create Account' : 'Sign In'}</button>
-        </form>`}
-    </div></section>`;
+          <button type="submit" class="button dark" ${authBusy ? 'disabled' : ''}>${authBusy ? 'Please wait…' : create ? 'Create account' : 'Sign in'}</button>
+        </form>
+        <div class="auth-divider">or</div>
+        <button type="button" class="button outline auth-google" data-action="sign-in-google" ${authBusy ? 'disabled' : ''}>Continue with Google</button>
+        <p class="auth-switch">${create ? 'Already have an account?' : 'New to ShelfNotes?'}
+          <button type="button" data-action="auth-mode" data-mode="${create ? 'sign-in' : 'create-account'}" ${authBusy ? 'disabled' : ''}>${create ? 'Sign in' : 'Create an account'}</button>
+        </p>`}
+    </div>
+  </section>`;
 }
+
 function fromServer(saved) {
   return {
     ...saved, category:saved.productCategory, intent:saved.intendedMessage,
@@ -262,14 +264,14 @@ function renderLibrary(page) {
   const displayed = page ? studies : studies.slice(0,2);
   const ready = studies.filter(s=>s.report).length;
   return `<section class="container library ${page ? 'page' : ''}" id="studies">
-    ${page ? `<div class="library-welcome"><div><p class="eyebrow">YOUR RESEARCH SPACE</p><h1>Good ideas deserve<br>a second opinion.</h1><p>Bring a new pack. Revisit a reaction. Find your next direction.</p><button class="button dark" data-action="new-study">Start a study ↗</button></div><div class="library-cast" aria-hidden="true">${personas.slice(0,3).map(p=>blob(p.id)).join('')}<span>Ready when you are.</span></div></div><div class="library-stats"><span><strong>${studies.length}</strong> studies</span><span><strong>${ready}</strong> reports ready</span><span><strong>5</strong> perspectives per panel</span></div>` : ''}
-    <div class="section-heading"><div><${page?'h2':'h2'}>${page?'Your studies':'Study library'}</h2><p>${page?'Pick up where you left off.':'Your ideas, explored from different perspectives.'}</p></div>${!page && studies.length>2?'<a class="button outline" href="#library">View all studies →</a>':''}</div>
+    ${page ? `<div class="library-welcome"><div><p class="eyebrow">YOUR RESEARCH SPACE</p><h1>Good ideas deserve<br>a second opinion.</h1><p>Bring a new pack. Revisit a reaction. Find your next direction.</p><button class="button dark" data-action="new-study">Start a study</button></div><div class="library-cast" aria-hidden="true">${personas.slice(0,3).map(p=>blob(p.id)).join('')}<span>Ready when you are.</span></div></div><div class="library-stats"><span><strong>${studies.length}</strong> studies</span><span><strong>${ready}</strong> reports ready</span><span><strong>5</strong> perspectives per panel</span></div>` : ''}
+    <div class="section-heading"><div><${page?'h2':'h2'}>${page?'Your studies':'Study library'}</h2><p>${page?'Pick up where you left off.':'Your ideas, explored from different perspectives.'}</p></div>${!page && studies.length>2?'<a class="button outline" href="#library">View all studies</a>':''}</div>
     ${libraryLoading ? '<p class="notice">Loading studies…</p>' : libraryError
       ? '<p class="notice" role="alert">' + escape(libraryError) + '</p><button class="button outline" data-action="reload-library">Reload library</button>'
       : !studies.length ? '<p class="report-empty">Upload an image of packaging to start.</p>' : ''}
     <div class="library-grid">${displayed.map(study=>{
       const status = {pending:'Pending', running:'Panel running', completed:'Findings ready', partial:'Partial findings', failed:'Failed'}[study.status];
-      const card = `<div class="card-topline"><span>${escape(study.category)}</span><span class="study-status ${study.report?'ready':''}">${status}</span></div><div class="folder-thumbnail">${study.image?thumbnail(study.image,''): `<div class="draft-illustration">${blob('mina')}<span>Your next big idea<br>starts here.</span></div>`}</div><h3>${escape(titleOf(study))}</h3><p class="card-intent">${escape(study.intent||'Add your packaging and tell the panel what it should say.')}</p><div class="card-bottom"><span class="mini-panel">${study.profiles.map(p=>blob(p.id)).join('')}</span><span>${study.report?'Explore findings':'Continue study'} ↗</span></div>`;
+      const card = `<div class="card-topline"><span>${escape(study.category)}</span><span class="study-status ${study.report?'ready':''}">${status}</span></div><div class="folder-thumbnail">${study.image?thumbnail(study.image,''): `<div class="draft-illustration">${blob('mina')}<span>Your next big idea<br>starts here.</span></div>`}</div><h3>${escape(titleOf(study))}</h3><p class="card-intent">${escape(study.intent||'Add your packaging and tell the panel what it should say.')}</p><div class="card-bottom"><span class="mini-panel">${study.profiles.map(p=>blob(p.id)).join('')}</span><span>${study.report?'Explore findings':'Continue study'}</span></div>`;
       const link = studyUrl(study,'findings');
       if (!page) return `<a href="${link}" class="folder-card study-card">${card}</a>`;
       const busy = deletingStudies.has(study.id);
@@ -277,7 +279,7 @@ function renderLibrary(page) {
         <div style="margin-top:auto;padding-top:8px"><button type="button" class="button quiet" data-action="delete-study"
           data-id="${escape(study.id)}" aria-label="Delete ${escape(titleOf(study))}" ${busy ? 'disabled' : ''}>${busy ? 'Deleting…' : 'Delete'}</button></div>
         </article>`;
-    }).join('')}<button class="folder-card new-folder" data-action="new-study"><div class="new-study-art">${blob('rafa')}<span>+</span></div><h3>A fresh perspective?</h3><span class="meta">Drop a new idea into the mix.</span><span class="new-study-link">Create a study ↗</span></button></div>
+    }).join('')}<button class="folder-card new-folder" data-action="new-study"><div class="new-study-art">${blob('rafa')}<span>+</span></div><h3>A fresh perspective?</h3><span class="meta">Drop a new idea into the mix.</span><span class="new-study-link">Create a study</span></button></div>
   </section>`;
 }
 function renderHome() {
@@ -285,7 +287,7 @@ function renderHome() {
     <p class="eyebrow"><span></span> A little perspective goes a long way</p>
     <h1>Meet your next<br><span>first impression.</span></h1>
     <p class="intro">Five different minds. One fresh perspective on your packaging.<br>See what stands out, what lands, and what gets lost.</p>
-    <div class="hero-actions"><button class="button dark" data-action="new-study">Try your packaging <span aria-hidden="true">↗</span></button></div>
+    <div class="hero-actions"><button class="button dark" data-action="new-study">Try your packaging</button></div>
     <div class="cast-stage" aria-label="Meet the five simulated shoppers">${personas.map((p,i)=>`<a href="#library" class="cast-member cast-${p.id}" style="--i:${i}" aria-label="Meet ${p.name}"><span class="cast-thought">${['Protein per bar?','Sounds delicious.','Worth the price?','What’s inside?','Show me the proof.'][i]}</span>${blob(p.id)}<span class="cast-caption"><strong>${p.name}</strong><span>${p.role}</span></span></a>`).join('')}</div>
     <div class="hero-bottom"><span>Different priorities. More useful questions.</span><span>01 — 05 / Your simulated panel</span></div>
   </section>
@@ -297,7 +299,7 @@ function renderWorkspace(study, tab) {
   const body = tab === 'brief' ? renderBrief(study) : tab === 'panel' ? renderPanel(study) : renderFindings(study);
   return `<section class="container workspace">
     <a class="crumb" href="#library"><span aria-hidden="true">←</span> Study library</a>
-    <div class="study-header"><div><p class="mono">Packaging study</p><h1 id="study-title">${escape(titleOf(study))}</h1></div>
+    <div class="study-header"><div><h1 id="study-title">${escape(titleOf(study))}</h1></div>
     ${tab === 'findings' && study.createdAt ? `<div style="display:flex;flex-wrap:wrap;gap:8px">
       ${!(study.variants?.length >= 2) ? '<button type="button" class="button outline" data-action="copy-test-link">Copy 5-Second Test Link</button>' : ''}
       ${hasExportableFindings(study) ? '<button type="button" class="button outline" data-action="export-markdown">Export Markdown (.md)</button><button type="button" class="button outline" data-action="print-findings">Print / Save PDF</button>' : ''}
@@ -354,7 +356,7 @@ function renderBrief(study) {
         ${packPreview({src:variant.image_data_url},'Saved design ' + variant.id)}`).join('') : packPreview(study.image,'Saved packaging image')}</div><div><h3>Intended message</h3><p>${escape(study.intent)}</p>
         <div class="field"><label for="saved-target-shopper">Target shopper (optional)</label><input id="saved-target-shopper" value="${escape(study.target_shopper || '')}" placeholder="No target shopper specified" readonly></div>
       </div></div>
-      <div class="paper-actions"><a class="button dark" href="${studyUrl(study,'findings')}">View findings →</a></div>`;
+      <div class="paper-actions"><a class="button dark" href="${studyUrl(study,'findings')}">View findings</a></div>`;
   }
   return `<div class="paper-heading"><div><h2>Set the brief</h2><p>Upload the front of the pack and capture what it should communicate.</p></div></div>
     <form id="brief-form" novalidate>
@@ -373,7 +375,7 @@ function renderBrief(study) {
             value="${escape(study.target_shopper || '')}"></div>
         </div>
       </div>
-      <div class="paper-actions"><p>The brief and panel are saved when you run the study.</p><button type="submit" class="button dark">Continue to panel <span aria-hidden="true">→</span></button></div>
+      <div class="paper-actions"><p>The brief and panel are saved when you run the study.</p><button type="submit" class="button dark">Continue to panel</button></div>
     </form>`;
 }
 function renderDesignUploader(study) {
@@ -396,14 +398,14 @@ function renderPanel(study) {
     const portrait = `<span class="portrait">${blob(profile.id)}</span><h3>${escape(profile.name)}</h3><p class="role">${escape(profile.role)}</p>`;
     return study.createdAt
       ? `<article class="persona" data-persona="${escape(profile.id)}">${portrait}<p>${escape(profile.goal)}</p><p>${escape(profile.first)}</p><p>${escape(profile.doubt)}</p></article>`
-      : `<button type="button" class="persona" data-persona="${escape(profile.id)}" data-action="edit-persona" data-id="${escape(profile.id)}">${portrait}<span class="edit-label">Edit profile ↗</span></button>`;
+      : `<button type="button" class="persona" data-persona="${escape(profile.id)}" data-action="edit-persona" data-id="${escape(profile.id)}">${portrait}<span class="edit-label">Edit profile</span></button>`;
   }).join('');
   return `<div class="paper-heading"><div><h2>Meet your panel</h2><p>${study.createdAt ? 'Saved shopper profiles for this study.' : 'Edit any shopper’s profile before running the panel.'}</p></div></div>
     <div class="panel-grid">${cards}</div>
     <details class="question-list"><summary>Questions each shopper gets</summary><ol>${questions.map(q => `<li>${q}</li>`).join('')}</ol></details>
-    <div class="paper-actions"><p>${missing ? 'Add an image and an intended message in the Brief.' : 'Each shopper answers independently.'}</p>
-    ${study.createdAt ? `<a class="button dark" href="${studyUrl(study,'findings')}">View findings →</a>`
-      : `<button class="button dark" data-action="run-panel" ${missing || submitting.has(study.id) ? 'disabled' : ''}>Run panel →</button>`}
+    <div class="paper-actions panel-actions">${missing ? '<p>Add an image and an intended message in the Brief.</p>' : ''}
+    ${study.createdAt ? `<a class="button dark" href="${studyUrl(study,'findings')}">View findings</a>`
+      : `<button class="button dark" data-action="run-panel" ${missing || submitting.has(study.id) ? 'disabled' : ''}>Run panel</button>`}
     </div>`;
 }
 function renderProgress(study) {
@@ -558,6 +560,7 @@ async function refreshHuman(study) {
 function render() {
   const view = route();
   document.querySelector('#auth-session').hidden = !authUser;
+  document.querySelector('.site-nav').hidden = !authUser;
   document.querySelector('.top-new').hidden = !authUser;
   document.querySelector('#auth-identity').textContent = authUser?.email || authUser?.displayName || 'Signed in';
   if (!authUser) {
@@ -805,7 +808,7 @@ function openResponse(study, index, trigger) {
     result.supports_or_weakens_promise, result.consider_or_reject_reason];
   dialogTrigger = trigger;
   dialog.innerHTML = `<div class="dialog-content">${dialogHead(profile,result.persona_name,profile.role)}
-    <dl class="answer-list">${questions.map((q,i) => `<div><dt>${q}</dt><dd>${escape(answers[i])}</dd></div>`).join('')}
+    <dl class="answer-list panel-answers">${questions.map((q,i) => `<div><dt>${q}</dt><dd>${escape(answers[i])}</dd></div>`).join('')}
     ${ratings.map(r => {
       const field = r.toLowerCase();
       return `<div><dt>${r} · ${escape(result[field + '_score'])}/5</dt><dd>${escape(result[field + '_cue'])}</dd></div>`;
@@ -825,6 +828,7 @@ document.addEventListener('click',event => {
     authMode = trigger.dataset.mode;
     authError = '';
     render();
+    main.querySelector('#auth-email')?.focus();
     return;
   }
   if (action === 'sign-out') { void signOutFounder(); return; }
