@@ -2,15 +2,19 @@
 function reportList(title, items = []) {
   return `<details class="finding"><summary>${escape(title)} · ${items.length}</summary><div><ul>${items.map(item => `<li>${escape(item)}</li>`).join('')}</ul></div></details>`;
 }
+function evidenceList(items = []) {
+  return items.length
+    ? `<ul class="evidence-list">${items.map(item => `<li>${escape(item)}</li>`).join('')}</ul>`
+    : '<p>No observations available.</p>';
+}
 function canOpenChat(study) { return !!focusShoppers(study).length && (!(study.variants?.length > 1) || !!study.multi_design_comparison); }
 function findingsEvidence(study) {
   const c = study.report.comparison, e = study.report.extraction;
   return {
-    summary:{title:'Intent and perception',body:`<p>${escape(c.intent_vs_perception_summary)}</p>`},
-    agreements:{title:'What landed',body:reportList('Panel observations',c.agreements)},
-    disagreements:{title:'What needs attention',body:reportList('Panel observations',c.disagreements)},
-    suggested_revisions:{title:'Ideas to try',body:reportList('Suggested revisions',c.suggested_revisions)},
-    extraction:{title:'What the AI saw',body:Object.entries(e).map(([k,v])=>reportList(k.replaceAll('_',' '),v)).join('')}
+    agreements:{title:'What landed',body:evidenceList(c.agreements)},
+    disagreements:{title:'What needs attention',body:evidenceList(c.disagreements)},
+    suggested_revisions:{title:'Ideas to try',body:evidenceList(c.suggested_revisions)},
+    extraction:{title:'What the AI saw',body:Object.entries(e).map(([key, items]) => `<section><h3>${escape(key.replaceAll('_',' '))}</h3>${evidenceList(items)}</section>`).join('')}
   };
 }
 function average(study,key) {
@@ -34,14 +38,59 @@ function renderScoreboard(study) {
 function renderDesignFindings(study) {
   if(study.status==='running'||submitting.has(study.id)) return renderProgress(study);
   if(!study.report) return `<div class="report-empty"><p>${escape(study.error||'Run the panel to see your findings.')}</p><button class="button dark" data-action="run-panel">Run panel</button></div>`;
-  const report=study.report;
-  return `<div class="findings-overview"><div class="findings-heading"><div><h2>Your pack, through fresh eyes.</h2><p>${report.completed_count} simulated shoppers · ${report.failed_count} failed</p></div><button class="button outline" data-action="findings-evidence" data-topic="summary">Read synthesis ↗</button></div>${study.error||report.comparison_error?`<p class="notice">${escape(study.error||report.comparison_error)}</p>${retryButton()}`:''}<div class="overview-grid"><aside class="pack-card">${packPreview(study.image,'Study packaging')}<strong>Intended message</strong><p>${escape(study.intent)}</p><button class="button outline" data-action="findings-evidence" data-topic="extraction">Inspect visible cues ↗</button></aside><div class="insight-stack">${[['agreements','What landed','↗'],['disagreements','Needs attention','?'],['suggested_revisions','Ideas to try','→']].map(([key,label,icon])=>`<button class="insight" data-action="findings-evidence" data-topic="${key}"><span class="insight-icon">${icon}</span><span><strong>${label}</strong><span class="clamp">${escape(report.comparison[key]?.[0]||'No observations available.')}</span><small>Explore ${report.comparison[key]?.length||0} observations ↗</small></span></button>`).join('')}</div></div><div class="score-grid">${ratings.map(r=>scorePlot(study,r)).join('')}</div><p class="field-note">Each colored marker is a simulated shopper. Select one to explore their reasoning.</p><h3 class="subheading">Notes from the panel</h3><div class="report-notes">${report.persona_results.map((r,i)=>`<article class="sticky"><small>${blob(r.persona_id)} ${escape(r.persona_name)}</small><p class="clamp">${escape(r.caught_eye||r.error_message||'Evaluation unavailable.')}</p>${r.status==='completed'?`<button class="text-link" data-action="open-response" data-index="${i}">Read response ↗</button>${canOpenChat(route().study)?`<button class="text-link" data-action="ask-persona" data-target="${escape(r.persona_id)}">Ask about this →</button>`:''}`:retryButton()}</article>`).join('')}</div></div>`;
+  const {report} = study;
+  const {comparison} = report;
+  const insights = [
+    ['agreements', 'What landed', '✓', 'success'],
+    ['disagreements', 'Needs attention', '!', 'attention'],
+    ['suggested_revisions', 'Ideas to try', '✦', 'idea']
+  ];
+  const canAsk = canOpenChat(route().study);
+  return `<div class="findings-overview">
+    <div class="findings-heading"><div>
+      <h2>Panel findings</h2>
+      <p>${report.completed_count} simulated shoppers${report.failed_count ? ` · ${report.failed_count} failed` : ''}</p>
+    </div></div>
+    ${study.error || report.comparison_error ? `<p class="notice">${escape(study.error || report.comparison_error)}</p>${retryButton()}` : ''}
+    <div class="overview-grid">
+      <aside class="pack-card">
+        ${packPreview(study.image,'Study packaging')}
+        <strong>Intended message</strong><p>${escape(study.intent)}</p>
+        <button class="button outline" data-action="findings-evidence" data-topic="extraction" aria-haspopup="dialog">Inspect visible cues</button>
+      </aside>
+      <div class="insight-stack">
+        ${comparison.intent_vs_perception_summary ? `<p class="findings-synthesis">${escape(comparison.intent_vs_perception_summary)}</p>` : ''}
+        ${insights.map(([key, label, icon, style]) => `<button class="insight" data-action="findings-evidence" data-topic="${key}" aria-haspopup="dialog">
+          <span class="insight-icon ${style}" aria-hidden="true"><span>${icon}</span></span>
+          <span><strong>${label}</strong><span class="clamp">${escape(comparison[key]?.[0] || 'No observations available.')}</span></span>
+        </button>`).join('')}
+      </div>
+    </div>
+    <div class="score-grid">${ratings.map(r => scorePlot(study,r)).join('')}</div>
+    <p class="field-note">Each colored marker is a simulated shopper. Select one to explore their reasoning.</p>
+    <h3 class="subheading">Notes from the panel</h3>
+    <div class="report-notes">${report.persona_results.map((result, index) => renderPanelNote(result, index, canAsk)).join('')}</div>
+  </div>`;
 }
+
+function renderPanelNote(result, index, canAsk) {
+  const name = escape(result.persona_name);
+  const preview = `<small>${blob(result.persona_id)} ${name}</small>
+    <span class="clamp">${escape(result.caught_eye || result.error_message || 'Evaluation unavailable.')}</span>`;
+  if (result.status !== 'completed') return `<article class="sticky">${preview}${retryButton()}</article>`;
+  return `<article class="sticky panel-note">
+    <button type="button" class="panel-note-details" data-action="open-response" data-index="${index}"
+      aria-haspopup="dialog" aria-label="Open notes from ${name}">${preview}</button>
+    ${canAsk ? `<button type="button" class="button outline panel-note-ask" data-action="ask-persona"
+      data-target="${escape(result.persona_id)}" aria-label="Ask about this, ${name}">Ask about this</button>` : ''}
+  </article>`;
+}
+
 function renderFocusGroup(study) {
   const state=focusState(study), completed=focusShoppers(study);
   const turns=(study.focus_group_turns||[]).filter(t=>state.target==='all'||t.replies.some(r=>r.persona_id===state.target));
   const name=completed.find(r=>r.persona_id===state.target)?.persona_name||'the panel';
-  return `<section id="focus-group" class="chat-room"><div class="findings-heading"><div><h2>Talk to ${escape(name)}</h2><p>Follow a reaction. Ask what shaped it.</p></div><button class="button outline" data-action="focus-target" data-target="all" ${state.sending?'disabled':''} aria-pressed="${state.target==='all'}">Everyone</button></div><div class="chat-cast">${completed.map((r,i)=>`<button style="--i:${i}" class="chat-person ${state.sending&&(state.target==='all'||state.target===r.persona_id)?'responding':''}" data-action="focus-target" data-target="${escape(r.persona_id)}" aria-pressed="${state.target===r.persona_id}" ${state.sending?'disabled':''}>${blob(r.persona_id)}<strong>${escape(r.persona_name)}</strong><small>${escape(study.profiles.find(p=>p.id===r.persona_id)?.role||'')}</small></button>`).join('')}</div><div class="chat-log" tabindex="0" aria-label="Conversation">${turns.length?turns.map(t=>`<div class="founder-message"><small>You · ${escape(t.target_label)}</small><p>${escape(t.question)}</p></div>${t.replies.filter(r=>state.target==='all'||r.persona_id===state.target).map(r=>`<article class="chat-reply">${blob(r.persona_id)}<div><strong>${escape(r.persona_name)}</strong><p>${escape(r.response)}</p>${r.visual_cue_referenced?`<details><summary>Packaging cue</summary><p>${escape(r.visual_cue_referenced)}</p></details>`:''}</div></article>`).join('')}`).join(''):'<p class="chat-welcome">Pick a shopper above, or ask everyone a question.</p>'}${state.sending?`<div class="pending" role="status">Considering your question<span>•••</span></div>`:''}</div><form id="focus-group-form"><div id="focus-suggestions">${renderFocusSuggestions(study)}</div><label for="focus-question">Ask ${escape(name)}</label><div class="chat-compose"><textarea id="focus-question" required maxlength="500" rows="2" placeholder="What made you feel that way?" ${state.sending?'disabled':''}>${escape(state.question)}</textarea><button class="button dark" ${state.sending?'disabled':''}>${state.sending?'Thinking…':'Send ↗'}</button></div>${state.error?`<p class="notice" role="alert">${escape(state.error)}</p>`:''}</form></section>`;
+  return `<section id="focus-group" class="chat-room"><div class="findings-heading"><div><h2>Talk to ${escape(name)}</h2></div><button class="button outline" data-action="focus-target" data-target="all" ${state.sending?'disabled':''} aria-pressed="${state.target==='all'}">Everyone</button></div><div class="chat-cast">${completed.map((r,i)=>`<button style="--i:${i}" class="chat-person ${state.sending&&(state.target==='all'||state.target===r.persona_id)?'responding':''}" data-action="focus-target" data-target="${escape(r.persona_id)}" aria-pressed="${state.target===r.persona_id}" ${state.sending?'disabled':''}>${blob(r.persona_id)}<strong>${escape(r.persona_name)}</strong><small>${escape(study.profiles.find(p=>p.id===r.persona_id)?.role||'')}</small></button>`).join('')}</div><div class="chat-log" tabindex="0" aria-label="Conversation" ${turns.length || state.sending ? '' : 'hidden'}>${turns.length?turns.map(t=>`<div class="founder-message"><small>You · ${escape(t.target_label)}</small><p>${escape(t.question)}</p></div>${t.replies.filter(r=>state.target==='all'||r.persona_id===state.target).map(r=>`<article class="chat-reply">${blob(r.persona_id)}<div><strong>${escape(r.persona_name)}</strong><p>${escape(r.response)}</p>${r.visual_cue_referenced?`<details><summary>Packaging cue</summary><p>${escape(r.visual_cue_referenced)}</p></details>`:''}</div></article>`).join('')}`).join(''):''}${state.sending?`<div class="pending" role="status">Considering your question<span>•••</span></div>`:''}</div><form id="focus-group-form"><div id="focus-suggestions">${renderFocusSuggestions(study)}</div><label for="focus-question">Ask ${escape(name)}</label><div class="chat-compose"><textarea id="focus-question" required maxlength="500" rows="2" placeholder="What made you feel that way?" ${state.sending?'disabled':''}>${escape(state.question)}</textarea><button class="button dark" ${state.sending?'disabled':''}>${state.sending?'Thinking…':'Send'}</button></div>${state.error?`<p class="notice" role="alert">${escape(state.error)}</p>`:''}</form></section>`;
 }
 function humanGap(study,key) {
   const ai=average(study,key), human=study.humanRatings?.['avg_'+key];
@@ -52,5 +101,5 @@ function humanGap(study,key) {
 function renderHumanComparison(study) {
   const human=study.humanRatings, count=human?.participant_count||0;
   const summary=study.humanComparisonCurrent?study.humanComparison:null;
-  return `<section class="human-chart"><div class="findings-heading"><div><h2>Two perspectives. One pack.</h2><p>${focusShoppers(study).length} simulated shoppers · ${count} human participant${count===1?'':'s'}</p></div><button class="button outline" data-action="copy-test-link" ${selectedDesign(study)?`data-variant="${selectedDesign(study).id}"`:''}>Invite participants ↗</button></div><div class="comparison-legend"><span>● Simulated panel</span><span>◇ Human respondents</span></div>${count?`<div class="human-metrics">${ratings.map((label,i)=>{const key=label.toLowerCase(),a=average(study,key),h=human['avg_'+key];return `<button data-action="human-metric" data-metric="${key}" aria-pressed="${i===0}"><header><strong>${label}</strong><span>${a===null?'—':a.toFixed(1)} / ${Number.isFinite(h)?h.toFixed(1):'—'}</span></header><div class="comparison-track">${a===null?'':`<i style="left:${(a-1)*25}%" class="ai-marker"></i>`}${Number.isFinite(h)?`<i style="left:${(h-1)*25}%" class="human-marker"></i>`:''}</div><div class="scale"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div></button>`}).join('')}</div><p class="human-gap" aria-live="polite">${humanGap(study,'clarity')}</p>`:'<div class="report-empty"><p>Your human perspective starts here. Share the test link, then refresh to see their ratings alongside your panel.</p></div>'}${summary?`<div class="theme-grid">${summary.themes.map(t=>`<details class="theme-card"><summary>${escape(t.theme)} <small>${t.count} mentions</small></summary><blockquote>${escape(t.sample_quote)}</blockquote></details>`).join('')}</div><p class="field-note">Themes cover ${summary.themed_response_count} responses. Averages use ${count}.</p>${reportList('Shared observations',summary.ai_vs_human_agreements)}${reportList('Different perspectives',summary.ai_vs_human_differences)}`:count?'<p class="field-note">Refresh to generate themes from the saved human responses.</p>':''}<div class="paper-actions"><button class="button dark" data-action="refresh-human" ${refreshingHuman.has(study.id)?'disabled':''}>${refreshingHuman.has(study.id)?'Refreshing…':'Refresh comparison'}</button></div></section>`;
+  return `<section class="human-chart"><div class="findings-heading"><div><h2>Two perspectives. One pack.</h2><p>${focusShoppers(study).length} simulated shoppers · ${count} human participant${count===1?'':'s'}</p></div><button class="button outline" data-action="copy-test-link" ${selectedDesign(study)?`data-variant="${selectedDesign(study).id}"`:''}>Invite participants</button></div><div class="comparison-legend"><span>● Simulated panel</span><span>◇ Human respondents</span></div>${count?`<div class="human-metrics">${ratings.map((label,i)=>{const key=label.toLowerCase(),a=average(study,key),h=human['avg_'+key];return `<button data-action="human-metric" data-metric="${key}" aria-pressed="${i===0}"><header><strong>${label}</strong><span>${a===null?'—':a.toFixed(1)} / ${Number.isFinite(h)?h.toFixed(1):'—'}</span></header><div class="comparison-track">${a===null?'':`<i style="left:${(a-1)*25}%" class="ai-marker"></i>`}${Number.isFinite(h)?`<i style="left:${(h-1)*25}%" class="human-marker"></i>`:''}</div><div class="scale"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div></button>`}).join('')}</div><p class="human-gap" aria-live="polite">${humanGap(study,'clarity')}</p>`:'<div class="report-empty"><p>Your human perspective starts here. Share the test link, then refresh to see their ratings alongside your panel.</p></div>'}${summary?`<div class="theme-grid">${summary.themes.map(t=>`<details class="theme-card"><summary>${escape(t.theme)} <small>${t.count} mentions</small></summary><blockquote>${escape(t.sample_quote)}</blockquote></details>`).join('')}</div><p class="field-note">Themes cover ${summary.themed_response_count} responses. Averages use ${count}.</p>${reportList('Shared observations',summary.ai_vs_human_agreements)}${reportList('Different perspectives',summary.ai_vs_human_differences)}`:count?'<p class="field-note">Refresh to generate themes from the saved human responses.</p>':''}<div class="paper-actions"><button class="button dark" data-action="refresh-human" ${refreshingHuman.has(study.id)?'disabled':''}>${refreshingHuman.has(study.id)?'Refreshing…':'Refresh comparison'}</button></div></section>`;
 }
