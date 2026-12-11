@@ -14,7 +14,14 @@ function findingsEvidence(study) {
     agreements:{title:'What landed',body:evidenceList(c.agreements)},
     disagreements:{title:'What needs attention',body:evidenceList(c.disagreements)},
     suggested_revisions:{title:'Ideas to try',body:evidenceList(c.suggested_revisions)},
-    extraction:{title:'What the AI saw',body:Object.entries(e).map(([key, items]) => `<section><h3>${escape(key.replaceAll('_',' '))}</h3>${evidenceList(items)}</section>`).join('')}
+    extraction:{title:'What the AI saw',body:`<div class="visible-cue-groups">${[
+      ['Visible claims', e.visible_claims],
+      ['Prominent text', e.prominent_text],
+      ['Design cues', e.design_cues],
+      ['Unclear details', e.unclear_details]
+    ].filter(([, items]) => items?.length).map(([label, items]) => `
+      <section><h3>${label}</h3>${evidenceList(items)}</section>`
+    ).join('') || '<p>No visible cues were recorded.</p>'}</div>`}
   };
 }
 function average(study,key) {
