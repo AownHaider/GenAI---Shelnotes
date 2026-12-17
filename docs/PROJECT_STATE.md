@@ -90,7 +90,7 @@
 
 ## 6. Infrastructure and access
 - **Live site:** https://gen-ai-shelnotes.vercel.app. It deploys from `main` of AownHaider/GenAI---Shelnotes, which is **public**.
-- **Code home: private repo `murtazaihsan2718-oss/shelfnotes-v2`, branch `main`.** The working copy /home/user/GenAI---Shelnotes has a remote `v2`, and the local branch tracks v2/main. Push with `git -c push.negotiate=true push v2 HEAD:main`. Aown's public repo (origin) is not writable from here; Murtaza can push the final code there later as a collaborator.
+- **Code home: private repo `murtazaihsan2718-oss/shelfnotes-v2`, branch `main`.** The working copy /home/user/GenAI---Shelnotes has a remote `v2`, and the local branch tracks v2/main. Push with `git -c push.negotiate=true push origin HEAD:main`. Aown's public repo (origin) is not writable from here; Murtaza can push the final code there later as a collaborator.
 - **Cloud environment** "GenAI---Shelnotes" (personal). Allowed hosts: gen-ai-shelnotes.vercel.app, www.gstatic.com, openrouter.ai, api.census.gov, www.pbs.gov.pk, world.openfoodfacts.org.
 - **n8n:** user's instance https://n8n.devplusops.com (course instance; it holds their other labs, which must not be touched). API key saved as an environment network secret (header X-N8N-API-KEY, injected by the proxy); verified 17 Dec 00:35 with a list of workflows. Create new ShelfNotes workflows alongside, never edit others.
 - **OpenRouter:** the old key is on Aown's account and isn't retrievable. The user will create their own key + credits in the morning of 17 Dec. Do not ask for the credential again unless the user asks.
@@ -107,6 +107,8 @@
   - `/api/owner/metrics` is public and exposes creator emails.
   - No usage limits or plans exist.
   - `analysis/vehicle-year-medians.R` is a stray file.
+
+- Git remotes (17 Dec): `origin` = murtazaihsan2718-oss/shelfnotes-v2 (push with `git -c push.negotiate=true push origin HEAD:main`), `aown` = AownHaider/GenAI---Shelnotes (read-only). Remotes swapped so the session stop hook checks the right repo.
 
 ## 7. Status log
 - 16 Dec: context reviewed; live site reviewed (screenshots in the scratchpad); research briefs written (`docs/research/`); commit made locally (push blocked).

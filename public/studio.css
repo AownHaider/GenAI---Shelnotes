@@ -158,3 +158,4 @@ input[type=range]{width:100%}
 .how{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;margin-top:24px}
 .how h3{font-size:15px;margin:0 0 6px}.how p{font-size:13px;color:var(--muted);margin:0}
 @media(max-width:900px){.how{grid-template-columns:1fr 1fr}}
+.method p+p{margin-top:12px}
