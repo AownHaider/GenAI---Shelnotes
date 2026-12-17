@@ -134,6 +134,21 @@
   - Routes under `src/app/api/v2/`.
   - Mock end-to-end test: `SHELFNOTES_MOCK_LLM=1 SHELFNOTES_DEV_STORE=1 npx tsx scripts/dev/e2e-mock.ts`.
   - Postmaterialism switched to Y002 (askable Q154/Q155) and kept as a trait. Pakistan is now k=4 with ARI 0.63: no k reached 0.70, so the fallback picked the most stable. Report this.
+- 17 Dec (morning): **Studio UI built and pushed** (commit a727697 on shelfnotes-v2 main).
+  - `/studio` (public/studio.html + public/studio/*.js): landing with auth, workspace, market explorer, 6-step wizard, fieldwork view, results tabs (summary, claims, segments, why, verbatims, pack analysis, ask your market, real shoppers, method), respondent drawer, markdown export, iterate (v2).
+  - `/s/:id` (public/shopper.html): real-shopper flow (demographics, 24-item WVS screener, 5-second exposure, unaided, stated, claims), then segment assignment.
+  - Fixes:
+    - Batch race: each batch writes only its own `responses/{n}` doc.
+    - Atomic writes in the dev store.
+    - Deep links now wait for auth.
+    - Headline numbers rounded.
+    - Chart and pack sizing.
+  - Checked: Playwright walkthrough in mock mode (full flow + 4 shopper submissions + all tabs), no console errors.
+  - Run locally: `SHELFNOTES_MOCK_LLM=1 SHELFNOTES_DEV_STORE=1 SHELFNOTES_DEV_AUTH=1 npx next dev -H 127.0.0.1`, then open /studio.
+  - Known issues and notes:
+    - Message match shows ~0% in mock mode (an artifact of the hashed mock embeddings); recheck live.
+    - Studies finalized before the rounding fix keep the unrounded headline.
+    - Humans don't rate believability directly, so that calibration table has no human column.
 - **Env vars for v2:**
   - OPENROUTER_API_KEY
   - SHELFNOTES_AGENT_MODEL (default = OPENROUTER_MODEL or gpt-5-nano)
@@ -178,8 +193,8 @@
 1. Repo copy + push; Vercel project for preview.
 2. Hosts + credentials: OpenRouter, n8n, census.
 3. ~~Market pack pipeline~~ DONE (synthetic agents, so committing derived JSON is fine).
-4. Engine: population sampling, agent protocol, SSR, saliency, stats.
-5. UI: wizard, market and segment screens, results tabs, screener + calibration.
+4. ~~Engine~~ DONE.
+5. ~~UI~~ DONE (polish continues).
 6. n8n workflows updated.
 7. Validation runs + chat baseline.
 8. Usage limits, owner dashboard auth.
