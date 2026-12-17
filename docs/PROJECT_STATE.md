@@ -236,6 +236,15 @@
   - Tests: `scripts/n8n/sim-e2e.ts` runs a full study (fieldwork, analyse, ask, shopper, compare) through the generated workflows with a local executor (sim.mjs) and checks that fieldwork and analysis match the local runner byte for byte (passes). Test copies were also run on the real n8n in demo mode (all five steps succeeded), and the live path was checked up to the OpenRouter credential (401 handled). Test copies were then deleted. The old "LLM batch executor" workflow was deleted.
   - Study docs record `backend` (n8n or local); the study Method tab and the Method page say where the pipeline runs.
 - 17 Dec, **v2 preview deploy:** v2 is pushed to branch `claude/zealous-goodall-jelst2` of AownHaider/GenAI---Shelnotes (Claude GitHub App now installed there; Aown's main is still v1). Aown's Vercel project (gen-ai-b326/gen-ai-shelnotes) builds previews of that branch with its existing Firebase and OpenRouter env vars. Vercel only builds commits whose author it recognises, so the HEAD commit pushed there must be authored by Murtaza (272647283+murtazaihsan2718-oss@users.noreply.github.com). Remote `origin` is shelfnotes-v2; remote `aown` is Aown's repo.
+- **REMIND THE USER when the work is mostly done (they asked): durability checklist so nothing breaks after submission / during grading:**
+  1. OpenRouter key "ShelfNotes v2" (Aown's account): 90-day expiry (Mar 17 2027), $5 credit limit. Used in the n8n credential "ShelfNotes OpenRouter".
+  2. Vercel `OPENROUTER_API_KEY` is Aown's older key with unknown expiry: replace it with the same new 90-day key.
+  3. The OpenRouter account itself must hold at least $5 of credit (the key limit is only a cap).
+  4. n8n.devplusops.com is the course server and the biggest risk. Fallback: delete `N8N_BASE_URL` in Vercel and redeploy, and the app runs the same pipeline itself (needs a valid `OPENROUTER_API_KEY` in Vercel).
+  5. Firebase service account and web config, and Vercel deployments, do not expire.
+  6. Before grading, run one complete study so a finished example exists even if something fails later.
+  7. Also: make the submitted repo reachable by the markers (Aown's repo is public; v2 is on branch claude/zealous-goodall-jelst2 until the main site is switched).
+  8. Pushing: the `origin`/`aown` push URLs are disabled on purpose (origin was silently reset to Aown's repo and a push hit his main on 17 Dec; v1 was restored in commit e42a0ce). Always push with an explicit URL and branch, and author pushes to Aown's repo as Murtaza so Vercel builds them.
 - **Env vars for v2:**
   - OPENROUTER_API_KEY
   - SHELFNOTES_AGENT_MODEL (default = OPENROUTER_MODEL or gpt-5-nano)
