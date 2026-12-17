@@ -179,6 +179,34 @@ export function kmeans(X: number[][], k: number, seed = 11, restarts = 8, iters 
 }
 
 /** Mean silhouette width (Euclidean). */
+/** Adjusted Rand index: agreement between two groupings of the same items, 1 = identical, about 0 = chance. */
+export function adjustedRand(a: number[], b: number[]) {
+  const n = a.length, c2 = (x: number) => (x * (x - 1)) / 2;
+  const tab = new Map<string, number>(), ra = new Map<number, number>(), rb = new Map<number, number>();
+  for (let i = 0; i < n; i++) {
+    tab.set(a[i] + "|" + b[i], (tab.get(a[i] + "|" + b[i]) ?? 0) + 1);
+    ra.set(a[i], (ra.get(a[i]) ?? 0) + 1); rb.set(b[i], (rb.get(b[i]) ?? 0) + 1);
+  }
+  let sij = 0, sa = 0, sb = 0;
+  tab.forEach(v => (sij += c2(v))); ra.forEach(v => (sa += c2(v))); rb.forEach(v => (sb += c2(v)));
+  const expected = (sa * sb) / c2(n), max = (sa + sb) / 2;
+  return max === expected ? 1 : (sij - expected) / (max - expected);
+}
+
+/** Bootstrap stability of a k-means solution: refit on resamples, assign everyone to the refitted
+ *  centres, and compare with the full-data grouping (mean adjusted Rand index). */
+export function kmeansStability(X: number[][], k: number, labels: number[], seed = 5, reps = 10) {
+  const rng = new Rng(seed);
+  let tot = 0;
+  for (let r = 0; r < reps; r++) {
+    const idx = Array.from({ length: X.length }, () => rng.int(X.length));
+    const km = kmeans(idx.map(i => X[i]), k, seed + 100 + r, 4, 40);
+    const re = X.map(x => km.centres.reduce((b, c, j) => (dist2(x, c) < dist2(x, km.centres[b]) ? j : b), 0));
+    tot += adjustedRand(labels, re);
+  }
+  return tot / reps;
+}
+
 export function silhouette(X: number[][], labels: number[]) {
   const k = Math.max(...labels) + 1;
   const s = X.map((x, i) => {

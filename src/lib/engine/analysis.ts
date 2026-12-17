@@ -7,7 +7,7 @@ import { CATEGORIES, VALUES } from "./categories";
 import type { AgentResponse, StudyConfig } from "./protocol";
 import { CONSTRUCTS, scoreTexts, type Construct, type Ssr } from "./ssr";
 import { cosine, embed, type Usage } from "./llm";
-import { bootMean, drivers, kmeans, mean, permutationTest, sd, silhouette, wilson } from "./stats";
+import { bootMean, drivers, kmeans, kmeansStability, mean, permutationTest, sd, silhouette, wilson } from "./stats";
 
 export interface ScoredResponse {
   agent_id: string; design_id: string; segment: number; mode: "glance" | "considered";
@@ -95,15 +95,22 @@ function needStates(cfg: StudyConfig, market: MarketPack, agents: Map<string, Ag
   if (rows.length < 30) return null;
   const raw = rows.map(r => ben.map(b => r.aided.benefit_importance[b.id]));
   const X = raw.map(v => { const m = mean(v), s = sd(v) || 1; return v.map(x => (x - m) / s); });
-  let pick: { k: number; labels: number[]; centres: number[][]; sil: number } | null = null;
+  // Bootstrap stability decides, as for the value segments: of the 2 to 4 group solutions in which every
+  // group is at least 10% of consumers, take the one that comes back most consistently when consumers
+  // are resampled (adjusted Rand, target >= 0.7). "Largest stable" over-splits: 3 true groups also give a
+  // stable-looking 4. If nothing reaches 0.7 there is no clear structure: use 2 broad groups, flagged as rough.
+  // Silhouette is reported, not used to choose.
+  type Fit = { k: number; labels: number[]; centres: number[][]; sil: number; ari: number };
+  const fits: Fit[] = [];
   for (let k = 2; k <= 4; k++) {
     const km = kmeans(X, k, seed + k);
     const sizes = Array.from({ length: k }, (_, j) => km.labels.filter(l => l === j).length / X.length);
     if (Math.min(...sizes) < 0.1) continue;
-    const sil = silhouette(X, km.labels);
-    if (!pick || sil > pick.sil + 0.02) pick = { k, labels: km.labels, centres: km.centres, sil };
+    fits.push({ k, labels: km.labels, centres: km.centres, sil: silhouette(X, km.labels), ari: kmeansStability(X, k, km.labels, seed + 50 + k) });
   }
-  if (!pick) return null;
+  if (!fits.length) return null;
+  const stable = fits.filter(f => f.ari >= 0.7);
+  const pick = stable.length ? [...stable].sort((a, b) => b.ari - a.ari)[0] : fits[0];
   const scoredBy = new Map(scored.map(s => [s.agent_id + "|" + s.design_id, s]));
   // Most people rank the same few benefits on top (taste, value), so groups are named by what sets them
   // apart: the benefits they rate higher than the average consumer in this study does.
@@ -129,7 +136,9 @@ function needStates(cfg: StudyConfig, market: MarketPack, agents: Map<string, Ag
       value_segments: market.segments.map((_, si) => Math.round((idx.filter(i => agents.get(rows[i].agent_id)?.segment === si).length / (idx.length || 1)) * 1000) / 1000),
     };
   }).sort((a, b) => b.share - a.share);
-  return { k: pick.k, silhouette: Math.round(pick.sil * 1000) / 1000, n: rows.length, benefits: ben.map(b => b.id), states };
+  return { k: pick.k, silhouette: Math.round(pick.sil * 1000) / 1000, stability: Math.round(pick.ari * 1000) / 1000, stable: pick.ari >= 0.7,
+    tried: fits.map(f => ({ k: f.k, stability: Math.round(f.ari * 1000) / 1000, silhouette: Math.round(f.sil * 1000) / 1000 })),
+    n: rows.length, benefits: ben.map(b => b.id), states };
 }
 
 function kpis(rows: ScoredResponse[], seed: number) {
