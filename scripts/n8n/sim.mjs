@@ -38,9 +38,15 @@ export async function runWorkflow(wf, body, { http } = {}) {
       const yes = [], no = [];
       for (const it of items) (expr(cond, it.json) ? yes : no).push(it);
       outs = [yes, no];
+    } else if (t === "wait") {
+      outs = [items];
     } else if (t === "httpRequest") {
       if (!http) throw new Error(`HTTP node ${name} reached in simulation without an http handler`);
-      outs = [await Promise.all(items.map(it => http(node.parameters.url, JSON.parse(expr(node.parameters.jsonBody, it.json)))))];
+      // SIM_FAIL_RATE makes first attempts fail like an overloaded provider, to exercise the retry path.
+      const failRate = Number(process.env.SIM_FAIL_RATE ?? 0), first = !name.startsWith("Retry: ");
+      outs = [await Promise.all(items.map(it => first && Math.random() < failRate
+        ? { json: { error: { message: '502 - "The system is currently experiencing high demand"' } } }
+        : http(node.parameters.url, JSON.parse(expr(node.parameters.jsonBody, it.json)))))];
     } else if (t === "respondToWebhook") {
       if (!response) response = { status: node.parameters.options?.responseCode ?? 200, body: expr(node.parameters.responseBody, items[0]?.json ?? {}) };
       return;

@@ -304,7 +304,7 @@ function verdict(cfg: StudyConfig, designs: DesignResult[], choice: { overall: {
     lead_design: lead.design_id,
     headline: designs.length > 1 && best
       ? `${best.label} wins: ${pct(best.share.value)} would choose it; purchase intent ${f2(lead.kpis.purchase_intent.mean.value)}/5.`
-      : `Purchase intent ${f2(lead.kpis.purchase_intent.mean.value)}/5 (top-2-box ${pct(lead.kpis.purchase_intent.top2.value)}); ${pct(lead.message_match.matched.value)} took away your intended message.`,
+      : `Purchase intent ${f2(lead.kpis.purchase_intent.mean.value)}/5: ${pct(lead.kpis.purchase_intent.top2.value)} would probably or definitely buy, and ${pct(lead.message_match.matched.value)} took away your intended message.`,
     strongest_segment: segs[0]?.name ?? null, weakest_segment: segs[segs.length - 1]?.name ?? null,
     actions: actions.slice(0, 3),
   };

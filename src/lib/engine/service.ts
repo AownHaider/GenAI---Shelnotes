@@ -238,7 +238,10 @@ export async function getRespondent(id: string, uid: string, agentId: string) {
   const doc = await getStudy(id, uid);
   const agent = getAgents(doc.config.market).find(a => a.id === agentId);
   if (!agent || !doc.plan.some(p => p.agent_id === agentId)) throw new StudyError("Respondent not found.", 404);
-  const resp = (await allResponses(id)).find(r => r.agent_id === agentId) ?? null;
+  // Read only the batch that holds this consumer (the plan is split into batches in order), not every batch.
+  const at = doc.plan.findIndex(p => p.agent_id === agentId);
+  const one = await (await store()).get<{ responses: AgentResponse[] }>(`${COL}/${id}/responses`, String(Math.floor(at / BATCH_SIZE)).padStart(4, "0"));
+  const resp = one?.responses.find(r => r.agent_id === agentId) ?? (await allResponses(id)).find(r => r.agent_id === agentId) ?? null;
   const seg = getMarket(doc.config.market).segments[agent.segment];
   return { agent: { ...agent, answers: undefined }, segment: { id: seg.id, name: seg.name }, response: resp };
 }

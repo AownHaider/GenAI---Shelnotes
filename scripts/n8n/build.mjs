@@ -69,7 +69,46 @@ function openrouter(name, pos, endpoint, batchSize = 8) {
       options: { batching: { batch: { batchSize, batchInterval: 0 } }, response: { response: { fullResponse: true } }, timeout: 120000 } },
     type: "n8n-nodes-base.httpRequest", typeVersion: 4.2, position: pos, id: id(), name,
     ...(!TEST && OR_CRED ? { credentials: OR_CRED } : {}),
-    retryOnFail: true, maxTries: 3, waitBetweenTries: 2000, onError: "continueRegularOutput" };
+    onError: "continueRegularOutput" };
+}
+
+// n8n's own retry never fires here: with "continue on error" a failed call comes back as an error item,
+// and the model provider's overload errors (502 "high demand") arrive in bursts. So every model call node
+// gets a second attempt: find the failed calls, wait, send just those again, and put the answers back in order.
+function plainCode(name, pos, js) {
+  return { parameters: { jsCode: js }, type: "n8n-nodes-base.code", typeVersion: 2, position: pos, id: id(), name };
+}
+function wait(name, pos, seconds) {
+  return { parameters: { amount: seconds, unit: "seconds" }, type: "n8n-nodes-base.wait", typeVersion: 1.1, position: pos, id: id(), name, webhookId: id() };
+}
+const FAILED = `const bad = j => !j || !!j.error || (j.statusCode !== undefined && j.statusCode >= 400);`;
+function addRetries(nodes, links) {
+  for (const http of nodes.filter(n => n.type === "n8n-nodes-base.httpRequest")) {
+    const H = http.name, label = H.replace(/^OpenRouter: /, "");
+    const [x, y] = http.position;
+    const feed = links.find(l => l[1] === H);                 // [IF, HTTP, 1]
+    const src = links.find(l => l[1] === feed[0])[0];          // the Code node that built the requests
+    const next = links.filter(l => l[0] === H);                // HTTP -> downstream
+    const F = `Find failed calls: ${label}`, I = `Any failed? ${label}`, W = `Wait before retry: ${label}`, R = `Retry: ${label}`, C = `Put retried answers back: ${label}`;
+    nodes.push(
+      plainCode(F, [x, y + 200], `${FAILED}
+const reqs = $('${src}').all().map(i => i.json);
+const out = $input.all().map((it, k) => ({ k, j: it.json })).filter(r => bad(r.j)).map(r => ({ json: { ...reqs[r.k], __k: r.k } }));
+return out.length ? out : [{ json: { none: true } }];`),
+      ifNode(I, [x + 160, y + 200], "$json.none === true"),
+      wait(W, [x + 320, y + 320], 5),
+      { ...openrouter(R, [x + 480, y + 320], http.parameters.url.endsWith("embeddings") ? "embeddings" : "chat/completions", http.parameters.options.batching.batch.batchSize), name: R },
+      plainCode(C, [x + 640, y + 200], `const first = $('${H}').all().map(i => i.json);
+if (!$input.first().json.none) {
+  const ks = $('${F}').all().map(i => i.json.__k);
+  $input.all().forEach((it, i) => { first[ks[i]] = it.json; });
+}
+return first.map(j => ({ json: j }));`),
+    );
+    for (const l of next) l[0] = C;
+    links.push([H, F], [F, I], [I, C, 0], [I, W, 1], [W, R], [R, C]);
+  }
+  return [nodes, links];
 }
 function respond(name, pos, error = false) {
   return { parameters: { respondWith: "json",
@@ -89,6 +128,7 @@ function wire(nodes, links) {
   return c;
 }
 function workflow(name, nodes, links, settings = {}) {
+  [nodes, links] = addRetries(nodes, links);
   return { name: name + (TEST ? " (test)" : ""), nodes, connections: wire(nodes, links),
     settings: { executionOrder: "v1", saveDataErrorExecution: "all", saveDataSuccessExecution: "all", executionTimeout: 300, ...settings } };
 }

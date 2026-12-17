@@ -107,10 +107,13 @@ async function pollAnalysing(main, id) {
 
 // ---------------------------------------------------------------- tabs
 const fmt2 = v => (v == null ? '–' : Number(v).toFixed(2));
+// Plain words for the share answering 4 or 5 out of 5 (market research calls this "top-2-box").
+const TOP2 = { purchase_intent: 'would probably or definitely buy', appeal: 'like it or love it', clarity: 'find it clear', believability: 'believe it',
+  uniqueness: 'find it different from others', value: 'think it is good value' };
 function kpiCard(d, k) {
   const e = d.kpis[k];
   return `<div class="card kpi"><span class="label">${LABEL[k]}</span><span class="big">${fmt2(e.mean.value)}<small> / 5</small></span>
-    <span class="ci">95% CI ${fmt2(e.mean.lo)}–${fmt2(e.mean.hi)} · top-2-box ${pct(e.top2.value)}</span></div>`;
+    <span class="ci">${pct(e.top2.value)} ${TOP2[k] ?? 'scored 4 or 5'} · 95% CI ${fmt2(e.mean.lo)}–${fmt2(e.mean.hi)}</span></div>`;
 }
 
 function summary(d, r) {
@@ -160,7 +163,7 @@ function segments(d, r) {
   <div class="card" style="margin-top:12px">${heatmap(d.segments.map(x => `${x.name} (n=${x.n})`), cols.map(c => LABEL[c]), d.segments.map(x => cols.map(c => x[c])), { rowColors: d.segments.map((_, i) => SEG_COLORS[i]) })}</div>
   <div class="grid2 section" style="margin-top:18px">${d.segments.map((x, i) => `<div class="card"><div class="seg-head">${blob(i, 40)}<div><h3 class="st-h3" style="margin:0">${esc(x.name)}</h3><span class="note">${pct(segs[i].share)} of market · n=${x.n}</span></div></div>
     <p class="note" style="margin-top:8px">${esc(segs[i].summary || '')}</p>
-    <p style="margin-top:8px">Would buy (top-2-box): <b>${pct(x.purchase_top2)}</b> · got the message: <b>${pct(x.message_hit ?? null)}</b></p>
+    <p style="margin-top:8px">Would probably or definitely buy: <b>${pct(x.purchase_top2)}</b> · got the message: <b>${pct(x.message_hit ?? null)}</b></p>
     ${segs[i].index_z ? `<details style="margin-top:8px"><summary class="note">Profile vs market average</summary>${traitBars(m.features.map(f => ({ label: m.indices[f].label, z: segs[i].index_z[f] })))}</details>` : ''}</div>`).join('')}</div>
   ${ns ? `<h2 class="st-h2 section">Need-states in this category</h2>
   <p class="note">Consumers grouped by which benefits matter <i>more</i> to them than the others (benefit segmentation, Haley 1968). Ratings are centred within each person, then clustered with k-means (n = ${ns.n}). The number of groups, from 2 to 4, is the one that comes back most consistently when the consumers are resampled${ns.stability != null ? ` (here ${ns.k} groups, stability ${ns.stability}${ns.stable === false ? ', below the 0.7 target, so treat these groups as rough' : ''})` : ` (${ns.k} groups)`}. Each group is named after the two benefits it rates higher than the average consumer in this study does.</p>
@@ -183,7 +186,9 @@ function why(d) {
     <div class="card"><h3 class="st-h3">The deeper reasons they care</h3><p class="note">Each consumer named the one feature that matters most to them, what it does for them, and the personal value behind it. For example: 15g protein, keeps me full, so I stay healthy. This shows which deeper motives the pack should speak to (means-end laddering, Reynolds and Gutman 1988).</p>
     <div class="label" style="margin-top:12px">Personal values mentioned most</div>
     ${ciRows(d.ladders.values.slice(0, 6).map(v => ({ label: v.label, value: v.count / d.n })), { min: 0, max: Math.max(0.3, ...d.ladders.values.map(v => v.count / d.n)), fmt: v => Math.round(v * 100) + '%' })}
-    <div class="label" style="margin-top:14px">Most common chains: feature, what it does, value</div>${d.ladders.chains.map(c => `<div class="theme"><span class="count">${c.count}×</span> ${esc(c.label)}</div>`).join('')}</div></div>`;
+    <div class="label" style="margin-top:14px">How consumers connect the product to their lives</div>
+    <p class="note">Read each line as: the feature that matters most to them, then what it does for them, then the personal value behind it.</p>
+    ${d.ladders.chains.map(c => `<div class="theme"><span class="count">${c.count} ${c.count === 1 ? 'consumer' : 'consumers'}</span><div>${esc(c.label)}</div></div>`).join('')}</div></div>`;
 }
 
 function themeList(title, items) {
@@ -215,11 +220,12 @@ function ask(d, r, st) {
   const ns = (r.need_states?.states ?? []).filter(n => n.agent_ids?.length);
   return `<p class="lede">Ask the consumers from this study anything. They remember what they saw and said, and answer from their own circumstances.</p>
   <div class="card section" style="margin-top:18px"><form id="ask-form" class="stack"><div class="ask-box"><input type="text" id="ask-q" maxlength="400" placeholder="Would a smaller pack at a lower price change your mind?"><button class="button dark" type="submit">Ask</button></div>
-    <div class="row"><span class="label">Ask:</span><select id="ask-target" style="width:auto"><option value="all">A mix of everyone</option>
+    <div class="row"><span class="label">Ask:</span><select id="ask-n" style="width:auto" aria-label="How many consumers to ask">${[6, 12, 18, 24].map(n => `<option value="${n}" ${n === 12 ? 'selected' : ''}>${n} consumers</option>`).join('')}</select>
+      <span class="label">from</span><select id="ask-target" style="width:auto"><option value="all">A mix of everyone</option>
       <optgroup label="Value segments (who they are)">${segs.map((s, i) => `<option value="${i}">${esc(s.name)}</option>`).join('')}</optgroup>
       ${ns.length ? `<optgroup label="Need-states (what they want)">${ns.map(n => `<option value="n${n.id}">${esc(n.name)}</option>`).join('')}</optgroup>` : ''}</select>
     <span class="note">${(st.asks_used ?? 0)} questions asked</span></div>
-    <p class="note">Each question goes to 12 consumers from this study, picked at random from the group you choose.${ns.length ? '' : ' Need-states can be asked in studies run from today on.'}</p></form></div>
+    <p class="note">Each question goes to the number of consumers you choose, picked at random from the group (fewer if the group is smaller).${ns.length ? '' : ' Need-states can be asked in studies run from today on.'}</p></form></div>
   <div id="ask-out" class="section"></div><div id="ask-history"></div>`;
 }
 function askedWho(t) {
@@ -244,7 +250,7 @@ async function bindAsk(st) {
     const q = $('#ask-q').value.trim(); if (!q) return;
     const tgt = $('#ask-target').value;
     $('#ask-out').innerHTML = '<p class="note">Asking consumers…</p>';
-    try { const a = await api(`/api/v2/studies/${st.id}/ask`, { question: q, ...(tgt === 'all' ? {} : tgt[0] === 'n' ? { need_state: Number(tgt.slice(1)) } : { segment: Number(tgt) }) }); $('#ask-out').innerHTML = renderAsk(a); $('#ask-q').value = ''; st.asks_used = (st.asks_used ?? 0) + 1; }
+    try { const a = await api(`/api/v2/studies/${st.id}/ask`, { question: q, n: Number($('#ask-n').value), ...(tgt === 'all' ? {} : tgt[0] === 'n' ? { need_state: Number(tgt.slice(1)) } : { segment: Number(tgt) }) }); $('#ask-out').innerHTML = renderAsk(a); $('#ask-q').value = ''; st.asks_used = (st.asks_used ?? 0) + 1; }
     catch (err) { $('#ask-out').innerHTML = `<p class="err">${esc(err.message)}</p>`; }
   };
 }
@@ -310,7 +316,8 @@ async function openRespondent(id, agentId) {
   const el = document.createElement('aside'); el.className = 'drawer'; el.innerHTML = '<p class="note">Loading…</p>'; document.body.append(el);
   el.onclick = e => { if (e.target.closest('[data-close]')) el.remove(); };
   try {
-    const r = await api(`/api/v2/studies/${id}/respondents/${agentId}`);
+    cache.people ??= {};
+    const r = cache.people[agentId] ??= await api(`/api/v2/studies/${id}/respondents/${agentId}`);
     const a = r.agent, x = r.response;
     el.innerHTML = `<button class="button quiet small drawer-close" data-close>Close</button>
       <div class="seg-head">${blob(a.segment, 54)}<div><h2 class="st-h2" style="margin:0">${a.age}, ${a.sex === 'female' ? 'woman' : 'man'}</h2><span class="note">${esc(a.urban || '')} · ${esc(a.region || '')} · ${esc(a.education || '')} education · ${esc(a.income || '')} income</span></div></div>
@@ -330,11 +337,11 @@ function exportReport(st, r) {
   L.push(`# ${st.title}`, '', `Market: ${cache.market.name} · Audience: ${st.audience_label} · ${st.plan_summary.total} synthetic consumers · model ${st.model}`, '');
   L.push(`## Verdict`, '', r.verdict.headline, '', ...r.verdict.actions.map((a, i) => `${i + 1}. **${a.title}**: ${a.detail}`), '');
   for (const d of r.designs) {
-    L.push(`## ${d.label}`, '', '| Measure | Mean (1–5) | 95% CI | Top-2-box |', '|---|---|---|---|');
+    L.push(`## ${d.label}`, '', '| Measure | Mean (1–5) | 95% CI | Share scoring 4 or 5 |', '|---|---|---|---|');
     for (const k of CONSTRUCT_ORDER) L.push(`| ${LABEL[k]} | ${fmt2(d.kpis[k].mean.value)} | ${fmt2(d.kpis[k].mean.lo)}–${fmt2(d.kpis[k].mean.hi)} | ${pct(d.kpis[k].top2.value)} |`);
     L.push('', `Message match: ${pct(d.message_match.matched.value)} took away the intended message.`, '', '| Claim | Unaided | Noticed | Understood | Believed |', '|---|---|---|---|---|');
     for (const c of d.claims) L.push(`| ${c.text} | ${pct(c.unaided.value)} | ${pct(c.noticed.value)} | ${pct(c.understood.value)} | ${pct(c.believed.value)} |`);
-    L.push('', '| Segment | n | Purchase intent | Top-2-box |', '|---|---|---|---|');
+    L.push('', '| Segment | n | Purchase intent | Would probably or definitely buy |', '|---|---|---|---|');
     for (const s of d.segments) L.push(`| ${s.name} | ${s.n} | ${fmt2(s.purchase_intent)} | ${pct(s.purchase_top2)} |`);
     L.push('');
   }
