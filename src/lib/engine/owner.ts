@@ -30,17 +30,21 @@ async function authUsers(): Promise<AuthRow[]> {
   } catch { return []; }
 }
 
+const FLAGS = "v2_flags";
+interface FlagRow { kind: string; verdict: string; reason: string; text: string; study_id?: string | null; uid?: string | null; created_at: string }
+
 const usd = (v: number) => Math.round(v * 10000) / 10000;
 
 export async function ownerOverview(ownerEmails: string[]) {
   const db = await store();
   const monthAgo = new Date(Date.now() - 30 * 864e5).toISOString();
-  const [studies, users, auth, runs, digests] = await Promise.all([
+  const [studies, users, auth, runs, digests, flags] = await Promise.all([
     db.list<StudyRow>(COL, undefined, 5000, ["owner_uid", "owner_email", "created_at", "status", "usage", "asks_used", "title"]),
     db.list<UserRow>("v2_users", undefined, 5000),
     authUsers(),
     runsSince(new Date(Date.now() - 90 * 864e5).toISOString(), 5000),
     db.list<{ created_at: string; digest: string; stats: unknown }>(DIGESTS, undefined, 200),
+    db.list<FlagRow>(FLAGS, undefined, 1000),
   ]);
   // Everyone who signed in at least once, plus anyone with v2 data (in local development there is no Auth list).
   const ids = new Set<string>([...auth.map(a => a.uid), ...users.map(u => u._id), ...studies.map(s => s.owner_uid)]);
@@ -77,6 +81,12 @@ export async function ownerOverview(ownerEmails: string[]) {
     // failed runs first, then the most recent
     runs: [...failed, ...runs.filter(r => r.status === "ok")].slice(0, 200).map(runRow),
     digest: latest,
+    // Guardrail log written by flags.ts. Shopper flags have no uid, so they go to the study's owner.
+    flags: flags.sort((x, y) => (y.created_at ?? "").localeCompare(x.created_at ?? "")).slice(0, 200).map(f => {
+      const uid = f.uid ?? studies.find(st => st._id === f.study_id)?.owner_uid ?? null;
+      return { kind: f.kind, verdict: f.verdict, reason: f.reason, text: f.text, study_id: f.study_id ?? null, created_at: f.created_at,
+        email: uid ? byUid.get(uid) ?? null : null, public: f.kind === "shopper" };
+    }),
   };
 }
 

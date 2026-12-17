@@ -48,6 +48,14 @@ export async function adminView(main) {
         <td class="num">${c.studies_30d}</td><td class="num">${c.studies_total}</td><td class="num">${c.questions}</td><td class="num">${c.real_shoppers}</td>
         <td class="num">${c.failed_runs ? `<span class="err">${c.failed_runs}</span>` : 0}</td><td class="num">${rs(c.cost_pkr)}<br><span class="note">${usd(c.cost_usd)}</span></td></tr>`).join('')}</table></div>
 
+    <h2 class="st-h2 section">Flagged or refused inputs</h2>
+    <p class="note">Questions, study set-up text and shopper answers that the guardrails refused or flagged, newest first. Shopper answers come from the public survey link and are listed under the study's owner.</p>
+    <div class="card" style="margin-top:12px;overflow-x:auto"><table class="tbl"><tr><th>When</th><th>What happened</th><th>Where</th><th>Customer</th><th>Reason</th><th>What was typed</th></tr>
+      ${d.flags?.length ? d.flags.map(f => `<tr><td>${when(f.created_at)}</td><td>${f.verdict === 'refused' ? '<b class="err">Refused</b>' : 'Flagged'}</td>
+        <td>${esc(FLAG_KIND[f.kind] || f.kind)}${f.study_id ? `<br><span class="note">study ${esc(f.study_id.slice(0, 8))}</span>` : ''}</td>
+        <td>${esc(f.email || 'n/a')}</td><td>${esc(f.reason || '')}</td><td style="max-width:360px">${esc(f.text || '')}</td></tr>`).join('')
+        : '<tr><td colspan="6" class="note">Nothing has been flagged or refused yet.</td></tr>'}</table></div>
+
     <h2 class="st-h2 section">Runs</h2>
     <p class="note">Every call to an n8n workflow, newest first, with failed runs at the top (${failedRuns.length} failed in the last 90 days). Shopper runs come from the public survey link and are billed to the study's owner.</p>
     <div class="card" style="margin-top:12px;overflow-x:auto"><table class="tbl"><tr><th>When</th><th>Result</th><th>What ran</th><th>Customer</th><th class="num">Time taken</th><th class="num">Model calls</th><th class="num">Cost</th><th>Error</th></tr>
@@ -56,6 +64,8 @@ export async function adminView(main) {
         : '<tr><td colspan="8" class="note">No runs recorded yet.</td></tr>'}</table></div>
   </section>`;
 }
+
+const FLAG_KIND = { ask: 'Follow-up question', study_text: 'Study set-up text', shopper: 'Real shopper answer' };
 
 function kpi(v, label, bad = false) {
   return `<div class="card"><div class="kpi"><span class="big"${bad ? ' style="color:#c0362c"' : ''}>${Number(v).toLocaleString()}</span><span class="ci">${label}</span></div></div>`;
