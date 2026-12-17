@@ -30,9 +30,9 @@ export async function methodView(main) {
   <p>Each synthetic consumer is described to the language model only through first-person statements of their own survey answers, plus short shopping context for the category and market. Segment names are never shown to the model: research on AI personas shows that identity labels flatten answers into stereotypes.</p>
 
   <h2 class="st-h2">Glance or look closely (Elaboration Likelihood Model)</h2>
-  <p>How carefully someone looks at a pack depends on motivation (how much the category matters to them, how much the price matters to their budget) and ability (education and the time the shopping channel allows). Low-elaboration consumers get a two-to-three-second glance at a small image in which fine print cannot be read; high-elaboration consumers look closely. So "nobody noticed the claim" can be a genuine finding.</p>
+  <p>How carefully someone looks at a package depends on motivation (how much the category matters to them, how much the price matters to their budget) and ability (education and the time the shopping channel allows). Low-elaboration consumers get a two-to-three-second glance at a small image in which fine print cannot be read; high-elaboration consumers look closely. So "nobody noticed the claim" can be a genuine finding.</p>
 
-  <h2 class="st-h2">A standard pack-test protocol</h2>
+  <h2 class="st-h2">A standard packaging test protocol</h2>
   <ol><li><b>Unaided</b>, before any claims are shown: what caught their eye, what they remember, what the product is, the main message, and their reactions on appeal, clarity, distinctiveness, value and purchase intent, all in their own words.</li>
   <li><b>Aided</b>: whether each claim was noticed, understood and believed; a means-end ladder from product feature to personal value (Reynolds and Gutman); benefit importance; and, with several designs, a forced choice.</li></ol>
   <p>Free-text answers are turned into 1 to 5 ratings with semantic similarity rating (Maier et al., 2025): each answer is compared in meaning with reference statements for every point on the scale. This matches real people's rating distributions much better than asking an AI for a number.</p>
@@ -65,7 +65,7 @@ export async function methodView(main) {
   <p>Any of the 66 countries in the survey could be added, so we screen them with fixed rules before building one. A country needs a recent wave (2017 or later), at least 1,000 respondents, nearly all the questions the indices and the real-shopper screener use (the UK survey did not ask about social class), usable age, sex and education data, and value segments that come out about the same when the data are resampled (adjusted Rand index of about 0.55 or more). We then picked countries that matter as packaged-goods markets and cover different regions. Nigeria and Brazil were screened and left out because their segments were not stable enough; Germany passed but was not added yet. India is a borderline case (0.54 in the final build), so its segment boundaries should be read as soft.</p>
 
   <h2 class="st-h2">Where a human analyst still matters</h2>
-  <p>ShelfNotes automates the parts of a pack test that agencies take weeks over: sampling and weighting, fielding, coding open answers, tabulation, significance testing and driver analysis. It does not replace judgement about strategy, or a final check with real shoppers before launch. It is built to screen many ideas cheaply and send only the best to real fieldwork.</p>
+  <p>ShelfNotes automates the parts of a packaging test that agencies take weeks over: sampling and weighting, fielding, coding open answers, tabulation, significance testing and driver analysis. It does not replace judgement about strategy, or a final check with real shoppers before launch. It is built to screen many ideas cheaply and send only the best to real fieldwork.</p>
 
   <h2 class="st-h2">Limitations</h2>
   <ul><li>The indices come from general values questions, not validated consumer scales.</li>

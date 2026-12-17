@@ -56,13 +56,13 @@ function drawStudies(main, meta, studies, me) {
   const used = me.used.studies_30d, lim = me.limits.studies_per_30d;
   main.innerHTML = `<section class="st-page">
     <div class="spread"><div><h1 class="st-h1">Your studies</h1>
-      <p class="lede">Each study fields a synthetic population grounded in real survey answers through a standard pack test, then lets you question the market and check it against real shoppers.</p></div>
+      <p class="lede">Each study fields a synthetic population grounded in real survey answers through a standard packaging test, then lets you question the market and check it against real shoppers.</p></div>
       <div class="card" style="min-width:260px"><div class="label">${esc(me.limits.label)} plan</div>
         <div class="usage" style="margin-top:10px"><div class="meter"><span style="width:${Math.min(100, used / lim * 100)}%"></span></div>${used} of ${lim} studies in 30 days</div>
         <p class="note" style="margin-top:8px">Up to ${me.limits.max_per_design} consumers per design · ${me.limits.asks_per_study} follow-up questions per study</p>
         <p style="margin-top:8px">${modeTag(me.llm_mode)}</p></div></div>
     <div class="study-list">
-      <a class="card study-card" href="#/new" style="border-style:dashed;align-items:center;justify-content:center;text-align:center">${blob(0, 46)}<b>New study</b><span class="note">Set up a pack test in six short steps</span></a>
+      <a class="card study-card" href="#/new" style="border-style:dashed;align-items:center;justify-content:center;text-align:center">${blob(0, 46)}<b>New study</b><span class="note">Set up a packaging test in six short steps</span></a>
       ${listDrafts().map(d => `<div class="card study-card draft-card"><h3 class="st-h3">${esc(d.title || d.product_name || 'Untitled study')}</h3>
         <span class="note">Draft${d.parent_id ? ', a new version of an earlier study' : ''} · ${esc(meta.markets.find(x => x.code === d.market)?.name || 'no market yet')} · saved ${new Date(d.saved_at).toLocaleDateString()}</span>
         <span class="note">Step ${d.step + 1} of 6. Designs need uploading again.</span>
@@ -92,7 +92,7 @@ function landing(main, meta) {
     : '<a class="button dark" href="#auth">Start a study</a><a class="button outline" href="#/method">How it works</a>';
   main.innerHTML = `<section class="st-page">
     <div class="st-hero">
-      <h1>Test a pack on a whole market<br><span>before you print it.</span></h1>
+      <h1>Test a package on a whole market<br><span>before you print it.</span></h1>
       <p class="lede">ShelfNotes fields your packaging designs to hundreds of synthetic shoppers built from real survey data in ${meta.markets.length} countries. You see what they notice, what they take away, what they believe and whether they would buy, with the uncertainty shown.</p>
       <div class="row">${cta}</div>
       <div class="seg-cast">${pak.segments.map((s, i) => `<figure style="--i:${i}">${blob(i, 70 + s.share * 160)}<figcaption><b>${esc(s.name)}</b>${pct(s.share)} of adults</figcaption></figure>`).join('')}</div>
@@ -100,9 +100,9 @@ function landing(main, meta) {
     </div>
 
     <div class="landing-sec"><h2>How a study works</h2>
-      <p>The same steps a research agency follows for a pack test, done in minutes instead of weeks.</p>
+      <p>The same steps a research agency follows for a packaging test, done in minutes instead of weeks.</p>
       <div class="how">
-        <div><h3>Describe the product</h3><p>Upload one or more pack designs, list the claims, and write the message you want shoppers to take away. That message is kept from the shoppers.</p></div>
+        <div><h3>Describe the product</h3><p>Upload one or more packaging designs, list the claims, and write the message you want shoppers to take away. That message is kept from the shoppers.</p></div>
         <div><h3>Choose the market</h3><p>Pick one of ${meta.markets.length} countries and narrow the audience by segment, age, sex, area, region, education or income.</p></div>
         <div><h3>Run the test</h3><p>Each synthetic shopper sees one design, either at a glance or up close depending on who they are and where they shop, then answers in their own words.</p></div>
         <div><h3>Read and ask</h3><p>Scores with confidence intervals, a claim funnel, what drives purchase, results by segment, and follow-up questions to the same shoppers.</p></div>

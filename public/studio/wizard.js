@@ -8,11 +8,11 @@ let W = null;
 
 // Example text shown in empty fields, matched to the chosen category.
 const EXAMPLES = {
-  snacks: { product: 'After Hours Protein Bar', title: 'After Hours bar: pack v1', message: 'A high-protein bar with no added sugar, for a guilt-free late-night snack', claims: ['20g protein', 'No added sugar', 'Made with real dates'], competitors: 'Snickers Protein, local granola bars' },
+  snacks: { product: 'After Hours Protein Bar', title: 'After Hours bar: packaging v1', message: 'A high-protein bar with no added sugar, for a guilt-free late-night snack', claims: ['20g protein', 'No added sugar', 'Made with real dates'], competitors: 'Snickers Protein, local granola bars' },
   beverages: { product: 'Sunrise Mango Juice', title: 'Sunrise juice: new label', message: 'Real mango juice with nothing artificial, the refreshing choice for the whole family', claims: ['100% real fruit', 'No added sugar', 'Source of vitamin C'], competitors: 'Nestle Fruita Vitals, Shezan' },
-  personal_care: { product: 'Clearline Anti-Dandruff Shampoo', title: 'Clearline shampoo: pack refresh', message: 'Visibly reduces dandruff from the first wash while staying gentle on the scalp', claims: ['Up to 100% dandruff free', 'Gentle for daily use', 'With natural tea tree'], competitors: 'Head & Shoulders, Sunsilk' },
-  household: { product: 'Sparkle Dishwash Liquid', title: 'Sparkle dishwash: pack v1', message: 'Cuts through grease in one wipe, so a small bottle lasts longer', claims: ['Removes grease in one wipe', 'Lasts 2x longer', 'Gentle on hands'], competitors: 'Lemon Max, Vim' },
-  other: { product: 'Your product name', title: 'Product: pack v1', message: 'The one thing you want shoppers to take away from the pack', claims: ['Your main claim', 'A second claim', 'A third claim'], competitors: 'Your main competitors' },
+  personal_care: { product: 'Clearline Anti-Dandruff Shampoo', title: 'Clearline shampoo: packaging refresh', message: 'Visibly reduces dandruff from the first wash while staying gentle on the scalp', claims: ['Up to 100% dandruff free', 'Gentle for daily use', 'With natural tea tree'], competitors: 'Head & Shoulders, Sunsilk' },
+  household: { product: 'Sparkle Dishwash Liquid', title: 'Sparkle dishwash: packaging v1', message: 'Cuts through grease in one wipe, so a small bottle lasts longer', claims: ['Removes grease in one wipe', 'Lasts 2x longer', 'Gentle on hands'], competitors: 'Lemon Max, Vim' },
+  other: { product: 'Your product name', title: 'Product: packaging v1', message: 'The one thing you want shoppers to take away from the packaging', claims: ['Your main claim', 'A second claim', 'A third claim'], competitors: 'Your main competitors' },
 };
 const ex = () => EXAMPLES[W.category] || EXAMPLES.other;
 
@@ -76,11 +76,11 @@ export async function wizardView(main, from, draftId) {
     return `<div class="field"><label for="w-title">Study name</label><input id="w-title" type="text" value="${esc(W.title)}" placeholder="e.g. ${esc(ex().title)}"></div>
     <div class="grid2"><div class="field"><label for="w-product">Product name</label><input id="w-product" type="text" value="${esc(W.product_name)}" placeholder="${esc(ex().product)}"></div>
     <div class="field"><label for="w-price">Shelf price (${esc(cur())})</label><input id="w-price" type="number" min="0" step="any" value="${esc(W.price)}" ${W.price_shown ? '' : 'disabled placeholder="Not shown"'}>
-      <label class="note" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="w-noprice" ${W.price_shown ? '' : 'checked'}> Judge the pack without a price</label>
+      <label class="note" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="w-noprice" ${W.price_shown ? '' : 'checked'}> Judge the packaging without a price</label>
       <small>${W.price_shown ? 'Consumers are told this price, as on a shelf label. Value for money and purchase intent are judged at it.' : 'Consumers are not told a price. They judge whether it looks like good value, and purchase intent tends to come out higher than with a price.'}</small></div></div>
     <div class="label" style="margin:8px 0">Category</div>
     <div class="choice-grid">${meta.categories.map(c => `<button class="choice" data-cat="${c.id}" aria-pressed="${W.category === c.id}"><b>${esc(c.label)}</b>${esc(c.examples)}<span class="note">Typical involvement: ${c.involvement < 0.35 ? 'low' : c.involvement < 0.5 ? 'medium' : 'higher'}</span></button>`).join('')}</div>
-    <div class="label" style="margin:18px 0 8px">Where shoppers meet the pack</div>
+    <div class="label" style="margin:18px 0 8px">Where shoppers meet the packaging</div>
     <div class="chips">${meta.channels.map(c => `<button class="chip" data-chan="${c.id}" aria-pressed="${W.channel === c.id}">${esc(c.label)}</button>`).join('')}</div>
     <p class="note" style="margin-top:8px">The channel sets how much time shoppers have. With involvement and education, it decides who only glances and who looks closely (Elaboration Likelihood Model).</p>`;
   }
@@ -93,18 +93,18 @@ export async function wizardView(main, from, draftId) {
   }
 
   function stepObjective(meta) {
-    const help = { communication: 'One design. Does the pack say what you intend, to whom, and is it believed?', pick_winner: 'Two or three designs. Each consumer sees one (monadic), then picks between all of them.',
-      redesign: 'Current pack versus new pack, same population. Upload the current pack first.', claims: 'Rank and test up to six claims: noticed, understood and believed by segment.' };
+    const help = { communication: 'One design. Does the packaging say what you intend, to whom, and is it believed?', pick_winner: 'Two or three designs. Each consumer sees one (monadic), then picks between all of them.',
+      redesign: 'Current packaging versus new packaging, same population. Upload the current packaging first.', claims: 'Rank and test up to six claims: noticed, understood and believed by segment.' };
     return `<div class="choice-grid">${meta.objectives.map(o => `<button class="choice" data-obj="${o.id}" aria-pressed="${W.objective === o.id}"><b>${esc(o.label)}</b>${esc(help[o.id])}</button>`).join('')}</div>`;
   }
 
   function stepDesigns() {
     const max = W.objective === 'redesign' ? 2 : W.objective === 'pick_winner' ? 3 : 1;
-    const names = W.objective === 'redesign' ? ['Current pack', 'New pack'] : ['Design A', 'Design B', 'Design C'];
-    return `<div class="label" style="margin-bottom:8px">Pack design${max > 1 ? 's' : ''} ${W.parent_id ? '<span class="note">(upload again: images are not copied between versions)</span>' : ''}</div>
-    <div class="designs">${Array.from({ length: max }, (_, i) => { const d = W.designs[i]; return `<div class="design-slot">${d ? `<img src="${d.image}" alt="Design ${i + 1}"><input type="text" data-dlabel="${i}" value="${esc(d.label)}"><button class="button quiet small" data-drm="${i}">Remove</button>` : `${blob(i, 40)}<button class="button outline small" data-dadd="${i}">Upload ${esc(names[i])}</button><span class="note">PNG, JPEG or WebP, front of pack</span>`}</div>`; }).join('')}</div>
-    <div class="field" style="margin-top:20px"><label for="w-msg">The one message the pack should land</label><textarea id="w-msg" placeholder="${esc(ex().message)}">${esc(W.intended_message)}</textarea><small>Withheld from consumers. We measure how close their own takeaway comes to this.</small></div>
-    <div class="label">Claims on the pack, most important first</div>
+    const names = W.objective === 'redesign' ? ['Current packaging', 'New packaging'] : ['Design A', 'Design B', 'Design C'];
+    return `<div class="label" style="margin-bottom:8px">Packaging design${max > 1 ? 's' : ''} ${W.parent_id ? '<span class="note">(upload again: images are not copied between versions)</span>' : ''}</div>
+    <div class="designs">${Array.from({ length: max }, (_, i) => { const d = W.designs[i]; return `<div class="design-slot">${d ? `<img src="${d.image}" alt="Design ${i + 1}"><input type="text" data-dlabel="${i}" value="${esc(d.label)}"><button class="button quiet small" data-drm="${i}">Remove</button>` : `${blob(i, 40)}<button class="button outline small" data-dadd="${i}">Upload ${esc(names[i])}</button><span class="note">PNG, JPEG or WebP, front of the package</span>`}</div>`; }).join('')}</div>
+    <div class="field" style="margin-top:20px"><label for="w-msg">The one message the packaging should land</label><textarea id="w-msg" placeholder="${esc(ex().message)}">${esc(W.intended_message)}</textarea><small>Withheld from consumers. We measure how close their own takeaway comes to this.</small></div>
+    <div class="label">Claims on the packaging, most important first</div>
     <div id="claims" style="margin-top:8px">${W.claims.map((c, i) => `<div class="claim-row"><b>${i + 1}</b><input type="text" data-claim="${i}" value="${esc(c)}" placeholder="${esc(ex().claims[i] || 'Another claim')}"><button class="button quiet small" data-cup="${i}" aria-label="Move up">↑</button><button class="button quiet small" data-crm="${i}" aria-label="Remove">✕</button></div>`).join('')}</div>
     ${W.claims.length < 6 ? '<button class="button outline small" data-cadd>Add claim</button>' : ''}
     <div class="field" style="margin-top:18px"><label for="w-comp">Main competitors on the shelf (optional)</label><input id="w-comp" type="text" value="${esc(W.competitors)}" placeholder="e.g. ${esc(ex().competitors)}"></div>`;
@@ -166,7 +166,7 @@ export async function wizardView(main, from, draftId) {
       <div class="card stack"><div class="label">Fieldwork plan</div>
       <p>${total} synthetic consumers from ${esc(m.name)} (${W.n_per_design} per design), sampled in proportion to the segments.</p>
       <ol class="note" style="padding-left:18px"><li>Each consumer is grounded in their own survey answers and the local shopping context.</li>
-      <li>They meet the pack at their processing depth: a 2 to 3 second glance at a low-resolution view, or a closer look.</li>
+      <li>They meet the packaging at their processing depth: a 2 to 3 second glance at a low-resolution view, or a closer look.</li>
       <li>Unaided: first noticed, recall, takeaway, appeal, clarity, distinctiveness, value, purchase intent.</li>
       <li>Aided: each claim noticed, understood and believed; a means-end ladder; benefit importance${nD > 1 ? '; forced choice between designs' : ''}.</li>
       <li>Free-text answers are scored on 1 to 5 scales by semantic similarity rating, then analysed with bootstrap intervals.</li></ol>
@@ -187,7 +187,7 @@ export async function wizardView(main, from, draftId) {
   function validate() {
     const e = [];
     if (W.step === 0 && !W.market) e.push('Choose a market.');
-    if (W.step === 1) { if (!W.product_name?.trim()) e.push('Enter the product name.'); if (W.price_shown && !(Number(W.price) > 0)) e.push('Enter a shelf price, or tick "Judge the pack without a price".'); }
+    if (W.step === 1) { if (!W.product_name?.trim()) e.push('Enter the product name.'); if (W.price_shown && !(Number(W.price) > 0)) e.push('Enter a shelf price, or tick "Judge the packaging without a price".'); }
     if (W.step === 3) {
       const need = W.objective === 'pick_winner' || W.objective === 'redesign' ? 2 : 1;
       if (W.designs.length < need) e.push(`Upload ${need} design${need > 1 ? 's' : ''} for this objective.`);
@@ -248,7 +248,7 @@ export async function wizardView(main, from, draftId) {
       try {
         collect();
         const img = await loadImage(f);
-        const names = W.objective === 'redesign' ? ['Current pack', 'New pack'] : ['Design A', 'Design B', 'Design C'];
+        const names = W.objective === 'redesign' ? ['Current packaging', 'New packaging'] : ['Design A', 'Design B', 'Design C'];
         W.designs[i] = { label: W.designs[i]?.label || names[i], image: toDataUrl(img, 1024, 0.82), glance_image: toDataUrl(img, 220, 0.7, 1.2) };
         W.designs = W.designs.filter(Boolean);
         draw();

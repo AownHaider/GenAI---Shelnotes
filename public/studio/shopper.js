@@ -17,7 +17,7 @@ function next() { steps[step++](); }
 
 function intro() {
   page(`<div class="st-hero" style="text-align:left;padding-top:10px">${blob(0, 60)}<h1 class="st-h1" style="font-size:40px">Help test a new pack</h1>
-    <p class="lede">You'll answer a few questions about yourself, see a product pack for <b>5 seconds</b>, and tell us what you noticed and thought. There are no right answers. It's anonymous: we don't ask for your name or email.</p>
+    <p class="lede">You'll answer a few questions about yourself, see a product package for <b>5 seconds</b>, and tell us what you noticed and thought. There are no right answers. It's anonymous: we don't ask for your name or email.</p>
     <button class="button dark" id="go" style="margin-top:20px">Start</button></div>`);
   $('#go').onclick = next;
 }
@@ -55,11 +55,11 @@ function screener() {
 }
 
 function ready() {
-  page(`<p class="eyebrow"><i></i>3 of 4 · The pack</p><h2 class="st-h2" style="margin:12px 0 10px">Imagine you're shopping</h2>
-    <p class="lede">You'll see a pack for <b>5 seconds</b>, like passing it on a shelf. Look at it naturally. You won't be able to see it again.</p>
-    <button class="button dark" id="go" style="margin-top:18px">Show me the pack</button>`);
+  page(`<p class="eyebrow"><i></i>3 of 4 · The packaging</p><h2 class="st-h2" style="margin:12px 0 10px">Imagine you're shopping</h2>
+    <p class="lede">You'll see a package for <b>5 seconds</b>, like passing it on a shelf. Look at it naturally. You won't be able to see it again.</p>
+    <button class="button dark" id="go" style="margin-top:18px">Show me the packaging</button>`);
   $('#go').onclick = () => {
-    page(`<div style="text-align:center"><img src="${info.design.image}" alt="Product pack" style="max-width:100%;max-height:70vh;border-radius:12px"><div class="progress" style="margin-top:14px"><span id="bar" style="width:100%;transition:width 5s linear"></span></div></div>`);
+    page(`<div style="text-align:center"><img src="${info.design.image}" alt="Product packaging" style="max-width:100%;max-height:70vh;border-radius:12px"><div class="progress" style="margin-top:14px"><span id="bar" style="width:100%;transition:width 5s linear"></span></div></div>`);
     const t0 = performance.now();
     requestAnimationFrame(() => requestAnimationFrame(() => ($('#bar').style.width = '0')));
     setTimeout(() => { A.exposure_ms = Math.round(performance.now() - t0); next(); }, 5000);
@@ -70,7 +70,7 @@ const ta = (id, label, ph = '') => `<div class="field"><label for="${id}">${labe
 function unaided() {
   page(`<p class="eyebrow"><i></i>4 of 4 · What you noticed</p><h2 class="st-h2" style="margin:12px 0 16px">In your own words</h2>
     ${ta('first_noticed', 'What caught your eye first?')}
-    ${ta('main_message', 'What is the main thing this pack is telling you?')}${ta('appeal_text', 'How do you feel about the pack overall?')}
+    ${ta('main_message', 'What is the main thing this packaging is telling you?')}${ta('appeal_text', 'How do you feel about the packaging overall?')}
     ${ta('clarity_text', 'How clear is it what this product is and what it offers you?')}
     ${info.price_shown === false ? ta('value_text', 'Does it look like good value for money? What would you expect to pay?') + ta('purchase_text', 'Would you buy it? Why or why not?')
       : ta('value_text', `It costs ${info.currency} ${info.price}. What do you think of that price?`) + ta('purchase_text', 'Would you buy it at that price? Why or why not?')}
@@ -86,7 +86,7 @@ function scale(name, label, ends) {
   return `<div class="card" style="margin-bottom:12px;padding:16px"><div class="label" style="font-size:14px;font-weight:500;margin-bottom:10px">${label}</div><div class="chips">${[1, 2, 3, 4, 5].map(v => `<button class="chip" data-s="${name}" data-v="${v}">${v}</button>`).join('')}</div><p class="note" style="margin-top:6px">1 = ${ends[0]}, 5 = ${ends[1]}</p></div>`;
 }
 function stated() {
-  page(`<h2 class="st-h2" style="margin:12px 0 16px">Two quick ratings</h2>${scale('purchase_intent', info.price_shown === false ? 'How likely would you be to buy it?' : 'How likely would you be to buy it at that price?', ['definitely not', 'definitely would'])}${scale('appeal', 'How much do you like the pack?', ['dislike it a lot', 'love it'])}
+  page(`<h2 class="st-h2" style="margin:12px 0 16px">Two quick ratings</h2>${scale('purchase_intent', info.price_shown === false ? 'How likely would you be to buy it?' : 'How likely would you be to buy it at that price?', ['definitely not', 'definitely would'])}${scale('appeal', 'How much do you like the packaging?', ['dislike it a lot', 'love it'])}
     <button class="button dark" id="go">Continue</button>`);
   main.onclick = e => { const c = e.target.closest('[data-s]'); if (!c) return; A.stated[c.dataset.s] = Number(c.dataset.v); $$(`[data-s="${c.dataset.s}"]`).forEach(b => b.setAttribute('aria-pressed', String(b === c))); };
   $('#go').onclick = () => { main.onclick = null; next(); };
@@ -108,7 +108,7 @@ function benefits() {
 }
 
 function claims() {
-  page(`<h2 class="st-h2" style="margin:12px 0 6px">The brand's claims</h2><p class="note" style="margin-bottom:16px">The brand says the pack communicates these. Be honest: it's fine if you didn't notice them.</p>
+  page(`<h2 class="st-h2" style="margin:12px 0 6px">The brand's claims</h2><p class="note" style="margin-bottom:16px">The brand says the packaging communicates these. Be honest: it's fine if you didn't notice them.</p>
     ${info.claims.map(c => `<div class="card" style="margin-bottom:12px;padding:16px"><b>“${esc(c.text)}”</b>
       <div class="chips" style="margin:10px 0">${['yes', 'no', 'unsure'].map(v => `<button class="chip" data-c="${c.id}" data-v="${v}">${v === 'yes' ? 'I noticed it' : v === 'no' ? "Didn't notice" : 'Not sure'}</button>`).join('')}</div>
       <input type="text" data-b="${c.id}" placeholder="Do you believe it? Why?"></div>`).join('')}

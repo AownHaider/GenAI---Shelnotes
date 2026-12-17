@@ -55,7 +55,7 @@ async function fieldwork(main, data) {
   const st = data.study;
   const segs = cache.market.segments;
   main.innerHTML = `<section class="st-page"><a class="note" href="#/studies">Back to your studies</a><h1 class="st-h1" style="font-size:46px">${esc(st.title)}</h1>
-    <p class="lede">Fieldwork in ${esc(cache.market.name)}: ${st.plan_summary.total} synthetic consumers, ${st.plan_summary.glance} of whom will only glance at the pack.</p>
+    <p class="lede">Fieldwork in ${esc(cache.market.name)}: ${st.plan_summary.total} synthetic consumers, ${st.plan_summary.glance} of whom will only glance at the packaging.</p>
     <div class="field-stage"><div class="card"><div class="spread"><b id="fw-status">Starting…</b><span class="note" id="fw-count"></span></div>
       <div class="progress" style="margin:12px 0 18px"><span id="fw-bar" style="width:0"></span></div>
       <div class="dots" id="fw-dots">${Array.from({ length: st.plan_summary.total }, () => '<i></i>').join('')}</div>
@@ -127,7 +127,7 @@ function summary(d, r) {
     ${ciRows(r.choice.overall.map((c, i) => ({ label: c.label, value: c.share.value, lo: c.share.lo, hi: c.share.hi, n: c.share.n, color: SEG_COLORS[i] })), { min: 0, max: 1, fmt: x => Math.round(x * 100) + '%', ref: 1 / r.choice.overall.length })}
     ${(r.comparison || []).map(c => `<p class="note">Purchase intent ${c.a} vs ${c.b}: difference ${fmt2(c.purchase.diff)} (permutation p = ${c.purchase.p}). ${c.purchase.p < 0.05 ? '<b>Significant.</b>' : 'Not significant at 5%.'}</p>`).join('')}</div>` : '';
   // "How closely they looked" goes under whichever card is shorter, so neither card leaves a gap.
-  const depth = `<div class="label" style="margin-top:18px">How closely they looked</div><p class="note" style="margin-bottom:8px">Some shoppers only glance at a pack; others take a closer look, depending on how much the category and price matter to them.</p>${shareBar([{ label: 'Glanced', value: d.depth.glance / d.n, color: '#ff821b' }, { label: 'Looked closely', value: d.depth.considered / d.n, color: '#2588fb' }])}
+  const depth = `<div class="label" style="margin-top:18px">How closely they looked</div><p class="note" style="margin-bottom:8px">Some shoppers only glance at a package; others take a closer look, depending on how much the category and price matter to them.</p>${shareBar([{ label: 'Glanced', value: d.depth.glance / d.n, color: '#ff821b' }, { label: 'Looked closely', value: d.depth.considered / d.n, color: '#2588fb' }])}
       ${d.by_depth.map(b => `<p class="note">${b.mode === 'glance' ? 'Glancers' : 'Close lookers'} (n=${b.n}): ${pct(b.message_hit ?? null)} got the message, clarity ${num(b.clarity, 2)}</p>`).join('')}`;
   const depthLeft = v.actions.length <= 1 && (d.message_match.took_away || []).length >= 2;
   return `<div class="verdict" style="align-items:start"><div class="card"><h2 class="st-h2">${esc(v.headline)}</h2>
@@ -136,7 +136,7 @@ function summary(d, r) {
       ${depthLeft ? depth : ''}</div>
     <div class="card"><h3 class="st-h3">Did the message land?</h3><div class="kpi"><span class="big">${pct(d.message_match.matched.value)}</span>
       <span class="ci">took away your intended message (95% CI ${pct(d.message_match.matched.lo)} to ${pct(d.message_match.matched.hi)})</span></div>
-      <p class="note" style="margin-top:10px">Each consumer said in their own words what the pack is telling them, before seeing your message. A takeaway counts when it is closer in meaning to your intended message than to any other typical message in this category.</p>
+      <p class="note" style="margin-top:10px">Each consumer said in their own words what the packaging is telling them, before seeing your message. A takeaway counts when it is closer in meaning to your intended message than to any other typical message in this category.</p>
       ${(d.message_match.took_away || []).length ? `<div class="label" style="margin-top:12px">What they took away</div>${d.message_match.took_away.slice(0, 5).map(t => `<div class="takeaway"><span>${esc(t.label)}<span class="bar"><span style="width:${Math.round(t.share * 100)}%"></span></span></span><b>${pct(t.share)}</b></div>`).join('')}` : ''}
       ${depthLeft ? '' : depth}</div></div>
     ${r.designs.length > 1 ? `<h3 class="st-h3 section" style="margin-bottom:0">Scores for ${esc(d.label)}</h3><p class="note">Each design was seen by its own group of consumers. Switch designs with the buttons above.</p>` : ''}
@@ -166,7 +166,7 @@ function segments(d, r) {
   return `<p class="lede">Two ways to cut the same consumers. <b>Value segments</b> describe who people are: their values, money pressures and media habits, built from the country's World Values Survey answers. <b>Need-states</b> describe what they want from <i>this category</i>, and are computed fresh for every study from their answers.</p>
   ${pts.length ? `<div class="grid2 section" style="margin-top:18px;grid-template-columns:1.25fr .75fr"><div class="card"><h3 class="st-h3">Where this design wins in the market</h3>
     <p class="note">Each coloured dot is a consumer who saw this design, placed on the market map by their values; darker blue = higher purchase intent. Grey dots are the rest of the market.</p>${intentMap(pts, m.map, mapNames)}</div>
-    <div class="card read-card"><h3 class="st-h3">How to read it</h3><p>The map is the same one on the Markets page: the two axes are the main dimensions of difference in people's values (principal components). Clusters of dark dots show the kind of consumer the pack speaks to; pale areas are where it falls flat.</p>
+    <div class="card read-card"><h3 class="st-h3">How to read it</h3><p>The map is the same one on the Markets page: the two axes are the main dimensions of difference in people's values (principal components). Clusters of dark dots show the kind of consumer the packaging speaks to; pale areas are where it falls flat.</p>
     <div class="label" style="margin-top:16px">Purchase intent by segment (1 to 5)</div>
     ${ciRows(inStudy.map(({ x, i }) => ({ label: x.name, value: x.purchase_intent, n: x.n, color: SEG_COLORS[i] })), { min: 1, max: 5, width: 380 })}
     ${left.length ? `<p class="note" style="margin-top:10px">Not in this study's audience: ${esc(left.join(', '))}.</p>` : ''}</div></div>` : ''}
@@ -203,7 +203,7 @@ function why(d) {
   return `<div class="grid2"><div class="card"><h3 class="st-h3">What drives purchase intent</h3>
     ${dr ? `<p class="note">Standardised regression of purchase intent on the other ratings (R² = ${dr.r2}, n = ${dr.n}). Importance is Pratt's share of explained variance; whiskers are bootstrap 95% intervals on the coefficient.</p>
     ${ciRows(dr.drivers.map(x => ({ label: `${LABEL[x.name]} (${pct(x.importance)})`, value: x.beta, lo: x.lo, hi: x.hi })), { min: -0.4, max: 1, fmt: v => v.toFixed(2), ref: 0 })}` : '<p class="note">Not enough responses for driver analysis.</p>'}</div>
-    <div class="card"><h3 class="st-h3">The deeper reasons they care</h3><p class="note">Each consumer named the one feature that matters most to them, what it does for them, and the personal value behind it. For example: 15g protein, keeps me full, so I stay healthy. This shows which deeper motives the pack should speak to (means-end laddering, Reynolds and Gutman 1988).</p>
+    <div class="card"><h3 class="st-h3">The deeper reasons they care</h3><p class="note">Each consumer named the one feature that matters most to them, what it does for them, and the personal value behind it. For example: 15g protein, keeps me full, so I stay healthy. This shows which deeper motives the packaging should speak to (means-end laddering, Reynolds and Gutman 1988).</p>
     <div class="label" style="margin-top:12px">Personal values mentioned most</div>
     ${ciRows(d.ladders.values.slice(0, 6).map(v => ({ label: v.label, value: v.count / d.n })), { min: 0, max: Math.max(0.3, ...d.ladders.values.map(v => v.count / d.n)), fmt: v => Math.round(v * 100) + '%' })}
     <div class="label" style="margin-top:14px">How consumers connect the product to their lives</div>
@@ -224,11 +224,11 @@ function noticed(d) {
   const fn = d.themes?.first_noticed || [], pe = d.pack_elements;
   const top = fn[0] ? `<p class="note" style="margin-top:4px">Most common first answer: “${esc(fn[0].label)}”, given in much the same words by ${pct(fn[0].share)}.</p>` : '';
   if (!pe) return `<h3 class="st-h3">What consumers say caught their eye first</h3>${top}${fn.length ? '' : '<p class="note">No answers yet.</p>'}
-    <p class="note" style="margin-top:8px">Studies run from today also break these answers down by part of the pack.</p>`;
+    <p class="note" style="margin-top:8px">Studies run from today also break these answers down by part of the packaging.</p>`;
   const bar = v => `<span class="bar"><span style="width:${Math.round(v * 100)}%"></span></span>`;
   const rows = [...pe.elements].sort((a, b) => b.first - a.first || b.recall - a.recall);
-  return `<h3 class="st-h3">What consumers noticed on the pack</h3>${top}
-    <table class="tbl noticed" style="margin-top:12px"><tr><th>Part of the pack</th><th class="num">Noticed first</th><th class="num">Remembered at all</th></tr>
+  return `<h3 class="st-h3">What consumers noticed on the packaging</h3>${top}
+    <table class="tbl noticed" style="margin-top:12px"><tr><th>Part of the packaging</th><th class="num">Noticed first</th><th class="num">Remembered at all</th></tr>
     ${rows.map(e => `<tr${e.recall ? '' : ' class="muted"'}><td>${esc(e.label)}${bar(e.first)}</td><td class="num">${pct(e.first)}</td><td class="num">${pct(e.recall)}</td></tr>`).join('')}
     ${pe.claims.map(c => `<tr${c.recall ? '' : ' class="muted"'}><td>Your claim “${esc(c.text)}”${bar(c.first)}</td><td class="num">${pct(c.first)}</td><td class="num">${pct(c.recall)}</td></tr>`).join('')}</table>
     <p class="note" style="margin-top:10px">${pct(pe.any_claim_first)} mentioned one of your claims as the first thing they noticed. Coded from “What caught your eye first?” and “What do you remember seeing?”, both asked before any claims were shown; one answer can mention several parts. Consumers shown the same image tend to agree on its most visible feature, so look at which parts registered at all, not only at the top answer.</p>`;
@@ -251,7 +251,7 @@ function ask(d, r, st) {
   const segs = cache.market.segments;
   const ns = (r.need_states?.states ?? []).filter(n => n.agent_ids?.length);
   return `<p class="lede">Ask the consumers from this study anything. They remember what they saw and said, and answer from their own circumstances.</p>
-  <div class="card section" style="margin-top:18px"><form id="ask-form" class="stack"><div class="ask-box"><input type="text" id="ask-q" maxlength="400" placeholder="Would a smaller pack at a lower price change your mind?"><button class="button dark" type="submit">Ask</button></div>
+  <div class="card section" style="margin-top:18px"><form id="ask-form" class="stack"><div class="ask-box"><input type="text" id="ask-q" maxlength="400" placeholder="Would a smaller package at a lower price change your mind?"><button class="button dark" type="submit">Ask</button></div>
     <div class="row"><span class="label">Ask:</span><select id="ask-n" style="width:auto" aria-label="How many consumers to ask">${[6, 12, 18, 24].map(n => `<option value="${n}" ${n === 12 ? 'selected' : ''}>${n} consumers</option>`).join('')}</select>
       <span class="label">from</span><select id="ask-target" style="width:auto"><option value="all">A mix of everyone</option>
       <optgroup label="Value segments (who they are)">${segs.map((s, i) => `<option value="${i}">${esc(s.name)}</option>`).join('')}</optgroup>
@@ -306,7 +306,7 @@ async function shoppers(d, r, st) {
   h = cache.humans.h;
   const link = location.origin + '/s/' + st.id;
   const metrics = ['purchase_intent', 'appeal', 'clarity', 'value', 'believability'];
-  return `<div class="grid2"><div class="card"><h3 class="st-h3">Recruit real shoppers</h3><p class="note">Share this link. Shoppers answer 12 quick background questions (the survey items that best place someone in a segment), see the pack for 5 seconds, then answer six short open questions, two ratings, what matters to them in the category and the claims. It takes about five minutes.</p>
+  return `<div class="grid2"><div class="card"><h3 class="st-h3">Recruit real shoppers</h3><p class="note">Share this link. Shoppers answer 12 quick background questions (the survey items that best place someone in a segment), see the packaging for 5 seconds, then answer six short open questions, two ratings, what matters to them in the category and the claims. It takes about five minutes.</p>
     <div class="row" style="margin-top:12px"><input type="text" readonly value="${esc(link)}"><button class="button dark small" data-act2="copylink">Copy link</button></div></div>
     <div class="card"><h3 class="st-h3">${h.n} real shopper${h.n === 1 ? '' : 's'} so far</h3>${h.coverage.map((c, i) => `<p class="note">${blob(i, 18)} ${esc(c.name)}: <b>${c.humans}</b> (market share ${pct(c.market_share)})</p>`).join('')}
     ${h.warnings.length ? `<div class="banner" style="margin-top:10px">${h.warnings.map(esc).join('<br>')}</div>` : ''}</div></div>
@@ -354,7 +354,7 @@ async function openRespondent(id, agentId) {
     el.innerHTML = `<button class="button quiet small drawer-close" data-close>Close</button>
       <div class="seg-head">${blob(a.segment, 54)}<div><h2 class="st-h2" style="margin:0">${a.age}, ${a.sex === 'female' ? 'woman' : 'man'}</h2><span class="note">${esc(a.urban || '')} · ${esc(a.region || '')} · ${esc(a.education || '')} education · ${esc(a.income || '')} income</span></div></div>
       <p style="margin-top:10px"><span class="pill">${esc(r.segment.name)}</span> <span class="note">segment probability ${pct(Math.max(...a.segment_posterior))}</span></p>
-      ${x ? `<p class="note" style="margin-top:10px">${x.depth.mode === 'glance' ? 'Glanced at the pack' : 'Looked closely at the pack'} (motivation ${x.depth.motivation}, ability ${x.depth.ability}).</p>
+      ${x ? `<p class="note" style="margin-top:10px">${x.depth.mode === 'glance' ? 'Glanced at the packaging' : 'Looked closely at the packaging'} (motivation ${x.depth.motivation}, ability ${x.depth.ability}).</p>
       ${x.unaided ? `<h3 class="st-h3" style="margin-top:16px">Unaided</h3><table class="tbl">${[['First noticed', x.unaided.first_noticed], ['Remembered', (x.unaided.recall || []).join('; ')], ['What it is', x.unaided.what_is_it], ['Main message', x.unaided.main_message], ['Overall', x.unaided.appeal_text], ['Clarity', x.unaided.clarity_text], ['Different?', x.unaided.uniqueness_text], ['Price', x.unaided.value_text], ['Would buy?', x.unaided.purchase_text], ['Liked', x.unaided.likes], ['Disliked', x.unaided.dislikes], ['Confusing', x.unaided.confusions]].map(([k, v]) => `<tr><td class="note">${k}</td><td>${esc(v)}</td></tr>`).join('')}</table>` : ''}
       ${x.aided ? `<h3 class="st-h3" style="margin-top:16px">Claims</h3>${x.aided.claims.map(c => `<div class="theme"><b>${esc(c.claim_id)}</b> noticed: ${esc(c.noticed)}<div class="quote">${esc(c.understood_as)}<small>${esc(c.belief_text)}</small></div></div>`).join('')}
       <h3 class="st-h3" style="margin-top:16px">Ladder</h3><p>${esc(x.aided.ladder.attribute)} → ${esc(x.aided.ladder.consequence)} → <b>${esc(x.aided.ladder.value_id.replace('_', ' '))}</b></p><p class="note">${esc(x.aided.ladder.why)}</p>
@@ -377,7 +377,7 @@ function exportReport(st, r) {
     for (const s of d.segments) L.push(`| ${s.name} | ${s.n} | ${fmt2(s.purchase_intent)} | ${pct(s.purchase_top2)} |`);
     L.push('');
   }
-  L.push('## Method', '', 'Synthetic consumers sampled from WVS-7 respondents raked to census marginals, segmented with PCA + Gaussian mixture, interviewed with an ELM-based exposure and a two-stage pack-test protocol, scored by semantic similarity rating; bootstrap and permutation statistics.');
+  L.push('## Method', '', 'Synthetic consumers sampled from WVS-7 respondents raked to census marginals, segmented with PCA + Gaussian mixture, interviewed with an ELM-based exposure and a two-stage packaging test protocol, scored by semantic similarity rating; bootstrap and permutation statistics.');
   const blobUrl = URL.createObjectURL(new Blob([L.join('\n')], { type: 'text/markdown' }));
   const a = document.createElement('a'); a.href = blobUrl; a.download = st.title.replace(/[^\w-]+/g, '_') + '.md'; a.click();
   void pmfBar; void state;

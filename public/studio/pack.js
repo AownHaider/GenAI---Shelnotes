@@ -96,7 +96,7 @@ export async function packAnalysis(src, visualEl, metricsEl, claims = []) {
   const { s, n } = saliency(img);
   // overlay
   const W = Math.min(520, img.naturalWidth), H = Math.round(W * img.naturalHeight / img.naturalWidth);
-  visualEl.innerHTML = `<div class="pack-wrap"><img src="${src}" alt="Pack design" style="width:100%;max-width:520px"><canvas class="overlay" width="${n}" height="${n}"></canvas></div>
+  visualEl.innerHTML = `<div class="pack-wrap"><img src="${src}" alt="Packaging design" style="width:100%;max-width:520px"><canvas class="overlay" width="${n}" height="${n}"></canvas></div>
     <div class="row" style="margin-top:10px"><label class="note"><input type="checkbox" id="pk-toggle" checked> Show predicted attention</label></div>
     <p class="note">Warmer areas are where low-level contrast and colour are predicted to pull the eye in the first fraction of a second. Numbered boxes are the three strongest hotspots. This model does not read words or recognise products, so check it against what consumers said caught their eye (right).</p>`;
   const cv = visualEl.querySelector('canvas'), cx = cv.getContext('2d'), id = cx.createImageData(n, n);

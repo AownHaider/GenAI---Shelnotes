@@ -43,8 +43,7 @@ async function study(label: string) {
   const sh = await submitHuman(st.id, { design_id: info.design.id, screener, demographics: { age: 30, sex: "female" },
     unaided: { main_message: "a protein bar", purchase_text: "I might buy it", appeal_text: "looks nice", clarity_text: "clear", value_text: "a bit pricey" },
     claims: [{ claim_id: "C1", noticed: "yes", belief_text: "probably true" }], stated: { purchase_intent: 3, appeal: 4 } });
-  const { getStudy } = await import("../../src/lib/engine/service");
-  const cmp = await humanComparison(await getStudy(st.id, "dev-user"));
+  const cmp = await humanComparison(st.id, "dev-user");
   return { verdict: r.results.verdict, kpi: r.results.designs[0].kpis.purchase_intent.mean, needs: r.results.designs[0].need_states?.k,
     ask: { n: ask.answers.length, summary: ask.summary.slice(0, 80) }, shopper: sh, compare: { n: cmp.n, warnings: cmp.warnings.length } };
 }
