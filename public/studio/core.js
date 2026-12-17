@@ -101,7 +101,7 @@ export async function render() {
   go('#/');
 }
 function updateNav(h) {
-  $$('.site-nav a').forEach(a => a.toggleAttribute('aria-current', a.dataset.nav.split(' ').some(p => h.startsWith(p))));
+  $$('.site-nav a').forEach(a => a.toggleAttribute('aria-current', a.dataset.nav.split(' ').some(p => (p[0] === '=' ? h === p.slice(1) : h.startsWith(p)))));
 }
 
 // --- images: compress main + make a low-resolution "glance" version ---
