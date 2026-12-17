@@ -165,8 +165,8 @@ function segments(d, r) {
   ${ns ? `<h2 class="st-h2 section">Need-states in this category</h2>
   <p class="note">Consumers grouped by which benefits matter <i>more</i> to them than the others (benefit segmentation, Haley 1968). Ratings are centred within each person, then clustered (k-means, k = ${ns.k} chosen by silhouette ${ns.silhouette}; n = ${ns.n}). Each group is named after the two benefits it rates higher than the average consumer in this study does.</p>
   <div class="grid2" style="margin-top:12px">${ns.states.map(st => `<div class="card"><h3 class="st-h3" style="margin:0">${esc(st.name)}</h3><span class="note">${pct(st.share)} of consumers · n=${st.n}</span>
-    ${st.stands_out ? `<p class="note" style="margin-top:8px">Compared with other shoppers in this study, they care more about <b>${esc(st.stands_out.join(' and ').toLowerCase())}</b>.</p>` : ''}
-    <p class="note" style="margin-top:${st.stands_out ? 4 : 8}px">Care most about ${esc(st.cares_most.join(' and ').toLowerCase())}; least about ${esc(st.cares_least.join(' and ').toLowerCase())}.</p>
+    ${st.stands_out ? `<p class="note" style="margin-top:8px">Compared with other shoppers in this study, they care more about <b>${esc(st.stands_out.map(lc).join(' and '))}</b>.</p>` : ''}
+    <p class="note" style="margin-top:${st.stands_out ? 4 : 8}px">Care most about ${esc(st.cares_most.map(lc).join(' and '))}; least about ${esc(st.cares_least.map(lc).join(' and '))}.</p>
     <p style="margin-top:8px">Purchase intent <b>${num(st.purchase_intent, 2)}</b> · would buy <b>${pct(st.purchase_top2)}</b> · got the message <b>${pct(st.message_hit)}</b></p>
     ${st.by_design.length > 1 ? `<p class="note">${st.by_design.map(b => `${esc(r.designs.find(x => x.design_id === b.design_id)?.label || b.design_id)}: ${num(b.purchase_intent, 2)} (n=${b.n})`).join(' · ')}</p>` : ''}
     <div class="label" style="margin-top:10px">Which value segments they come from</div>${shareBar(st.value_segments.map((v, i) => ({ label: names[i], value: v, color: SEG_COLORS[i] })))}</div>`).join('')}</div>
@@ -249,6 +249,7 @@ async function bindAsk(st) {
   };
 }
 
+const lc = t => t ? t[0].toLowerCase() + t.slice(1) : t; // sentence case that keeps 'I'
 function needStateCard(h) {
   const ns = h.need_states;
   if (!ns) return `<div class="card section"><h3 class="st-h3">Real shoppers by need-state</h3><p class="note">This study was run before real shoppers could be matched to need-states. Run it again to see this comparison.</p></div>`;

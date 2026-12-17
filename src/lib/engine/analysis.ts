@@ -117,7 +117,7 @@ function needStates(cfg: StudyConfig, market: MarketPack, agents: Map<string, Ag
     const apart = c.map((v, b) => [v - avg[b], b] as const).sort((a, b) => b[0] - a[0]).slice(0, 2).map(([, b]) => short(b));
     const sc = idx.map(i => scoredBy.get(rows[i].agent_id + "|" + rows[i].design_id)).filter(Boolean) as ScoredResponse[];
     return {
-      id: j, name: `${apart[0]} & ${apart[1].toLowerCase()} focused`, stands_out: apart, share: Math.round((idx.length / rows.length) * 1000) / 1000, n: idx.length,
+      id: j, name: `${apart[0]} & ${apart[1][0].toLowerCase() + apart[1].slice(1)} focused`, stands_out: apart, share: Math.round((idx.length / rows.length) * 1000) / 1000, n: idx.length,
       agent_ids: [...new Set(idx.map(i => rows[i].agent_id))], // lets "Ask your market" question one need-state
       centre: c.map(v => Math.round(v * 1000) / 1000), // in rescaled (ipsatized) units: real shoppers are matched to the nearest
       cares_most: top, cares_least: low,
