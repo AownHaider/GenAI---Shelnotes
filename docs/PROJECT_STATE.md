@@ -161,6 +161,26 @@
     - Without it, the app calls OpenRouter directly (concurrency 8), so n8n is optional for a working demo.
   - **Owner gate:** `src/proxy.ts` puts HTTP Basic auth (user `owner`, password SHELFNOTES_OWNER_PASSWORD) on /owner and /api/owner/*. Both return 404 while the password is unset.
   - `analysis/vehicle-year-medians.R` + `.png` are unrelated to ShelfNotes (vehicle listings) and left in place; ask the user before removing them.
+  - **Validation harness** `scripts/dev/validate.ts`.
+    - Measures 7 held-out WVS items (Q27, Q71, Q131, Q199, Q106, Q108, Q110), none of them used for grounding or segmentation.
+    - Real respondents are classified into segments with the app's classifier; the target is the per-segment WVS-weighted distribution.
+    - Methods compared on the same 30 agents per segment:
+      - grounded agent;
+      - chat persona (demographics only);
+      - random (worst case);
+      - real respondents resampled (best possible at this n).
+    - Metric: JSD.
+    - Mock check passed. The live run needs OPENROUTER_API_KEY: `OPENROUTER_API_KEY=... npx tsx scripts/dev/validate.ts 30` (~480 calls, a few cents). It writes `src/data/validation.json`, which the Method page shows.
+
+## 7b. Morning checklist (needs the user)
+1. OpenRouter key with credits → run validation (above), commit validation.json.
+2. Vercel:
+   - Import murtazaihsan2718-oss/shelfnotes-v2.
+   - Env: OPENROUTER_API_KEY, the Firebase vars (same as the old project), SHELFNOTES_OWNER_EMAILS, SHELFNOTES_OWNER_PASSWORD, optionally N8N_LLM_BATCH_WEBHOOK_URL + N8N_WEBHOOK_SECRET.
+   - Add the new domain to Firebase Auth authorized domains.
+3. Optional: in n8n, attach the 2 credentials to "ShelfNotes v2 - LLM batch executor" and activate it.
+4. Decide whether "/" should open the studio (currently the old landing page; the studio is at /studio).
+5. Live smoke test: one small study (2 designs × 30), one ask, 2-3 real-shopper submissions.
 - **Env vars for v2:**
   - OPENROUTER_API_KEY
   - SHELFNOTES_AGENT_MODEL (default = OPENROUTER_MODEL or gpt-5-nano)
