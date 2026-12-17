@@ -109,7 +109,8 @@
 - 16 Dec: context reviewed; live site reviewed (screenshots in the scratchpad); research briefs written (`docs/research/`); commit made locally (push blocked).
 - 17 Dec (early):
   - User downloaded WVS wave 7 (standard CSV v6.0 + codebook + questionnaire) and created an n8n API key (Custom scopes: workflows/executions, optionally credentials, 7-day expiry).
-  - Waiting on: file upload, n8n URL, GitHub copy repo.
+  - Waiting on: file upload, n8n URL.
+- 17 Dec: private repo shelfnotes-v2 created by user; full history pushed to its main. Hosts for OpenRouter/census/OFF allowed.
 
 ## 8. Next build steps (in order)
 1. Repo copy + push; Vercel project for preview.
