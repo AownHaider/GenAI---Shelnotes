@@ -155,7 +155,7 @@ async function main() {
     rows.push(
       { market: name, method: "ShelfNotes grounded agent", jsd: grounded.mean, items: HELD_OUT.length },
       { market: name, method: "Chat persona (demographics only)", jsd: chat.mean, items: HELD_OUT.length },
-      { market: name, method: "Random answers (worst case)", jsd: uniform.mean, items: HELD_OUT.length },
+      { market: name, method: "Random answers (no AI)", jsd: uniform.mean, items: HELD_OUT.length },
       { market: name, method: "Real respondents resampled (best possible at this n)", jsd: floor.mean, items: HELD_OUT.length },
     );
     detail.push({ market: code, per_item: { grounded: grounded.perItem, chat: chat.perItem, uniform: uniform.perItem, floor: floor.perItem }, agents: sample.length });

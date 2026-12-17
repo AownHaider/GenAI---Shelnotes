@@ -1,1 +1,607 @@
-{"rows": []}
+{
+  "run": "2026-12-17T15:35:22.181Z",
+  "mode": "live",
+  "model": "openai/gpt-5-nano",
+  "per_segment": 30,
+  "note": "Mean Jensen-Shannon divergence (0 = identical, 1 = disjoint) between simulated and real per-segment answer distributions on 7 held-out WVS items (Q27, Q71, Q131, Q199, Q106, Q108, Q110), weighted by segment share. Lower is better. Same sampled consumers for both methods; 30 per segment.",
+  "rows": [
+    {
+      "market": "Pakistan",
+      "method": "ShelfNotes grounded agent",
+      "jsd": 0.23,
+      "items": 7
+    },
+    {
+      "market": "Pakistan",
+      "method": "Chat persona (demographics only)",
+      "jsd": 0.316,
+      "items": 7
+    },
+    {
+      "market": "Pakistan",
+      "method": "Random answers (no AI)",
+      "jsd": 0.126,
+      "items": 7
+    },
+    {
+      "market": "Pakistan",
+      "method": "Real respondents resampled (best possible at this n)",
+      "jsd": 0.027,
+      "items": 7
+    },
+    {
+      "market": "United States",
+      "method": "ShelfNotes grounded agent",
+      "jsd": 0.158,
+      "items": 7
+    },
+    {
+      "market": "United States",
+      "method": "Chat persona (demographics only)",
+      "jsd": 0.193,
+      "items": 7
+    },
+    {
+      "market": "United States",
+      "method": "Random answers (no AI)",
+      "jsd": 0.09,
+      "items": 7
+    },
+    {
+      "market": "United States",
+      "method": "Real respondents resampled (best possible at this n)",
+      "jsd": 0.023,
+      "items": 7
+    },
+    {
+      "market": "India",
+      "method": "ShelfNotes grounded agent",
+      "jsd": 0.186,
+      "items": 7
+    },
+    {
+      "market": "India",
+      "method": "Chat persona (demographics only)",
+      "jsd": 0.281,
+      "items": 7
+    },
+    {
+      "market": "India",
+      "method": "Random answers (no AI)",
+      "jsd": 0.121,
+      "items": 7
+    },
+    {
+      "market": "India",
+      "method": "Real respondents resampled (best possible at this n)",
+      "jsd": 0.03,
+      "items": 7
+    },
+    {
+      "market": "Bangladesh",
+      "method": "ShelfNotes grounded agent",
+      "jsd": 0.26,
+      "items": 7
+    },
+    {
+      "market": "Bangladesh",
+      "method": "Chat persona (demographics only)",
+      "jsd": 0.312,
+      "items": 7
+    },
+    {
+      "market": "Bangladesh",
+      "method": "Random answers (no AI)",
+      "jsd": 0.157,
+      "items": 7
+    },
+    {
+      "market": "Bangladesh",
+      "method": "Real respondents resampled (best possible at this n)",
+      "jsd": 0.026,
+      "items": 7
+    },
+    {
+      "market": "Indonesia",
+      "method": "ShelfNotes grounded agent",
+      "jsd": 0.205,
+      "items": 7
+    },
+    {
+      "market": "Indonesia",
+      "method": "Chat persona (demographics only)",
+      "jsd": 0.296,
+      "items": 7
+    },
+    {
+      "market": "Indonesia",
+      "method": "Random answers (no AI)",
+      "jsd": 0.129,
+      "items": 7
+    },
+    {
+      "market": "Indonesia",
+      "method": "Real respondents resampled (best possible at this n)",
+      "jsd": 0.027,
+      "items": 7
+    },
+    {
+      "market": "Egypt",
+      "method": "ShelfNotes grounded agent",
+      "jsd": 0.341,
+      "items": 7
+    },
+    {
+      "market": "Egypt",
+      "method": "Chat persona (demographics only)",
+      "jsd": 0.358,
+      "items": 7
+    },
+    {
+      "market": "Egypt",
+      "method": "Random answers (no AI)",
+      "jsd": 0.234,
+      "items": 7
+    },
+    {
+      "market": "Egypt",
+      "method": "Real respondents resampled (best possible at this n)",
+      "jsd": 0.09,
+      "items": 7
+    },
+    {
+      "market": "Turkey",
+      "method": "ShelfNotes grounded agent",
+      "jsd": 0.139,
+      "items": 7
+    },
+    {
+      "market": "Turkey",
+      "method": "Chat persona (demographics only)",
+      "jsd": 0.138,
+      "items": 7
+    },
+    {
+      "market": "Turkey",
+      "method": "Random answers (no AI)",
+      "jsd": 0.119,
+      "items": 7
+    },
+    {
+      "market": "Turkey",
+      "method": "Real respondents resampled (best possible at this n)",
+      "jsd": 0.025,
+      "items": 7
+    },
+    {
+      "market": "Malaysia",
+      "method": "ShelfNotes grounded agent",
+      "jsd": 0.152,
+      "items": 7
+    },
+    {
+      "market": "Malaysia",
+      "method": "Chat persona (demographics only)",
+      "jsd": 0.147,
+      "items": 7
+    },
+    {
+      "market": "Malaysia",
+      "method": "Random answers (no AI)",
+      "jsd": 0.122,
+      "items": 7
+    },
+    {
+      "market": "Malaysia",
+      "method": "Real respondents resampled (best possible at this n)",
+      "jsd": 0.023,
+      "items": 7
+    },
+    {
+      "market": "United Kingdom",
+      "method": "ShelfNotes grounded agent",
+      "jsd": 0.106,
+      "items": 7
+    },
+    {
+      "market": "United Kingdom",
+      "method": "Chat persona (demographics only)",
+      "jsd": 0.169,
+      "items": 7
+    },
+    {
+      "market": "United Kingdom",
+      "method": "Random answers (no AI)",
+      "jsd": 0.087,
+      "items": 7
+    },
+    {
+      "market": "United Kingdom",
+      "method": "Real respondents resampled (best possible at this n)",
+      "jsd": 0.022,
+      "items": 7
+    }
+  ],
+  "detail": [
+    {
+      "market": "PAK",
+      "per_item": {
+        "grounded": {
+          "Q27": 0.312,
+          "Q71": 0.454,
+          "Q131": 0.098,
+          "Q199": 0.191,
+          "Q106": 0.182,
+          "Q108": 0.202,
+          "Q110": 0.169
+        },
+        "chat": {
+          "Q27": 0.122,
+          "Q71": 0.475,
+          "Q131": 0.253,
+          "Q199": 0.173,
+          "Q106": 0.461,
+          "Q108": 0.429,
+          "Q110": 0.302
+        },
+        "uniform": {
+          "Q27": 0.369,
+          "Q71": 0.034,
+          "Q131": 0.148,
+          "Q199": 0.054,
+          "Q106": 0.122,
+          "Q108": 0.042,
+          "Q110": 0.112
+        },
+        "floor": {
+          "Q27": 0.033,
+          "Q71": 0.025,
+          "Q131": 0.036,
+          "Q199": 0.014,
+          "Q106": 0.037,
+          "Q108": 0.032,
+          "Q110": 0.015
+        }
+      },
+      "agents": 120
+    },
+    {
+      "market": "USA",
+      "per_item": {
+        "grounded": {
+          "Q27": 0.181,
+          "Q71": 0.157,
+          "Q131": 0.225,
+          "Q199": 0.125,
+          "Q106": 0.139,
+          "Q108": 0.131,
+          "Q110": 0.151
+        },
+        "chat": {
+          "Q27": 0.035,
+          "Q71": 0.238,
+          "Q131": 0.134,
+          "Q199": 0.187,
+          "Q106": 0.26,
+          "Q108": 0.245,
+          "Q110": 0.25
+        },
+        "uniform": {
+          "Q27": 0.178,
+          "Q71": 0.042,
+          "Q131": 0.198,
+          "Q199": 0.067,
+          "Q106": 0.029,
+          "Q108": 0.034,
+          "Q110": 0.079
+        },
+        "floor": {
+          "Q27": 0.02,
+          "Q71": 0.013,
+          "Q131": 0.021,
+          "Q199": 0.007,
+          "Q106": 0.04,
+          "Q108": 0.042,
+          "Q110": 0.017
+        }
+      },
+      "agents": 120
+    },
+    {
+      "market": "IND",
+      "per_item": {
+        "grounded": {
+          "Q27": 0.327,
+          "Q71": 0.352,
+          "Q131": 0.084,
+          "Q199": 0.118,
+          "Q106": 0.178,
+          "Q108": 0.125,
+          "Q110": 0.116
+        },
+        "chat": {
+          "Q27": 0.096,
+          "Q71": 0.38,
+          "Q131": 0.252,
+          "Q199": 0.108,
+          "Q106": 0.532,
+          "Q108": 0.33,
+          "Q110": 0.267
+        },
+        "uniform": {
+          "Q27": 0.325,
+          "Q71": 0.076,
+          "Q131": 0.218,
+          "Q199": 0.033,
+          "Q106": 0.071,
+          "Q108": 0.055,
+          "Q110": 0.069
+        },
+        "floor": {
+          "Q27": 0.024,
+          "Q71": 0.022,
+          "Q131": 0.014,
+          "Q199": 0.026,
+          "Q106": 0.028,
+          "Q108": 0.05,
+          "Q110": 0.044
+        }
+      },
+      "agents": 90
+    },
+    {
+      "market": "BGD",
+      "per_item": {
+        "grounded": {
+          "Q27": 0.338,
+          "Q71": 0.561,
+          "Q131": 0.091,
+          "Q199": 0.301,
+          "Q106": 0.15,
+          "Q108": 0.182,
+          "Q110": 0.198
+        },
+        "chat": {
+          "Q27": 0.232,
+          "Q71": 0.584,
+          "Q131": 0.215,
+          "Q199": 0.082,
+          "Q106": 0.31,
+          "Q108": 0.368,
+          "Q110": 0.391
+        },
+        "uniform": {
+          "Q27": 0.428,
+          "Q71": 0.095,
+          "Q131": 0.215,
+          "Q199": 0.067,
+          "Q106": 0.075,
+          "Q108": 0.078,
+          "Q110": 0.142
+        },
+        "floor": {
+          "Q27": 0.005,
+          "Q71": 0.042,
+          "Q131": 0.014,
+          "Q199": 0.01,
+          "Q106": 0.049,
+          "Q108": 0.034,
+          "Q110": 0.025
+        }
+      },
+      "agents": 120
+    },
+    {
+      "market": "IDN",
+      "per_item": {
+        "grounded": {
+          "Q27": 0.269,
+          "Q71": 0.48,
+          "Q131": 0.109,
+          "Q199": 0.189,
+          "Q106": 0.096,
+          "Q108": 0.138,
+          "Q110": 0.153
+        },
+        "chat": {
+          "Q27": 0.095,
+          "Q71": 0.459,
+          "Q131": 0.287,
+          "Q199": 0.046,
+          "Q106": 0.467,
+          "Q108": 0.404,
+          "Q110": 0.311
+        },
+        "uniform": {
+          "Q27": 0.286,
+          "Q71": 0.124,
+          "Q131": 0.251,
+          "Q199": 0.074,
+          "Q106": 0.056,
+          "Q108": 0.052,
+          "Q110": 0.062
+        },
+        "floor": {
+          "Q27": 0.01,
+          "Q71": 0.02,
+          "Q131": 0.035,
+          "Q199": 0.024,
+          "Q106": 0.022,
+          "Q108": 0.027,
+          "Q110": 0.049
+        }
+      },
+      "agents": 180
+    },
+    {
+      "market": "EGY",
+      "per_item": {
+        "grounded": {
+          "Q27": 0.478,
+          "Q71": 0.5,
+          "Q131": 0.268,
+          "Q199": 0.184,
+          "Q106": 0.243,
+          "Q108": 0.451,
+          "Q110": 0.264
+        },
+        "chat": {
+          "Q27": 0.195,
+          "Q71": 0.5,
+          "Q131": 0.313,
+          "Q199": 0.174,
+          "Q106": 0.397,
+          "Q108": 0.505,
+          "Q110": 0.424
+        },
+        "uniform": {
+          "Q27": 0.394,
+          "Q71": 0.5,
+          "Q131": 0.228,
+          "Q199": 0.147,
+          "Q106": 0.059,
+          "Q108": 0.203,
+          "Q110": 0.107
+        },
+        "floor": {
+          "Q27": 0.014,
+          "Q71": 0.5,
+          "Q131": 0.013,
+          "Q199": 0.009,
+          "Q106": 0.036,
+          "Q108": 0.025,
+          "Q110": 0.036
+        }
+      },
+      "agents": 90
+    },
+    {
+      "market": "TUR",
+      "per_item": {
+        "grounded": {
+          "Q27": 0.212,
+          "Q71": 0.248,
+          "Q131": 0.077,
+          "Q199": 0.122,
+          "Q106": 0.156,
+          "Q108": 0.06,
+          "Q110": 0.101
+        },
+        "chat": {
+          "Q27": 0.057,
+          "Q71": 0.313,
+          "Q131": 0.065,
+          "Q199": 0.044,
+          "Q106": 0.148,
+          "Q108": 0.197,
+          "Q110": 0.142
+        },
+        "uniform": {
+          "Q27": 0.176,
+          "Q71": 0.137,
+          "Q131": 0.199,
+          "Q199": 0.094,
+          "Q106": 0.082,
+          "Q108": 0.089,
+          "Q110": 0.056
+        },
+        "floor": {
+          "Q27": 0.015,
+          "Q71": 0.023,
+          "Q131": 0.031,
+          "Q199": 0.01,
+          "Q106": 0.021,
+          "Q108": 0.033,
+          "Q110": 0.045
+        }
+      },
+      "agents": 90
+    },
+    {
+      "market": "MYS",
+      "per_item": {
+        "grounded": {
+          "Q27": 0.171,
+          "Q71": 0.207,
+          "Q131": 0.225,
+          "Q199": 0.175,
+          "Q106": 0.096,
+          "Q108": 0.099,
+          "Q110": 0.088
+        },
+        "chat": {
+          "Q27": 0.09,
+          "Q71": 0.134,
+          "Q131": 0.133,
+          "Q199": 0.051,
+          "Q106": 0.312,
+          "Q108": 0.169,
+          "Q110": 0.141
+        },
+        "uniform": {
+          "Q27": 0.238,
+          "Q71": 0.095,
+          "Q131": 0.149,
+          "Q199": 0.091,
+          "Q106": 0.128,
+          "Q108": 0.072,
+          "Q110": 0.081
+        },
+        "floor": {
+          "Q27": 0.034,
+          "Q71": 0.012,
+          "Q131": 0.037,
+          "Q199": 0.012,
+          "Q106": 0.015,
+          "Q108": 0.032,
+          "Q110": 0.019
+        }
+      },
+      "agents": 90
+    },
+    {
+      "market": "GBR",
+      "per_item": {
+        "grounded": {
+          "Q27": 0.184,
+          "Q71": 0.176,
+          "Q131": 0.068,
+          "Q199": 0.126,
+          "Q106": 0.071,
+          "Q108": 0.062,
+          "Q110": 0.058
+        },
+        "chat": {
+          "Q27": 0.061,
+          "Q71": 0.164,
+          "Q131": 0.092,
+          "Q199": 0.146,
+          "Q106": 0.317,
+          "Q108": 0.216,
+          "Q110": 0.186
+        },
+        "uniform": {
+          "Q27": 0.08,
+          "Q71": 0.097,
+          "Q131": 0.179,
+          "Q199": 0.035,
+          "Q106": 0.072,
+          "Q108": 0.069,
+          "Q110": 0.079
+        },
+        "floor": {
+          "Q27": 0.018,
+          "Q71": 0.021,
+          "Q131": 0.012,
+          "Q199": 0.025,
+          "Q106": 0.017,
+          "Q108": 0.039,
+          "Q110": 0.02
+        }
+      },
+      "agents": 90
+    }
+  ],
+  "cost_usd": 0.12786049999999893,
+  "calls": 1980
+}

@@ -139,7 +139,22 @@ Bootstrap 95% confidence intervals (1,000 resamples), Wilson intervals for propo
 
 ## 8. Validation
 
-`scripts/dev/validate.ts` asks synthetic consumers survey questions they were never given (held-out WVS items such as confidence in government, neighbourhood safety and interest in politics) and compares their answer distributions with what real respondents in the same segment said (Jensen-Shannon divergence). It compares four methods: our grounded consumers, a plain "chat persona" that only gets a demographic description (the common approach), random answers (worst case), and resampled real answers (best possible). The live run needs the OpenRouter key and results then appear on the Method page. Until it runs, there are no validation numbers to quote.
+`scripts/dev/validate.ts` asks synthetic consumers survey questions they were never given (7 held-out WVS items: making parents proud, confidence in government, neighbourhood safety, interest in politics, and three 1 to 10 economic attitude scales) and compares their answer distributions with what real respondents in the same segment said (Jensen-Shannon divergence, 0 = identical, lower is better). It compares four methods on the same consumers: our grounded consumers, a plain "chat persona" that only gets a demographic description (the common approach), random answers with no AI, and resampled real answers (the best possible at this sample size).
+
+Live run, 17 Dec: all 9 markets, 30 consumers per segment, 1,980 model calls, about $0.13. Average distance across markets:
+
+| Method | Average JSD |
+|---|---|
+| Real respondents resampled (best possible) | 0.033 |
+| Random answers (no AI) | 0.132 |
+| ShelfNotes grounded consumers | 0.197 |
+| Chat persona (demographics only) | 0.246 |
+
+What it shows, honestly:
+- Grounding works relative to the usual approach: grounded consumers are 20% closer to real answers than chat personas, better in 7 of 9 markets (Turkey and Malaysia are a tie).
+- But random answers beat both AI methods. AI consumers in the same segment tend to give the same answer, while real people spread their answers out; JSD punishes that narrowness. This is a known weakness of AI survey respondents (Bisbee et al., 2024, "Synthetic replacements for human survey data?").
+- So synthetic consumers are better at the typical answer of a group than at how much opinions vary within it. That is the reason for the real-shopper link and the calibration against real people.
+- Per question, grounded consumers do best on neighbourhood safety and the economic attitude scales, and worst on "make my parents proud" and confidence in government, where chat personas or random answers do better.
 
 ## 9. Architecture
 

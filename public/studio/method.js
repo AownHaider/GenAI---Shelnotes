@@ -43,9 +43,9 @@ export async function methodView(main) {
   <p>Real shoppers can take the same test through a link. They answer the same survey questions the segments are built from, so each is placed in a segment and paired with their closest synthetic twin. The gap between synthetic and real answers in each segment is then used to correct the synthetic results, borrowing strength across segments when a segment has few real shoppers (empirical Bayes).</p>
 
   <h2 class="st-h2">9. Validation</h2>
-  ${val ? `<table class="tbl"><tr><th>Market</th><th>Approach</th><th class="num">Distance from real answers (lower is better)</th><th class="num">Questions</th></tr>
+  ${val ? `${valSummary(val)}<table class="tbl"><tr><th>Market</th><th>Approach</th><th class="num">Distance from real answers (lower is better)</th><th class="num">Questions</th></tr>
     ${val.rows.map(r => `<tr><td>${esc(r.market)}</td><td>${esc(r.method)}</td><td class="num">${r.jsd}</td><td class="num">${r.items}</td></tr>`).join('')}</table><p class="note">${esc(val.note || '')}</p>`
-    : `<p>Synthetic consumers answer survey questions they were not given, and their answers are compared with what the real respondents in the same segment said. The comparison includes a plain "chat persona" that only gets a demographic description, random answers as the worst case, and resampled real answers as the best possible. Results will appear here after the validation run.</p>`}
+    : `<p>Synthetic consumers answer survey questions they were not given, and their answers are compared with what the real respondents in the same segment said. The comparison includes a plain "chat persona" that only gets a demographic description, random answers, and resampled real answers as the best possible. Results will appear here after the validation run.</p>`}
 
   <h2 class="st-h2">Where the pipeline runs</h2>
   <p>The research pipeline runs as five n8n workflows. The website samples the consumers, stores results and shows them; n8n does the work in between.</p>
@@ -73,4 +73,14 @@ export async function methodView(main) {
   <li>AI models are less faithful for non-Western and lower-literacy populations. Real-shopper calibration matters most there.</li>
   <li>Small vision models can miss fine print even when looking closely.</li></ul>
   </section>`;
+}
+
+function valSummary(val) {
+  const by = {};
+  for (const r of val.rows) (by[r.method] ??= []).push(r.jsd);
+  const avg = m => { const k = Object.keys(by).find(x => x.startsWith(m)); return k ? by[k].reduce((a, b) => a + b, 0) / by[k].length : null; };
+  const g = avg('ShelfNotes'), c = avg('Chat'), u = avg('Random'), f = avg('Real');
+  if (g == null || c == null) return '';
+  const fmt = v => v.toFixed(3);
+  return `<p>Across ${new Set(val.rows.map(r => r.market)).size} markets, the average distance from real answers was <b>${fmt(g)}</b> for ShelfNotes grounded consumers and <b>${fmt(c)}</b> for a chat persona given only demographics, so grounding in survey answers brings synthetic answers ${Math.round((1 - g / c) * 100)}% closer to reality. Two honest caveats: random answers scored ${fmt(u)}, better than either AI approach, because AI consumers in the same segment tend to give the same answer while real people spread out; and real respondents resampled scored ${fmt(f)}, the best possible at this sample size. Synthetic consumers are better at the typical answer of a group than at how widely opinions vary within it, which is why every study should be checked against real shoppers.</p>`;
 }
