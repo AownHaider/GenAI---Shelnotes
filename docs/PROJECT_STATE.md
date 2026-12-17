@@ -90,8 +90,8 @@
 
 ## 6. Infrastructure and access
 - **Live site:** https://gen-ai-shelnotes.vercel.app. It deploys from `main` of AownHaider/GenAI---Shelnotes, which is **public**.
-- **Working branch:** `claude/zealous-goodall-jelst2`. **Pushing is blocked**: Claude has no GitHub access to Aown's repo. Plan: a private copy in Murtaza's account (see section 7).
-- **Cloud environment** "GenAI---Shelnotes" (personal). Allowed hosts: gen-ai-shelnotes.vercel.app, www.gstatic.com. To request: openrouter.ai, the n8n host, api.census.gov, www.pbs.gov.pk, world.openfoodfacts.org.
+- **Code home: private repo `murtazaihsan2718-oss/shelfnotes-v2`, branch `main`.** The working copy /home/user/GenAI---Shelnotes has a remote `v2`, and the local branch tracks v2/main. Push with `git -c push.negotiate=true push v2 HEAD:main`. Aown's public repo (origin) is not writable from here; Murtaza can push the final code there later as a collaborator.
+- **Cloud environment** "GenAI---Shelnotes" (personal). Allowed hosts: gen-ai-shelnotes.vercel.app, www.gstatic.com, openrouter.ai, api.census.gov, www.pbs.gov.pk, world.openfoodfacts.org. Still to request: the n8n host. **The user declined storing the OpenRouter key in this environment: do not ask again.** Live LLM tests run on the Vercel preview using Vercel's env vars.
 - **Test account on the live site:** shelfnotes.review.1797465191402@example.com (throwaway; password is in the scratchpad scripts only).
 - **Existing stack:**
   - Next.js 16 (webpack), Firebase Admin + Auth, Firestore.
