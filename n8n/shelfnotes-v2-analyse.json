@@ -15,9 +15,15 @@
     0,
     0
    ],
-   "id": "2edfe283-64f7-4f31-861f-b1fe6e72dbd7",
+   "id": "17a7da84-014c-4898-9e22-4847e7e77e2f",
    "name": "Webhook",
-   "webhookId": "c45adf54-5793-4480-8838-f602d2de5690"
+   "webhookId": "18491c8c-d826-405a-88d6-8358bdbd0339",
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "aYGhuEIJ20GTb7ri",
+     "name": "ShelfNotes webhook key"
+    }
+   }
   },
   {
    "parameters": {
@@ -29,7 +35,7 @@
     220,
     0
    ],
-   "id": "c0895699-2496-4711-ae42-18d85ca7b8ae",
+   "id": "fc035201-3114-4d33-b2c9-fae60bf9f742",
    "name": "Check study, list texts",
    "onError": "continueErrorOutput"
   },
@@ -44,7 +50,7 @@
      },
      "conditions": [
       {
-       "id": "bb93223e-0b7f-4968-aa18-e03c882dd3a0",
+       "id": "9d51de83-7a02-4239-8128-aaa87df0b3b5",
        "leftValue": "={{ $json.demo === true }}",
        "rightValue": true,
        "operator": {
@@ -64,7 +70,7 @@
     440,
     0
    ],
-   "id": "2ffc8cd5-0521-46a6-a171-74e7bbbc3b68",
+   "id": "0196d17a-e548-4bf1-b543-8eedac523235",
    "name": "Demo mode?"
   },
   {
@@ -97,8 +103,14 @@
     660,
     120
    ],
-   "id": "f193132f-d898-4fe0-9264-50ff427fabcb",
+   "id": "00ac1e53-267e-4743-b1f4-18ef261b35c2",
    "name": "OpenRouter: embeddings",
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "pH4RfzvIMQdtcZB7",
+     "name": "ShelfNotes OpenRouter"
+    }
+   },
    "retryOnFail": true,
    "maxTries": 3,
    "waitBetweenTries": 2000,
@@ -114,7 +126,7 @@
     880,
     0
    ],
-   "id": "cffa5386-a26e-41ea-afbf-e884f82674a1",
+   "id": "47660fd7-7a17-4ae5-8d5d-30e29b8ee25b",
    "name": "Analyse study",
    "onError": "continueErrorOutput"
   },
@@ -132,7 +144,7 @@
     1100,
     0
    ],
-   "id": "a98c9885-ee7b-4766-afb1-fc3a3e174b8c",
+   "id": "1d521d04-290e-499b-8394-b91df4edcd7a",
    "name": "Respond"
   },
   {
@@ -149,7 +161,7 @@
     1100,
     300
    ],
-   "id": "deaed964-e775-454d-b662-d86df210ba0e",
+   "id": "cf30ad38-33a2-4dcc-85b9-1fbe7f5ebfd3",
    "name": "Respond with error"
   }
  ],

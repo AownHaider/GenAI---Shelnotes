@@ -15,9 +15,15 @@
     0,
     0
    ],
-   "id": "aa017b62-6bee-42a6-ba28-ba38272c6fe3",
+   "id": "7bf066f6-2a77-437c-86eb-ea939db744ff",
    "name": "Webhook",
-   "webhookId": "46338e7f-689a-4e68-a4d7-f595be9a6ad4"
+   "webhookId": "7a58dbf8-062f-4690-8283-409a999ae7de",
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "aYGhuEIJ20GTb7ri",
+     "name": "ShelfNotes webhook key"
+    }
+   }
   },
   {
    "parameters": {
@@ -29,7 +35,7 @@
     220,
     0
    ],
-   "id": "40a74b13-e24b-4425-85dc-994545e01c7b",
+   "id": "ea4b5e16-a163-4a5b-9979-de98365e49ef",
    "name": "Check request",
    "onError": "continueErrorOutput"
   },
@@ -43,7 +49,7 @@
     440,
     0
    ],
-   "id": "e83cd500-dadd-4355-a97f-86eff445e08e",
+   "id": "fb9b4a07-3cc2-4c02-ac60-c9e114ed81f3",
    "name": "Build first-look interviews",
    "onError": "continueErrorOutput"
   },
@@ -58,7 +64,7 @@
      },
      "conditions": [
       {
-       "id": "cb8baac0-e740-475c-93b0-330e69f67cf0",
+       "id": "7836a197-9cbc-4aa8-b9d9-4b42fbdaa3bb",
        "leftValue": "={{ $json.demo_content !== undefined }}",
        "rightValue": true,
        "operator": {
@@ -78,7 +84,7 @@
     660,
     0
    ],
-   "id": "0284a1d8-3d3c-45f6-a90c-2e376d7b188a",
+   "id": "c21a2b8d-3548-422c-94ef-ce376a0f067f",
    "name": "Demo mode? (first look)"
   },
   {
@@ -111,8 +117,14 @@
     880,
     120
    ],
-   "id": "aea19fdd-bdca-4054-8231-28bdec4ee825",
+   "id": "1f328a06-e3ff-4099-bca2-c07b289c15a4",
    "name": "OpenRouter: first look",
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "pH4RfzvIMQdtcZB7",
+     "name": "ShelfNotes OpenRouter"
+    }
+   },
    "retryOnFail": true,
    "maxTries": 3,
    "waitBetweenTries": 2000,
@@ -128,7 +140,7 @@
     1100,
     0
    ],
-   "id": "d8203881-70eb-4d13-8336-1fdbbd3558ea",
+   "id": "b2dc9cff-69ff-416a-b93a-f6689cb04cdf",
    "name": "Read first look, build follow-up",
    "onError": "continueErrorOutput"
   },
@@ -143,7 +155,7 @@
      },
      "conditions": [
       {
-       "id": "325a4c49-2148-48f3-af64-8d2c06fcddd2",
+       "id": "05a569dc-7bfb-4e1a-9688-b56fdf5fea64",
        "leftValue": "={{ $json.demo_content !== undefined || $json.skip === true }}",
        "rightValue": true,
        "operator": {
@@ -163,7 +175,7 @@
     1320,
     0
    ],
-   "id": "9ee5554e-70dd-4482-9f2e-a497c9cf2677",
+   "id": "de06921b-aa3b-45d2-8fb6-9f55065aaf11",
    "name": "Demo mode? (follow-up)"
   },
   {
@@ -196,8 +208,14 @@
     1540,
     120
    ],
-   "id": "ea4d6010-1479-40bc-8d41-49305098d435",
+   "id": "3f4f6427-b37d-45a0-8265-f7b8a036d80c",
    "name": "OpenRouter: claims and needs",
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "pH4RfzvIMQdtcZB7",
+     "name": "ShelfNotes OpenRouter"
+    }
+   },
    "retryOnFail": true,
    "maxTries": 3,
    "waitBetweenTries": 2000,
@@ -213,7 +231,7 @@
     1760,
     0
    ],
-   "id": "72179f3a-848a-4f72-b836-f50e0fa39ad3",
+   "id": "d75795c4-8667-487c-97a9-941e9602ee32",
    "name": "Assemble interviews, list texts",
    "onError": "continueErrorOutput"
   },
@@ -228,7 +246,7 @@
      },
      "conditions": [
       {
-       "id": "8e5f61ba-5a5d-412c-81fd-f26b0e5b0e8a",
+       "id": "e76c531a-d3b3-4aee-ab71-fe8998bb253c",
        "leftValue": "={{ $json.demo === true }}",
        "rightValue": true,
        "operator": {
@@ -248,7 +266,7 @@
     1980,
     0
    ],
-   "id": "d4c33eb9-01c3-4a5b-8327-f859fb79fb14",
+   "id": "3b54430d-b284-48bf-92c0-298e42a332cf",
    "name": "Demo mode? (embeddings)"
   },
   {
@@ -281,8 +299,14 @@
     2200,
     120
    ],
-   "id": "a06c1e8a-fdde-442b-904f-303335ffb746",
+   "id": "fbf73043-7d0f-4527-b7fa-16f47d607b96",
    "name": "OpenRouter: embeddings",
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "pH4RfzvIMQdtcZB7",
+     "name": "ShelfNotes OpenRouter"
+    }
+   },
    "retryOnFail": true,
    "maxTries": 3,
    "waitBetweenTries": 2000,
@@ -298,7 +322,7 @@
     2420,
     0
    ],
-   "id": "358a1b22-97f7-4152-a00a-160990f3638b",
+   "id": "0c638438-7ce7-44d7-8d52-2c3d24dfbf8b",
    "name": "Score answers (SSR)",
    "onError": "continueErrorOutput"
   },
@@ -316,7 +340,7 @@
     2640,
     0
    ],
-   "id": "59e90395-a1d8-450c-b04a-bc326c5834bc",
+   "id": "dc461afe-a47a-4d20-8260-709ea4bd2c13",
    "name": "Respond"
   },
   {
@@ -333,7 +357,7 @@
     2640,
     300
    ],
-   "id": "0efa39d3-f465-42c4-982e-686411b9c9df",
+   "id": "3cf1d144-2f86-4f76-a8a4-9868ed37d475",
    "name": "Respond with error"
   }
  ],

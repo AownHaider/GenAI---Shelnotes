@@ -15,9 +15,15 @@
     0,
     0
    ],
-   "id": "916f5727-da7a-4d8a-b0d9-47a468bcf9ad",
+   "id": "64a9a267-cd78-4973-9e72-75dac2e7ab1b",
    "name": "Webhook",
-   "webhookId": "acb95e18-0460-4662-908b-f61957c70b16"
+   "webhookId": "a3d7b180-26e3-433e-97f5-1de6897067c8",
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "aYGhuEIJ20GTb7ri",
+     "name": "ShelfNotes webhook key"
+    }
+   }
   },
   {
    "parameters": {
@@ -29,7 +35,7 @@
     220,
     0
    ],
-   "id": "ffd4b45d-7f88-4cdb-ba4b-bf95b0cff85e",
+   "id": "1b936221-32f8-4cd0-97e5-2d17bfe28c7b",
    "name": "Compare synthetic and real",
    "onError": "continueErrorOutput"
   },
@@ -47,7 +53,7 @@
     440,
     0
    ],
-   "id": "84a0d628-c6c0-4cdf-8f8b-99d7bf0d1776",
+   "id": "1b8a8726-b3ab-411e-b842-5d017c50910d",
    "name": "Respond"
   },
   {
@@ -64,7 +70,7 @@
     440,
     300
    ],
-   "id": "1626dc51-10ed-4f7f-af8d-9d7cf2347976",
+   "id": "0aa18bb3-8a27-47c9-aacf-cb7a39d325a6",
    "name": "Respond with error"
   }
  ],

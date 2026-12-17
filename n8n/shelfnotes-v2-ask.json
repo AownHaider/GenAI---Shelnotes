@@ -15,9 +15,15 @@
     0,
     0
    ],
-   "id": "5cc5128f-3990-4eb1-8dfb-792bbe02d710",
+   "id": "00e76131-954c-484a-8944-ded4d3ac7f3c",
    "name": "Webhook",
-   "webhookId": "3209cf68-35d7-4775-94ed-d33ff1ce88ab"
+   "webhookId": "16ed985d-4c33-43ef-893a-ec3796777933",
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "aYGhuEIJ20GTb7ri",
+     "name": "ShelfNotes webhook key"
+    }
+   }
   },
   {
    "parameters": {
@@ -29,7 +35,7 @@
     220,
     0
    ],
-   "id": "30163400-4829-4042-b971-cfcddec51098",
+   "id": "b42a310d-111d-4658-a0f1-c24724623578",
    "name": "Choose consumers, build questions",
    "onError": "continueErrorOutput"
   },
@@ -44,7 +50,7 @@
      },
      "conditions": [
       {
-       "id": "8be0bb08-c8b9-47c2-b553-7f576719ab8c",
+       "id": "5a8ebc34-0135-4d99-90e2-d58c76cc9744",
        "leftValue": "={{ $json.demo_content !== undefined }}",
        "rightValue": true,
        "operator": {
@@ -64,7 +70,7 @@
     440,
     0
    ],
-   "id": "54405397-6ab5-4a09-adfe-09312e65d194",
+   "id": "8617ab50-8283-4755-bbfd-32fc31ee3b45",
    "name": "Demo mode? (answers)"
   },
   {
@@ -97,8 +103,14 @@
     660,
     120
    ],
-   "id": "2aba39c4-22da-48b3-8323-bafa1774e794",
+   "id": "ad275b65-b480-4474-af2d-78d29520acfa",
    "name": "OpenRouter: follow-up answers",
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "pH4RfzvIMQdtcZB7",
+     "name": "ShelfNotes OpenRouter"
+    }
+   },
    "retryOnFail": true,
    "maxTries": 3,
    "waitBetweenTries": 2000,
@@ -114,7 +126,7 @@
     880,
     0
    ],
-   "id": "6c631c6c-1906-40d5-9a40-b7261b400c3d",
+   "id": "5f4c21be-cc4a-4600-91f7-bb136f626c5f",
    "name": "Collect answers, build summary",
    "onError": "continueErrorOutput"
   },
@@ -129,7 +141,7 @@
      },
      "conditions": [
       {
-       "id": "e43acfc5-bb1e-44cc-9405-5ee35d42b22f",
+       "id": "81abdc1a-70a1-49ad-b90d-c98f4ba42989",
        "leftValue": "={{ $json.demo_content !== undefined || $json.skip === true }}",
        "rightValue": true,
        "operator": {
@@ -149,7 +161,7 @@
     1100,
     0
    ],
-   "id": "fa42e3b0-cb3f-4142-84db-1cc8b69bbf9c",
+   "id": "188e861f-ec19-47c0-9f0c-6a0c74b06ae1",
    "name": "Demo mode? (summary)"
   },
   {
@@ -182,8 +194,14 @@
     1320,
     120
    ],
-   "id": "b64d9a68-0f90-471c-98c5-6d6803dc6dbd",
+   "id": "9405af00-15df-44a2-a16b-6bb41e193a80",
    "name": "OpenRouter: summary",
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "pH4RfzvIMQdtcZB7",
+     "name": "ShelfNotes OpenRouter"
+    }
+   },
    "retryOnFail": true,
    "maxTries": 3,
    "waitBetweenTries": 2000,
@@ -199,7 +217,7 @@
     1540,
     0
    ],
-   "id": "3ecdb9ff-48c0-4988-982d-c027cbabfbe3",
+   "id": "4f5703d5-b787-46b2-b205-a02f7fddadba",
    "name": "Format answer",
    "onError": "continueErrorOutput"
   },
@@ -217,7 +235,7 @@
     1760,
     0
    ],
-   "id": "7f7e54e7-8453-48bf-9d17-ccae95b584a7",
+   "id": "29f766f2-d173-427d-8bba-4c46bacf3190",
    "name": "Respond"
   },
   {
@@ -234,7 +252,7 @@
     1760,
     300
    ],
-   "id": "947538c6-da9b-4eca-99ce-3cae96bc2221",
+   "id": "11a434a4-55c6-4aa2-a856-65087ddba0ff",
    "name": "Respond with error"
   }
  ],

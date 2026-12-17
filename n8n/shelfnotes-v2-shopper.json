@@ -15,9 +15,15 @@
     0,
     0
    ],
-   "id": "c355c241-d402-4c26-9d72-b7eee4dd9188",
+   "id": "0926bb9c-9b43-4886-b4be-ab08c2801f05",
    "name": "Webhook",
-   "webhookId": "8de094af-1234-4284-afea-eca6b3bc670a"
+   "webhookId": "095707f1-ee42-4ddf-bc8a-da602404de7a",
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "aYGhuEIJ20GTb7ri",
+     "name": "ShelfNotes webhook key"
+    }
+   }
   },
   {
    "parameters": {
@@ -29,7 +35,7 @@
     220,
     0
    ],
-   "id": "eebd28cc-7256-4293-90ee-7340333ca8e0",
+   "id": "f7bb19bc-2f75-4e50-badd-cad09cc09694",
    "name": "Classify shopper, list texts",
    "onError": "continueErrorOutput"
   },
@@ -44,7 +50,7 @@
      },
      "conditions": [
       {
-       "id": "b9ed6a40-80ef-433e-a685-867088a2ed39",
+       "id": "8fddb7eb-a712-41d9-9889-bc15a2cd17cd",
        "leftValue": "={{ $json.demo === true }}",
        "rightValue": true,
        "operator": {
@@ -64,7 +70,7 @@
     440,
     0
    ],
-   "id": "59141bd8-ef27-444d-9ca0-306b35a70dd6",
+   "id": "d713c668-c57e-468e-bb02-19c31bb1d0b1",
    "name": "Demo mode?"
   },
   {
@@ -97,8 +103,14 @@
     660,
     120
    ],
-   "id": "2ab76bae-6bd0-4f49-84e6-3e6707b7d4b2",
+   "id": "ad1d0ac2-cddd-4dbe-a6d0-5897db1cdb40",
    "name": "OpenRouter: embeddings",
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "pH4RfzvIMQdtcZB7",
+     "name": "ShelfNotes OpenRouter"
+    }
+   },
    "retryOnFail": true,
    "maxTries": 3,
    "waitBetweenTries": 2000,
@@ -114,7 +126,7 @@
     880,
     0
    ],
-   "id": "1e1b23ae-7bd6-4720-9056-276242323276",
+   "id": "030b8ec4-16ec-49d5-8ffc-2fcf28130a4a",
    "name": "Score shopper, find twin",
    "onError": "continueErrorOutput"
   },
@@ -132,7 +144,7 @@
     1100,
     0
    ],
-   "id": "0566cc69-20e3-4814-b46e-9ec009ea4377",
+   "id": "c55daed0-1a12-45f1-b923-382ab393012b",
    "name": "Respond"
   },
   {
@@ -149,7 +161,7 @@
     1100,
     300
    ],
-   "id": "4d90acfb-6c93-48e7-bf5f-7ef7779f53a2",
+   "id": "9e81720f-95c9-4255-acc7-07a48700db42",
    "name": "Respond with error"
   }
  ],
