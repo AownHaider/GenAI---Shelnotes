@@ -1137,7 +1137,7 @@
     }
    },
    "mean_posterior": 0.894,
-   "name": "Relaxed Urban Mainstream",
+   "name": "Relaxed city dwellers",
    "summary": "Nearly half the market: urban, online and less worried about jobs and schooling, a little sceptical of institutions."
   },
   {
@@ -1217,7 +1217,7 @@
     }
    },
    "mean_posterior": 0.912,
-   "name": "Anxious Devout Connected",
+   "name": "Young, religious and money-worried",
    "summary": "Younger and online, more religious and strongly worried about jobs and their children's education."
   },
   {
@@ -1297,7 +1297,7 @@
     }
    },
    "mean_posterior": 0.914,
-   "name": "Trusting Offline Elders",
+   "name": "Older, rural and trusting",
    "summary": "Older and more rural; largely offline and the most trusting of media and companies."
   }
  ]

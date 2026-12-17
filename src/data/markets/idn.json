@@ -1432,7 +1432,7 @@
     }
    },
    "mean_posterior": 0.849,
-   "name": "Anxious Mainstream",
+   "name": "Mainstream but money-worried",
    "summary": "A third of the market: close to average on most values but much more worried about jobs and paying for their children's education."
   },
   {
@@ -1513,7 +1513,7 @@
     }
    },
    "mean_posterior": 0.815,
-   "name": "Secure Connected Young",
+   "name": "Young, online and secure",
    "summary": "Younger, better educated and more urban; heavily online, financially secure and relaxed about jobs."
   },
   {
@@ -1594,7 +1594,7 @@
     }
    },
    "mean_posterior": 0.797,
-   "name": "Devout and Unworried",
+   "name": "Religious and carefree",
    "summary": "Strongly religious, sociable and in control of their lives, with little financial worry."
   },
   {
@@ -1674,7 +1674,7 @@
     }
    },
    "mean_posterior": 0.794,
-   "name": "Left-behind Traditionalists",
+   "name": "Older, poorer and offline",
    "summary": "Older, lower income and offline; low wellbeing, low felt control and wary of institutions."
   },
   {
@@ -1754,7 +1754,7 @@
     }
    },
    "mean_posterior": 0.851,
-   "name": "Disengaged Pragmatists",
+   "name": "Less religious and disengaged",
    "summary": "Much less religious than the rest of the market, with low felt control and little optimism about science."
   },
   {
@@ -1834,7 +1834,7 @@
     }
    },
    "mean_posterior": 0.779,
-   "name": "Confident Offline Optimists",
+   "name": "Rural, offline and optimistic",
    "summary": "Mostly rural and offline, yet feel in control of their lives, optimistic about science and trusting of institutions."
   }
  ]

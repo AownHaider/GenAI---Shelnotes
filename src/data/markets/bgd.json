@@ -1283,7 +1283,7 @@
     }
    },
    "mean_posterior": 0.885,
-   "name": "Wary Rural Traditionalists",
+   "name": "Rural, wary and offline",
    "summary": "Mostly rural with little schooling; distrustful of media and companies, doubtful about science and largely offline."
   },
   {
@@ -1365,7 +1365,7 @@
     }
    },
    "mean_posterior": 0.85,
-   "name": "Confident Offline Families",
+   "name": "Confident offline families",
    "summary": "Older, largely offline, yet feel strongly in control of their lives, trust institutions more and are optimistic about science."
   },
   {
@@ -1447,7 +1447,7 @@
     }
    },
    "mean_posterior": 0.924,
-   "name": "Online Young Strivers",
+   "name": "Young, online and ambitious",
    "summary": "Young, more male and better off; by far the most online, value leisure and friends, but worry about jobs and their children's schooling."
   },
   {
@@ -1528,7 +1528,7 @@
     }
    },
    "mean_posterior": 0.884,
-   "name": "Hard-pressed Households",
+   "name": "Stretched households",
    "summary": "Low wellbeing, low financial security and very low felt control; the most stretched group in the market."
   }
  ]

@@ -1,135 +1,135 @@
 {
  "_note": "Human-readable names for data-derived segments. Segment ids are ordered by weighted size with a fixed seed, so they are stable across rebuilds of the same data; re-check these names whenever the pipeline changes.",
  "PAK-S1": {
-  "name": "Settled Pragmatists",
+  "name": "Comfortable, low-pressure shoppers",
   "summary": "Least worried about jobs or schooling, lighter on religious practice and leisure, slightly more female; practical shoppers who are not under pressure."
  },
  "PAK-S2": {
-  "name": "Squeezed Households",
+  "name": "Families counting every rupee",
   "summary": "Lower income, low financial security and low felt control, highly anxious about jobs and children's education; every rupee is weighed."
  },
  "PAK-S3": {
-  "name": "Connected Devout Aspirers",
+  "name": "Young, online and religious",
   "summary": "Younger, more male, urban and educated; by far the most online segment, financially better off and strongly religious."
  },
  "PAK-S4": {
-  "name": "Hopeful Offline Strivers",
+  "name": "Hopeful but offline and hard-up",
   "summary": "Lower education and mostly offline, yet happy, in control of their lives and optimistic about science, while still worried about money for jobs and schooling."
  },
  "USA-S1": {
-  "name": "Digital Mainstream",
+  "name": "Online average Americans",
   "summary": "Nearly half the market: average on most values but heavily reliant on the internet and social media for information; slightly younger and more female."
  },
  "USA-S2": {
-  "name": "Strained Sceptics",
+  "name": "Stressed and distrustful",
   "summary": "Low wellbeing, low financial security and low felt control; distrustful of companies and media, pessimistic about science, mostly offline."
  },
  "USA-S3": {
-  "name": "Contented Believers",
+  "name": "Older, religious and content",
   "summary": "Older, strongly religious, financially secure and unworried; feel in control and get little of their information online."
  },
  "USA-S4": {
-  "name": "Affluent Secular Progressives",
+  "name": "Wealthy, educated and secular",
   "summary": "Highest education and income, mostly male and older; secular, pro-science, post-materialist and the most pro-environment."
  },
  "IND-S1": {
-  "name": "Connected Optimists",
+  "name": "Young, online and optimistic",
   "summary": "The largest group: younger, better educated and better off, heavily online, happy and confident that science improves life."
  },
  "IND-S2": {
-  "name": "Struggling Doubters",
+  "name": "Struggling and doubtful",
   "summary": "Lower income and education, low wellbeing and felt control, the least religious and the most doubtful about science and about institutions."
  },
  "IND-S3": {
-  "name": "Rooted Traditionalists",
+  "name": "Older, rural and religious",
   "summary": "Older, mostly rural and more female; strongly religious, feel in control of their lives and get almost none of their information online."
  },
  "BGD-S1": {
-  "name": "Wary Rural Traditionalists",
+  "name": "Rural, wary and offline",
   "summary": "Mostly rural with little schooling; distrustful of media and companies, doubtful about science and largely offline."
  },
  "BGD-S2": {
-  "name": "Confident Offline Families",
+  "name": "Confident offline families",
   "summary": "Older, largely offline, yet feel strongly in control of their lives, trust institutions more and are optimistic about science."
  },
  "BGD-S3": {
-  "name": "Online Young Strivers",
+  "name": "Young, online and ambitious",
   "summary": "Young, more male and better off; by far the most online, value leisure and friends, but worry about jobs and their children's schooling."
  },
  "BGD-S4": {
-  "name": "Hard-pressed Households",
+  "name": "Stretched households",
   "summary": "Low wellbeing, low financial security and very low felt control; the most stretched group in the market."
  },
  "IDN-S1": {
-  "name": "Anxious Mainstream",
+  "name": "Mainstream but money-worried",
   "summary": "A third of the market: close to average on most values but much more worried about jobs and paying for their children's education."
  },
  "IDN-S2": {
-  "name": "Secure Connected Young",
+  "name": "Young, online and secure",
   "summary": "Younger, better educated and more urban; heavily online, financially secure and relaxed about jobs."
  },
  "IDN-S3": {
-  "name": "Devout and Unworried",
+  "name": "Religious and carefree",
   "summary": "Strongly religious, sociable and in control of their lives, with little financial worry."
  },
  "IDN-S4": {
-  "name": "Left-behind Traditionalists",
+  "name": "Older, poorer and offline",
   "summary": "Older, lower income and offline; low wellbeing, low felt control and wary of institutions."
  },
  "IDN-S5": {
-  "name": "Disengaged Pragmatists",
+  "name": "Less religious and disengaged",
   "summary": "Much less religious than the rest of the market, with low felt control and little optimism about science."
  },
  "IDN-S6": {
-  "name": "Confident Offline Optimists",
+  "name": "Rural, offline and optimistic",
   "summary": "Mostly rural and offline, yet feel in control of their lives, optimistic about science and trusting of institutions."
  },
  "EGY-S1": {
-  "name": "Connected Urban Young",
+  "name": "Young, urban and online",
   "summary": "Younger, better educated, more urban and more male; heavily online, more financially secure and value leisure."
  },
  "EGY-S2": {
-  "name": "Offline Homemakers",
+  "name": "Offline homemakers",
   "summary": "Mostly women and two thirds homemakers, older and with less schooling; offline, less financially secure and less religiously observant by the survey's measures."
  },
  "EGY-S3": {
-  "name": "Devout Sceptical Men",
+  "name": "Older, religious and distrustful men",
   "summary": "Mostly older men; strongly religious, distrustful of media and companies and largely offline."
  },
  "TUR-S1": {
-  "name": "Online Mainstream",
+  "name": "Young, urban and online",
   "summary": "Six in ten adults: younger, urban and online, and close to average on most values."
  },
  "TUR-S2": {
-  "name": "Offline Middle-aged",
+  "name": "Middle-aged TV watchers",
   "summary": "Middle-aged urban adults who rely on TV and newspapers rather than the internet; otherwise close to average."
  },
  "TUR-S3": {
-  "name": "Offline Devout Elders",
+  "name": "Older, religious and offline",
   "summary": "Older, mostly women with little schooling; entirely offline, more religious and less financially secure."
  },
  "MYS-S1": {
-  "name": "Relaxed Urban Mainstream",
+  "name": "Relaxed city dwellers",
   "summary": "Nearly half the market: urban, online and less worried about jobs and schooling, a little sceptical of institutions."
  },
  "MYS-S2": {
-  "name": "Anxious Devout Connected",
+  "name": "Young, religious and money-worried",
   "summary": "Younger and online, more religious and strongly worried about jobs and their children's education."
  },
  "MYS-S3": {
-  "name": "Trusting Offline Elders",
+  "name": "Older, rural and trusting",
   "summary": "Older and more rural; largely offline and the most trusting of media and companies."
  },
  "GBR-S1": {
-  "name": "Connected Worriers",
+  "name": "Online, busy and worried",
   "summary": "Working-age, better off and heavily online; more worried than average about jobs and their children's education."
  },
  "GBR-S2": {
-  "name": "Secular Settled",
+  "name": "Older, secular and settled",
   "summary": "Older and more male; clearly non-religious and unworried about jobs, otherwise close to average."
  },
  "GBR-S3": {
-  "name": "Offline Believers",
+  "name": "Older, religious and offline",
   "summary": "Mostly over 60 and more female; religious and the least reliant on the internet for information."
  }
 }

@@ -3,15 +3,20 @@ import { ciRows, heatmap, funnel, shareBar, pmfBar, intentMap, traitBars } from 
 import { packAnalysis } from './pack.js';
 import { modeTag } from './app.js';
 
-const TABS = [['summary', 'Summary'], ['claims', 'Claims'], ['segments', 'Segments'], ['why', 'Why'], ['verbatims', 'Verbatims'], ['pack', 'Pack analysis'], ['ask', 'Ask your market'], ['shoppers', 'Real shoppers'], ['method', 'Method']];
+const TABS = [['summary', 'Summary'], ['claims', 'Claims'], ['segments', 'Segments'], ['why', 'Why'], ['verbatims', 'In their words'], ['pack', 'Pack analysis'], ['ask', 'Ask your market'], ['shoppers', 'Real shoppers'], ['method', 'Method']];
 const CONSTRUCT_ORDER = ['purchase_intent', 'appeal', 'clarity', 'believability', 'uniqueness', 'value'];
 const LABEL = { purchase_intent: 'Purchase intent', appeal: 'Appeal', clarity: 'Clarity', believability: 'Believability', uniqueness: 'Distinctiveness', value: 'Value for money' };
 
-let cache = { id: null, data: null, market: null, design: 0, images: {} };
+let cache = { id: null, data: null, market: null, design: 0, images: {}, humans: null };
 
 export async function studyView(main, id, tab = 'summary') {
-  if (cache.id !== id) cache = { id, data: null, market: null, design: 0, images: {} };
-  const data = cache.data = await api('/api/v2/studies/' + id);
+  if (cache.id !== id) cache = { id, data: null, market: null, design: 0, images: {}, humans: null };
+  // A finished study never changes, so tab switches reuse it instead of fetching it again.
+  if (!cache.data || cache.data.study.status !== 'complete' || tab === 'fieldwork') {
+    if (!cache.data) main.innerHTML = '<section class="st-page"><p class="note">Loading study…</p></section>';
+    cache.data = await api('/api/v2/studies/' + id);
+  }
+  const data = cache.data;
   const st = data.study;
   cache.market ??= await (await fetch('/api/v2/markets/' + st.config.market)).json();
   if (st.status !== 'complete' || tab === 'fieldwork') return fieldwork(main, data);
@@ -170,9 +175,10 @@ function why(d) {
   return `<div class="grid2"><div class="card"><h3 class="st-h3">What drives purchase intent</h3>
     ${dr ? `<p class="note">Standardised regression of purchase intent on the other ratings (R² = ${dr.r2}, n = ${dr.n}). Importance is Pratt's share of explained variance; whiskers are bootstrap 95% intervals on the coefficient.</p>
     ${ciRows(dr.drivers.map(x => ({ label: `${LABEL[x.name]} (${pct(x.importance)})`, value: x.beta, lo: x.lo, hi: x.hi })), { min: -0.4, max: 1, fmt: v => v.toFixed(2), ref: 0 })}` : '<p class="note">Not enough responses for driver analysis.</p>'}</div>
-    <div class="card"><h3 class="st-h3">Means-end ladders</h3><p class="note">Feature, what it does for me, and why it matters (laddering, Reynolds & Gutman). Terminal values that came up most:</p>
+    <div class="card"><h3 class="st-h3">The deeper reasons they care</h3><p class="note">Each consumer named the one feature that matters most to them, what it does for them, and the personal value behind it. For example: 15g protein, keeps me full, so I stay healthy. This shows which deeper motives the pack should speak to (means-end laddering, Reynolds and Gutman 1988).</p>
+    <div class="label" style="margin-top:12px">Personal values mentioned most</div>
     ${ciRows(d.ladders.values.slice(0, 6).map(v => ({ label: v.label, value: v.count / d.n })), { min: 0, max: Math.max(0.3, ...d.ladders.values.map(v => v.count / d.n)), fmt: v => Math.round(v * 100) + '%' })}
-    <div class="label" style="margin-top:14px">Most common chains</div>${d.ladders.chains.map(c => `<div class="theme"><span class="count">${c.count}×</span> ${esc(c.label)}</div>`).join('')}</div></div>`;
+    <div class="label" style="margin-top:14px">Most common chains: feature, what it does, value</div>${d.ladders.chains.map(c => `<div class="theme"><span class="count">${c.count}×</span> ${esc(c.label)}</div>`).join('')}</div></div>`;
 }
 
 function themeList(title, items) {
@@ -180,7 +186,7 @@ function themeList(title, items) {
     ${t.quotes.slice(0, 2).map(q => `<div class="quote">${esc(q.text)} <small><a href="javascript:void 0" data-agent="${esc(q.agent_id)}">Open interview</a></small></div>`).join('')}</div>`).join('') : '<p class="note">Nothing notable.</p>'}</div>`;
 }
 function verbatims(d) {
-  return `<p class="lede">Open answers grouped by meaning (embedding clusters). Open any interview to see who said it and their full answers.</p>
+  return `<p class="lede">What consumers wrote in their own words, with similar answers grouped together. Open any interview to see who said it and everything they answered.</p>
   <div class="grid2 section" style="margin-top:18px">${themeList('What they took away', d.themes.takeaways)}${themeList('What they liked', d.themes.likes)}${themeList('What put them off', d.themes.dislikes)}${themeList('What confused them', d.themes.confusions)}</div>`;
 }
 
@@ -201,16 +207,26 @@ async function runPack(d, st) {
 
 function ask(d, r, st) {
   const segs = cache.market.segments;
+  const ns = (r.need_states?.states ?? []).filter(n => n.agent_ids?.length);
   return `<p class="lede">Ask the consumers from this study anything. They remember what they saw and said, and answer from their own circumstances.</p>
   <div class="card section" style="margin-top:18px"><form id="ask-form" class="stack"><div class="ask-box"><input type="text" id="ask-q" maxlength="400" placeholder="Would a smaller pack at a lower price change your mind?"><button class="button dark" type="submit">Ask</button></div>
-    <div class="row"><span class="label">Ask:</span><select id="ask-target" style="width:auto"><option value="all">A mix of everyone (12)</option>${segs.map((s, i) => `<option value="${i}">${esc(s.name)}</option>`).join('')}</select>
-    <span class="note">${esc(st.config.product_name)} · ${(st.asks_used ?? 0)} questions asked</span></div></form></div>
+    <div class="row"><span class="label">Ask:</span><select id="ask-target" style="width:auto"><option value="all">A mix of everyone</option>
+      <optgroup label="Value segments (who they are)">${segs.map((s, i) => `<option value="${i}">${esc(s.name)}</option>`).join('')}</optgroup>
+      ${ns.length ? `<optgroup label="Need-states (what they want)">${ns.map(n => `<option value="n${n.id}">${esc(n.name)}</option>`).join('')}</optgroup>` : ''}</select>
+    <span class="note">${(st.asks_used ?? 0)} questions asked</span></div>
+    <p class="note">Each question goes to 12 consumers from this study, picked at random from the group you choose.${ns.length ? '' : ' Need-states can be asked in studies run from today on.'}</p></form></div>
   <div id="ask-out" class="section"></div><div id="ask-history"></div>`;
+}
+function askedWho(t) {
+  if (t?.need_state !== undefined) return `from the need-state ${t.name}`;
+  if (t?.segment !== undefined) return `from ${cache.market.segments[t.segment]?.name ?? 'one segment'}`;
+  if (t?.agent_id) return 'consumer';
+  return 'consumers from across the study';
 }
 function renderAsk(a) {
   const segs = cache.market.segments;
   const c = a.counts;
-  return `<div class="card" style="margin-bottom:16px"><p class="eyebrow"><i></i>${new Date(a.created_at).toLocaleString()}</p><h3 class="st-h3" style="margin-top:8px">“${esc(a.question)}”</h3>
+  return `<div class="card" style="margin-bottom:16px"><p class="eyebrow"><i></i>${new Date(a.created_at).toLocaleString()}</p><h3 class="st-h3" style="margin-top:8px">“${esc(a.question)}”</h3><p class="note">Asked ${a.answers.length} ${esc(askedWho(a.target))}</p>
     ${a.summary ? `<p>${esc(a.summary)}</p>` : ''}
     ${shareBar([{ label: 'Positive', value: c.positive / a.answers.length, color: '#2588fb' }, { label: 'Mixed', value: c.mixed / a.answers.length, color: '#8d5cf6' }, { label: 'Negative', value: c.negative / a.answers.length, color: '#ff821b' }, { label: 'Unsure', value: c.unsure / a.answers.length, color: '#c9c9c5' }])}
     ${a.answers.map(x => `<div class="answer">${blob(x.segment, 30)}<div><span class="who">${esc(x.who)} · ${esc(segs[x.segment]?.name || '')} · ${esc(x.stance)}</span><p>${esc(x.answer)}</p><a class="note" href="javascript:void 0" data-agent="${esc(x.agent_id)}">Open interview</a></div></div>`).join('')}</div>`;
@@ -223,17 +239,21 @@ async function bindAsk(st) {
     const q = $('#ask-q').value.trim(); if (!q) return;
     const tgt = $('#ask-target').value;
     $('#ask-out').innerHTML = '<p class="note">Asking consumers…</p>';
-    try { const a = await api(`/api/v2/studies/${st.id}/ask`, { question: q, ...(tgt === 'all' ? {} : { segment: Number(tgt) }) }); $('#ask-out').innerHTML = renderAsk(a); $('#ask-q').value = ''; }
+    try { const a = await api(`/api/v2/studies/${st.id}/ask`, { question: q, ...(tgt === 'all' ? {} : tgt[0] === 'n' ? { need_state: Number(tgt.slice(1)) } : { segment: Number(tgt) }) }); $('#ask-out').innerHTML = renderAsk(a); $('#ask-q').value = ''; st.asks_used = (st.asks_used ?? 0) + 1; }
     catch (err) { $('#ask-out').innerHTML = `<p class="err">${esc(err.message)}</p>`; }
   };
 }
 
 async function shoppers(d, r, st) {
   let h;
-  try { h = await api(`/api/v2/studies/${st.id}/humans`); } catch (e) { return `<p class="err">${esc(e.message)}</p>`; }
+  // Real shoppers keep arriving, so this is refetched, but at most every 20 seconds.
+  if (!cache.humans || Date.now() - cache.humans.at > 20000) {
+    try { cache.humans = { at: Date.now(), h: await api(`/api/v2/studies/${st.id}/humans`) }; } catch (e) { return `<p class="err">${esc(e.message)}</p>`; }
+  }
+  h = cache.humans.h;
   const link = location.origin + '/s/' + st.id;
   const metrics = ['purchase_intent', 'appeal', 'clarity', 'value', 'believability'];
-  return `<div class="grid2"><div class="card"><h3 class="st-h3">Recruit real shoppers</h3><p class="note">Share this link. Shoppers answer 24 quick background questions (the same survey items the segments are built on), see the pack for 5 seconds, then answer the same questions as the synthetic consumers.</p>
+  return `<div class="grid2"><div class="card"><h3 class="st-h3">Recruit real shoppers</h3><p class="note">Share this link. Shoppers answer 12 quick background questions (the survey items that best place someone in a segment), see the pack for 5 seconds, then answer six short open questions, two ratings and the claims. It takes about five minutes.</p>
     <div class="row" style="margin-top:12px"><input type="text" readonly value="${esc(link)}"><button class="button dark small" data-act2="copylink">Copy link</button></div></div>
     <div class="card"><h3 class="st-h3">${h.n} real shopper${h.n === 1 ? '' : 's'} so far</h3>${h.coverage.map((c, i) => `<p class="note">${blob(i, 18)} ${esc(c.name)}: <b>${c.humans}</b> (market share ${pct(c.market_share)})</p>`).join('')}
     ${h.warnings.length ? `<div class="banner" style="margin-top:10px">${h.warnings.map(esc).join('<br>')}</div>` : ''}</div></div>
@@ -241,8 +261,11 @@ async function shoppers(d, r, st) {
   ${metrics.map(k => `<div class="card" style="margin-top:12px"><h3 class="st-h3">${LABEL[k]}: synthetic ${num(h.raw_market[k], 2)}, calibrated ${num(h.calibrated_market[k], 2)}</h3>
     <table class="tbl"><tr><th>Segment</th><th class="num">Synthetic</th><th class="num">Humans</th><th class="num">n</th><th class="num">Weight</th><th class="num">Calibrated</th><th class="num">95% interval</th></tr>
     ${h.calibration[k].map(c => `<tr><td>${esc(c.name)}</td><td class="num">${num(c.agent, 2)}</td><td class="num">${num(c.human, 2)}</td><td class="num">${c.n}</td><td class="num">${num(c.weight, 2)}</td><td class="num"><b>${num(c.calibrated, 2)}</b></td><td class="num">${c.lo != null ? num(c.lo, 2) + '–' + num(c.hi, 2) : '–'}</td></tr>`).join('')}</table></div>`).join('')}
-  <div class="grid2 section"><div class="card"><h3 class="st-h3">Fidelity</h3><p>Distribution distance on purchase intent (Jensen–Shannon, 0 = identical): <b>${h.fidelity.purchase_intent_jsd ?? 'needs 5+ shoppers'}</b></p>
-    <p>Does the SSR scoring match what people say directly? Correlation between text-scored and stated purchase intent: <b>${h.ssr_validity.pearson_r ?? 'needs 4+ shoppers'}</b> (n = ${h.ssr_validity.n})</p></div>
+  <div class="grid2 section"><div class="card"><h3 class="st-h3">How close synthetic answers are to real ones</h3>
+    <p>Purchase intent match: <b>${h.fidelity.purchase_intent_jsd == null ? 'needs 5 or more shoppers' : Math.round((1 - h.fidelity.purchase_intent_jsd) * 100) + '%'}</b></p>
+    <p class="note">How similar the spread of buying answers is between real shoppers and synthetic consumers, where 100% means identical (1 minus the Jensen-Shannon distance).</p>
+    <p style="margin-top:10px">Scoring check: <b>${h.ssr_validity.pearson_r ?? 'needs 4 or more shoppers'}</b> (n = ${h.ssr_validity.n})</p>
+    <p class="note">Correlation between the score the app gives a shopper's written answer and the 1 to 5 rating they gave themselves. Close to 1 means the text scoring reads people the way they rate themselves.</p></div>
   <div class="card"><h3 class="st-h3">Shoppers and their synthetic twins</h3>${h.twins.map(t => `<div class="theme"><span class="note">${esc(t.human.segment)}</span><div class="quote">${esc(t.human.main_message || '')}<small>Human PI ${num(t.human.pi, 2)}${t.human.stated_pi ? ` (stated ${t.human.stated_pi})` : ''} · twin PI ${num(t.twin?.pi, 2)} ${t.twin ? `<a href="javascript:void 0" data-agent="${esc(t.twin.agent_id)}">open twin</a>` : ''}</small></div></div>`).join('')}</div></div>` : ''}`;
 }
 

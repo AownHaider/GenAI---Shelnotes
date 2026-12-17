@@ -54,7 +54,7 @@ export async function methodView(main) {
     <tr><td>Analyse study</td><td>Scores with confidence intervals, the claim funnel, purchase drivers, need-states, segment results, themes and the verdict</td></tr>
     <tr><td>Ask your market</td><td>Chooses who answers, reminds each consumer of their own interview, collects answers and writes a faithful summary</td></tr>
     <tr><td>Score real shopper</td><td>Places a real shopper in a value segment, scores their open answers and finds their synthetic twin</td></tr>
-    <tr><td>Synthetic vs real</td><td>Coverage by segment, calibration of synthetic scores against real shoppers, and fidelity checks</td></tr></table>
+    <tr><td>Synthetic vs real</td><td>Coverage by segment, calibration of synthetic scores against real shoppers, and how closely synthetic answers match real ones</td></tr></table>
   <p>The Code nodes in these workflows run the same code that was tested in the app, so results do not depend on where a step ran.</p>
 
   <h2 class="st-h2">Markets available</h2>

@@ -1205,7 +1205,7 @@
     }
    },
    "mean_posterior": 0.984,
-   "name": "Connected Urban Young",
+   "name": "Young, urban and online",
    "summary": "Younger, better educated, more urban and more male; heavily online, more financially secure and value leisure."
   },
   {
@@ -1283,7 +1283,7 @@
     }
    },
    "mean_posterior": 0.927,
-   "name": "Offline Homemakers",
+   "name": "Offline homemakers",
    "summary": "Mostly women and two thirds homemakers, older and with less schooling; offline, less financially secure and less religiously observant by the survey's measures."
   },
   {
@@ -1362,7 +1362,7 @@
     }
    },
    "mean_posterior": 0.87,
-   "name": "Devout Sceptical Men",
+   "name": "Older, religious and distrustful men",
    "summary": "Mostly older men; strongly religious, distrustful of media and companies and largely offline."
   }
  ]

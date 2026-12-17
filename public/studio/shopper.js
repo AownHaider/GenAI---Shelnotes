@@ -39,15 +39,17 @@ function demographics() {
 
 function screener() {
   const q = info.screener;
-  page(`<p class="eyebrow"><i></i>2 of 4 · Your views</p><h2 class="st-h2" style="margin:12px 0 6px">How you see things</h2><p class="note" style="margin-bottom:18px">${q.length} quick questions from the World Values Survey.</p>
+  page(`<p class="eyebrow"><i></i>2 of 4 · Your views</p><h2 class="st-h2" style="margin:12px 0 6px">How you see things</h2><p class="note" style="margin-bottom:18px">${q.length} quick questions from the World Values Survey. If one doesn't fit your life, choose Not applicable.</p>
     ${q.map((it, i) => `<div class="card" style="margin-bottom:12px;padding:16px"><div class="label" style="font-weight:500;font-size:14px;margin-bottom:10px">${i + 1}. ${esc(it.text.replace(/\s*\(1 .*\)$/, ''))}</div>
       ${it.options ? `<div class="chips">${it.options.map((o, j) => `<button class="chip" data-q="${it.code}" data-v="${it.scale[0] + j}">${esc(o)}</button>`).join('')}</div>`
-        : `<div class="chips">${Array.from({ length: it.scale[1] - it.scale[0] + 1 }, (_, j) => `<button class="chip" data-q="${it.code}" data-v="${it.scale[0] + j}">${it.scale[0] + j}</button>`).join('')}</div><p class="note" style="margin-top:6px">${esc((it.text.match(/\((1 .*)\)$/) || [])[1] || '')}</p>`}</div>`).join('')}
+        : `<div class="chips">${Array.from({ length: it.scale[1] - it.scale[0] + 1 }, (_, j) => `<button class="chip" data-q="${it.code}" data-v="${it.scale[0] + j}">${it.scale[0] + j}</button>`).join('')}</div><p class="note" style="margin-top:6px">${esc((it.text.match(/\((1 .*)\)$/) || [])[1] || '')}</p>`}
+      <div class="chips" style="margin-top:8px"><button class="chip" data-q="${it.code}" data-v="na">Not applicable to me</button></div></div>`).join('')}
     <p class="err" id="err"></p><button class="button dark" id="go">Continue</button>`);
-  main.onclick = e => { const c = e.target.closest('[data-q]'); if (!c) return; A.screener[c.dataset.q] = Number(c.dataset.v); $$(`[data-q="${c.dataset.q}"]`).forEach(b => b.setAttribute('aria-pressed', String(b === c))); };
+  main.onclick = e => { const c = e.target.closest('[data-q]'); if (!c) return; A.screener[c.dataset.q] = c.dataset.v === 'na' ? null : Number(c.dataset.v); $$(`[data-q="${c.dataset.q}"]`).forEach(b => b.setAttribute('aria-pressed', String(b === c))); };
   $('#go').onclick = () => {
-    const n = Object.keys(A.screener).length;
-    if (n < q.length * 0.7) { $('#err').textContent = `Please answer at least ${Math.ceil(q.length * 0.7)} questions (${n} so far).`; return; }
+    const n = Object.keys(A.screener).length, real = Object.values(A.screener).filter(v => v !== null).length;
+    if (n < q.length) { $('#err').textContent = `Please answer every question, or choose Not applicable (${n} of ${q.length} so far).`; return; }
+    if (real < q.length * 0.5) { $('#err').textContent = 'Please answer at least half of the questions so we can match you to a group.'; return; }
     main.onclick = null; next();
   };
 }
@@ -67,14 +69,13 @@ function ready() {
 const ta = (id, label, ph = '') => `<div class="field"><label for="${id}">${label}</label><textarea id="${id}" style="min-height:60px" placeholder="${esc(ph)}"></textarea></div>`;
 function unaided() {
   page(`<p class="eyebrow"><i></i>4 of 4 · What you noticed</p><h2 class="st-h2" style="margin:12px 0 16px">In your own words</h2>
-    ${ta('first_noticed', 'What caught your eye first?')}${ta('recall', 'What do you remember seeing? (words, pictures, colours)')}
+    ${ta('first_noticed', 'What caught your eye first?')}
     ${ta('main_message', 'What is the main thing this pack is telling you?')}${ta('appeal_text', 'How do you feel about the pack overall?')}
-    ${ta('clarity_text', 'How clear is it what this product is and what it offers you?')}${ta('uniqueness_text', 'How different does it seem from other products you know?')}
+    ${ta('clarity_text', 'How clear is it what this product is and what it offers you?')}
     ${ta('value_text', `It costs ${info.currency} ${info.price}. What do you think of that price?`)}${ta('purchase_text', 'Would you buy it at that price? Why or why not?')}
-    ${ta('likes', 'What did you like most?')}${ta('dislikes', 'Anything that put you off?')}
     <p class="err" id="err"></p><button class="button dark" id="go">Continue</button>`);
   $('#go').onclick = () => {
-    for (const k of ['first_noticed', 'recall', 'main_message', 'appeal_text', 'clarity_text', 'uniqueness_text', 'value_text', 'purchase_text', 'likes', 'dislikes']) A.unaided[k] = $('#' + k).value.trim();
+    for (const k of ['first_noticed', 'main_message', 'appeal_text', 'clarity_text', 'value_text', 'purchase_text']) A.unaided[k] = $('#' + k).value.trim();
     if (!A.unaided.main_message || !A.unaided.purchase_text) { $('#err').textContent = 'Please answer at least the main message and whether you would buy it.'; return; }
     next();
   };
@@ -94,12 +95,12 @@ function claims() {
   page(`<h2 class="st-h2" style="margin:12px 0 6px">The brand's claims</h2><p class="note" style="margin-bottom:16px">The brand says the pack communicates these. Be honest: it's fine if you didn't notice them.</p>
     ${info.claims.map(c => `<div class="card" style="margin-bottom:12px;padding:16px"><b>“${esc(c.text)}”</b>
       <div class="chips" style="margin:10px 0">${['yes', 'no', 'unsure'].map(v => `<button class="chip" data-c="${c.id}" data-v="${v}">${v === 'yes' ? 'I noticed it' : v === 'no' ? "Didn't notice" : 'Not sure'}</button>`).join('')}</div>
-      <input type="text" data-u="${c.id}" placeholder="What does it mean to you?"><input type="text" data-b="${c.id}" placeholder="Do you believe it? Why?" style="margin-top:8px"></div>`).join('')}
+      <input type="text" data-b="${c.id}" placeholder="Do you believe it? Why?"></div>`).join('')}
     <p class="err" id="err"></p><button class="button dark" id="go">Submit</button>`);
   const noticed = {};
   main.onclick = e => { const c = e.target.closest('[data-c]'); if (!c) return; noticed[c.dataset.c] = c.dataset.v; $$(`[data-c="${c.dataset.c}"]`).forEach(b => b.setAttribute('aria-pressed', String(b === c))); };
   $('#go').onclick = async () => {
-    A.claims = info.claims.map(c => ({ claim_id: c.id, noticed: noticed[c.id] || 'unsure', understood_as: $(`[data-u="${c.id}"]`).value, belief_text: $(`[data-b="${c.id}"]`).value }));
+    A.claims = info.claims.map(c => ({ claim_id: c.id, noticed: noticed[c.id] || 'unsure', belief_text: $(`[data-b="${c.id}"]`).value }));
     main.onclick = null; $('#go').disabled = true; $('#go').textContent = 'Sending…'; next();
   };
 }
@@ -110,7 +111,7 @@ async function submit() {
     const out = await r.json();
     if (!r.ok) throw new Error(out.error || 'Could not submit.');
     page(`<div class="st-hero" style="text-align:left">${blob(0, 70)}<h1 class="st-h1" style="font-size:40px">Thank you!</h1>
-      <p class="lede">Based on your answers, you're closest to the <b>${esc(out.segment.name)}</b> group of shoppers (${out.segment.probability}% match).</p><p class="note" style="margin-top:10px">${esc(out.segment.summary || '')}</p></div>`);
+      <p class="lede">Based on your answers, the group of shoppers you're closest to is <b>${esc(out.segment.name)}</b> (${out.segment.probability}% match).</p><p class="note" style="margin-top:10px">${esc(out.segment.summary || '')}</p></div>`);
   } catch (e) { page(`<div class="st-empty"><h2>Something went wrong</h2><p>${esc(e.message)}</p></div>`); }
 }
 

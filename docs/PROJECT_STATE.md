@@ -216,7 +216,7 @@
 - 17 Dec (night), **9 markets built and the app made market-generic:**
   - Pipeline: `build_market_pack.py --only IND,...` reads wvs7.csv by B_COUNTRY_ALPHA (cached), weights = W_WEIGHT trimmed to [0.2, 5]. Regions come from `scripts/market_pipeline/regions.json`, made by `make_regions.py <codebook.txt>` from the codebook annex and grouped: EGY 4 CAPMAS groups, MYS 5 regional groups, TUR 12 NUTS-1 (from N_REGION_WVS), GBR London / rest of England / Scotland / Wales, IND, BGD and IDN as listed. A full 7-market build takes about 7 minutes.
   - Final builds: IND k=3 ARI 0.535 (borderline, flagged on the Method page), BGD k=4 0.62, IDN k=6 0.75, EGY k=3 0.80, TUR k=3 0.87, MYS k=3 0.86, GBR k=3 0.57. Low religiosity alphas in very religious countries are reported (ceiling effect).
-  - Segment names (segment_labels.json), e.g. IND Connected Optimists / Struggling Doubters / Rooted Traditionalists; EGY Connected Urban Young / Offline Homemakers / Devout Sceptical Men; GBR Connected Worriers / Secular Settled / Offline Believers. Names were patched into the packs directly; a rebuild re-applies them.
+  - Segment names (segment_labels.json), e.g. IND Young, online and optimistic / Struggling and doubtful / Older, rural and religious; EGY Young, urban and online / Offline homemakers / Older, religious and distrustful men; GBR Online, busy and worried / Older, secular and settled / Older, religious and offline. Names were patched into the packs directly; a rebuild re-applies them.
   - Classifier parity: 300/300 in every market (BGD 299/300, one tie).
   - App: `src/lib/engine/locale.ts` holds per-market name, currency, price_ref (scale only), region label, education wording and general shopping context. MarketCode is now a string. categories.ts context is optional per market and falls back to the locale context. The wizard asks for the market first (so the price shows the right currency). The market page has a dropdown; the landing and studies pages show a markets table. A 6th segment colour #008a17 (validated) was added; blobs take their colour from SEG_COLORS.
   - validate.ts runs every market (or VALIDATE_MARKETS=GBR,IDN). Raw per-country CSVs with only the needed columns are in /home/user/wvs_data (never commit). A live run is about 240 calls per market.
@@ -235,6 +235,13 @@
   - Scoring moved into the fieldwork step (each batch is stored with `scored`); finalize only analyses. Embeddings need two passes in n8n: the Code node runs the step in "record" mode to list the texts, an HTTP node fetches vectors, then the step runs again in "strict" mode (scripts/n8n/llm-shim.ts).
   - Tests: `scripts/n8n/sim-e2e.ts` runs a full study (fieldwork, analyse, ask, shopper, compare) through the generated workflows with a local executor (sim.mjs) and checks that fieldwork and analysis match the local runner byte for byte (passes). Test copies were also run on the real n8n in demo mode (all five steps succeeded), and the live path was checked up to the OpenRouter credential (401 handled). Test copies were then deleted. The old "LLM batch executor" workflow was deleted.
   - Study docs record `backend` (n8n or local); the study Method tab and the Method page say where the pipeline runs.
+- 17 Dec, **feedback round from the user's own test of the preview:**
+  - Results tabs: a finished study is kept in the browser, so switching tabs no longer refetches it (that cost 1 to 2 s per click live). Real-shopper data refreshes at most every 20 s.
+  - Ask your market: need-states can be asked as well as value segments. Analysis now saves each need-state's member ids (`agent_ids`); studies finished before this show value segments only. The menu notes that each question goes to 12 consumers.
+  - Real-shopper survey shortened: background questions 24 to 12 (greedy forward selection over all 9 markets; the 12 give the same segment as all 24 for 93% of consumers), every question has a Not applicable choice (sent as null; at least half must be real answers), open questions 10 to 6 (dropped recall, distinctiveness, likes, dislikes, none of which feed the comparison), claims ask only noticed and believed.
+  - Value segment names rewritten in plain words in all 9 markets (segment_labels.json and the pack files), e.g. PAK: Comfortable, low-pressure shoppers; Families counting every rupee; Young, online and religious; Hopeful but offline and hard-up.
+  - Theme grouping: join threshold 0.82 to 0.72 plus a merge pass for groups whose centres are 0.8 alike, because rewordings of one idea were shown as separate themes.
+  - Wording: Verbatims tab is now "In their words"; means-end ladders are explained in plain words ("The deeper reasons they care"); Fidelity is now "How close synthetic answers are to real ones", shown as a match percentage (1 minus JSD) with a plain explanation of the scoring check.
 - 17 Dec, **first live run on the preview (passed):** preview address `gen-ai-shelnotes-git-claude-zealous-goodall-jelst2-gen-ai-b326.vercel.app` (Vercel Authentication turned off for previews; address added to Firebase authorized domains). A fresh Free account ran a PAK study, 2 designs x 20 consumers, through n8n with the real key: 7 batches, finalize, ask and a real-shopper response all succeeded; backend reported "n8n"; 80 model calls, about $0.014; about 90 s for the study. Fixes from that run:
   - Forced choice is now counterbalanced: each consumer sees the designs in their own order (hash of agent, design and seed), because the first run gave the first design 100% and models lean towards the first image.
   - The root address served v1 on Vercel because public/index.html beat the afterFiles rewrite; "/" is now a beforeFiles rewrite to /studio.html (v1 landing still at /index.html).
@@ -276,15 +283,15 @@
 - **Why binary items aren't GMM features:** the first run made degenerate clusters (thrift yes/no, posterior 1.0).
 - **Choosing k:** BIC keeps decreasing on ordinal data, so k = the largest value in 3..6 with bootstrap ARI ≥ 0.70 and every segment ≥ 8%.
 - **Pakistan segments (current, k=4):**
-  - S1 Settled Pragmatists, 30.0%
-  - S2 Squeezed Households, 29.1%
-  - S3 Connected Devout Aspirers, 20.6%
-  - S4 Hopeful Offline Strivers, 20.3%
+  - S1 Comfortable, low-pressure shoppers, 30.0%
+  - S2 Families counting every rupee, 29.1%
+  - S3 Young, online and religious, 20.6%
+  - S4 Hopeful but offline and hard-up, 20.3%
 - **US segments (k=4, ARI 0.82):**
-  - S1 Digital Mainstream, 47.2%
-  - S2 Strained Sceptics, 24.8%
-  - S3 Contented Believers, 15.8%
-  - S4 Affluent Secular Progressives, 12.2%
+  - S1 Online average Americans, 47.2%
+  - S2 Stressed and distrustful, 24.8%
+  - S3 Older, religious and content, 15.8%
+  - S4 Wealthy, educated and secular, 12.2%
 - **GMM features (9):** wellbeing, financial_security, economic_anxiety, scepticism, religiosity, agency, science_optimism, digital, leisure. Traits: postmaterialism, eco_priority, thrift, independence.
 - **Segment names** live in `scripts/market_pipeline/segment_labels.json`.
 - **Human classification** must use the same items (screener = the WVS items in the pack's `items` + `indices`). Steps: compute indices → z using `standardisation` → subtract `pca.mean`, multiply by components → GMM posterior using `segmentation.gmm`.

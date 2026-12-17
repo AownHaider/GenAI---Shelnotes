@@ -1205,7 +1205,7 @@
     }
    },
    "mean_posterior": 0.841,
-   "name": "Connected Worriers",
+   "name": "Online, busy and worried",
    "summary": "Working-age, better off and heavily online; more worried than average about jobs and their children's education."
   },
   {
@@ -1284,7 +1284,7 @@
     }
    },
    "mean_posterior": 0.836,
-   "name": "Secular Settled",
+   "name": "Older, secular and settled",
    "summary": "Older and more male; clearly non-religious and unworried about jobs, otherwise close to average."
   },
   {
@@ -1363,7 +1363,7 @@
     }
    },
    "mean_posterior": 0.93,
-   "name": "Offline Believers",
+   "name": "Older, religious and offline",
    "summary": "Mostly over 60 and more female; religious and the least reliant on the internet for information."
   }
  ]

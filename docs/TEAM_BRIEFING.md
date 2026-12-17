@@ -88,15 +88,15 @@ We screened 12 countries (`scripts/market_pipeline/screen_markets.py`): wave yea
 
 | Market | Respondents | Weighting | Segments | Stability (ARI) | Value segments (share of adults) |
 |---|---|---|---|---|---|
-| Pakistan | 1,986 | census raking | 4 | 0.63 | Settled Pragmatists 30%; Squeezed Households 29%; Connected Devout Aspirers 21%; Hopeful Offline Strivers 20% |
-| United States | 2,591 | census raking | 4 | 0.82 | Digital Mainstream 47%; Strained Sceptics 25%; Contented Believers 16%; Affluent Secular Progressives 12% |
-| India | 1,369 | WVS weight | 3 | 0.54 (borderline) | Connected Optimists 42%; Struggling Doubters 32%; Rooted Traditionalists 26% |
-| Bangladesh | 1,200 | WVS weight | 4 | 0.62 | Wary Rural Traditionalists 38%; Confident Offline Families 33%; Online Young Strivers 17%; Hard-pressed Households 12% |
-| Indonesia | 3,200 | WVS weight | 6 | 0.75 | Anxious Mainstream 35%; Secure Connected Young 14%; Devout and Unworried 14%; Left-behind Traditionalists 13%; Disengaged Pragmatists 13%; Confident Offline Optimists 10% |
-| Egypt | 1,200 | WVS weight | 3 | 0.80 | Connected Urban Young 36%; Offline Homemakers 36%; Devout Sceptical Men 28% |
-| Turkey | 2,412 | WVS weight | 3 | 0.87 | Online Mainstream 59%; Offline Middle-aged 28%; Offline Devout Elders 13% |
-| Malaysia | 1,313 | WVS weight | 3 | 0.86 | Relaxed Urban Mainstream 46%; Anxious Devout Connected 28%; Trusting Offline Elders 26% |
-| United Kingdom | 2,449 | WVS weight | 3 | 0.57 | Connected Worriers 39%; Secular Settled 32%; Offline Believers 30% |
+| Pakistan | 1,986 | census raking | 4 | 0.63 | Comfortable, low-pressure shoppers 30%; Families counting every rupee 29%; Young, online and religious 21%; Hopeful but offline and hard-up 20% |
+| United States | 2,591 | census raking | 4 | 0.82 | Online average Americans 47%; Stressed and distrustful 25%; Older, religious and content 16%; Wealthy, educated and secular 12% |
+| India | 1,369 | WVS weight | 3 | 0.54 (borderline) | Young, online and optimistic 42%; Struggling and doubtful 32%; Older, rural and religious 26% |
+| Bangladesh | 1,200 | WVS weight | 4 | 0.62 | Rural, wary and offline 38%; Confident offline families 33%; Young, online and ambitious 17%; Stretched households 12% |
+| Indonesia | 3,200 | WVS weight | 6 | 0.75 | Mainstream but money-worried 35%; Young, online and secure 14%; Religious and carefree 14%; Older, poorer and offline 13%; Less religious and disengaged 13%; Rural, offline and optimistic 10% |
+| Egypt | 1,200 | WVS weight | 3 | 0.80 | Young, urban and online 36%; Offline homemakers 36%; Older, religious and distrustful men 28% |
+| Turkey | 2,412 | WVS weight | 3 | 0.87 | Young, urban and online 59%; Middle-aged TV watchers 28%; Older, religious and offline 13% |
+| Malaysia | 1,313 | WVS weight | 3 | 0.86 | Relaxed city dwellers 46%; Young, religious and money-worried 28%; Older, rural and trusting 26% |
+| United Kingdom | 2,449 | WVS weight | 3 | 0.57 | Online, busy and worried 39%; Older, secular and settled 32%; Older, religious and offline 30% |
 
 Regions are grouped into larger standard regions where countries have many small ones (Egypt: 4 governorate groups; Turkey: 12 statistical regions; Malaysia: 5; UK: London, rest of England, Scotland, Wales).
 
@@ -135,7 +135,7 @@ Bootstrap 95% confidence intervals (1,000 resamples), Wilson intervals for propo
 ### 7.6 After the study
 
 - **Ask your market:** follow-up questions to the same consumers, who remember their own interview; answers come with stances and a summary.
-- **Real shoppers:** a public link where real people answer the same screener and questions after a timed 5-second look at the pack. They are placed into value segments, paired with their nearest synthetic twin, and per-segment gaps are calibrated with empirical-Bayes shrinkage. The report shows coverage by segment, calibrated market estimates and fidelity checks.
+- **Real shoppers:** a public link where real people answer 12 background survey questions (the ones that best place someone in a segment; each has a Not applicable choice), then a shorter set of the same questions after a timed 5-second look at the pack. They are placed into value segments, paired with their nearest synthetic twin, and per-segment gaps are calibrated with empirical-Bayes shrinkage. The report shows coverage by segment, calibrated market estimates and how closely synthetic answers match real ones.
 
 ## 8. Validation
 

@@ -19,7 +19,8 @@ export interface ScoredResponse {
   choice: string | null;
 }
 
-const MATCH = { claim: 0.5, message_floor: 0.3, understood: 0.55, cluster: 0.82 };
+// cluster: an answer joins a group above this similarity; merge: groups whose centres are this close become one.
+const MATCH = { claim: 0.5, message_floor: 0.3, understood: 0.55, cluster: 0.72, merge: 0.8 };
 
 export async function scoreResponses(cfg: StudyConfig, agents: Map<string, Agent>, responses: AgentResponse[], usage: Usage): Promise<ScoredResponse[]> {
   const ok = responses.filter(r => !r.error && r.unaided && r.aided);
@@ -112,6 +113,7 @@ function needStates(cfg: StudyConfig, market: MarketPack, agents: Map<string, Ag
     const sc = idx.map(i => scoredBy.get(rows[i].agent_id + "|" + rows[i].design_id)).filter(Boolean) as ScoredResponse[];
     return {
       id: j, name: `${top[0]} & ${top[1].toLowerCase()} seekers`, share: Math.round((idx.length / rows.length) * 1000) / 1000, n: idx.length,
+      agent_ids: [...new Set(idx.map(i => rows[i].agent_id))], // lets "Ask your market" question one need-state
       cares_most: top, cares_least: low,
       profile: ben.map((b, bi) => ({ id: b.id, label: b.label, mean: Math.round(mean(idx.map(i => raw[i][bi])) * 100) / 100 })),
       purchase_intent: sc.length ? Math.round(mean(sc.map(s => s.ssr.purchase_intent.mean)) * 100) / 100 : null,
@@ -147,6 +149,16 @@ async function themes(texts: { text: string; agent_id: string }[], usage: Usage,
       c.centre = c.centre.map((x, d) => x + (v[d] - x) / c.members.length);
     }
   });
+  // Second pass: rewordings of one idea ("red and black pack", "red/black design") can start separate groups.
+  for (let merged = true; merged;) {
+    merged = false;
+    for (let a = 0; a < clusters.length && !merged; a++) for (let b = a + 1; b < clusters.length && !merged; b++) {
+      if (cosine(clusters[a].centre, clusters[b].centre) < MATCH.merge) continue;
+      const A = clusters[a], B = clusters[b], n = A.members.length + B.members.length;
+      A.centre = A.centre.map((x, d) => (x * A.members.length + B.centre[d] * B.members.length) / n);
+      A.members.push(...B.members); clusters.splice(b, 1); merged = true;
+    }
+  }
   return clusters.sort((a, b) => b.members.length - a.members.length).slice(0, max).map(c => {
     const central = c.members.reduce((b, m) => (cosine(vecs[m], c.centre) > cosine(vecs[b], c.centre) ? m : b), c.members[0]);
     return { label: clean[central].text, count: c.members.length, share: Math.round((c.members.length / clean.length) * 1000) / 1000,

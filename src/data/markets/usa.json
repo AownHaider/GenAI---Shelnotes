@@ -1218,7 +1218,7 @@
     }
    },
    "mean_posterior": 0.823,
-   "name": "Digital Mainstream",
+   "name": "Online average Americans",
    "summary": "Nearly half the market: average on most values but heavily reliant on the internet and social media for information; slightly younger and more female."
   },
   {
@@ -1297,7 +1297,7 @@
     }
    },
    "mean_posterior": 0.858,
-   "name": "Strained Sceptics",
+   "name": "Stressed and distrustful",
    "summary": "Low wellbeing, low financial security and low felt control; distrustful of companies and media, pessimistic about science, mostly offline."
   },
   {
@@ -1376,7 +1376,7 @@
     }
    },
    "mean_posterior": 0.769,
-   "name": "Contented Believers",
+   "name": "Older, religious and content",
    "summary": "Older, strongly religious, financially secure and unworried; feel in control and get little of their information online."
   },
   {
@@ -1455,7 +1455,7 @@
     }
    },
    "mean_posterior": 0.829,
-   "name": "Affluent Secular Progressives",
+   "name": "Wealthy, educated and secular",
    "summary": "Highest education and income, mostly male and older; secular, pro-science, post-materialist and the most pro-environment."
   }
  ]

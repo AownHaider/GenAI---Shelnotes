@@ -1209,7 +1209,7 @@
     }
    },
    "mean_posterior": 0.894,
-   "name": "Connected Optimists",
+   "name": "Young, online and optimistic",
    "summary": "The largest group: younger, better educated and better off, heavily online, happy and confident that science improves life."
   },
   {
@@ -1292,7 +1292,7 @@
     }
    },
    "mean_posterior": 0.89,
-   "name": "Struggling Doubters",
+   "name": "Struggling and doubtful",
    "summary": "Lower income and education, low wellbeing and felt control, the least religious and the most doubtful about science and about institutions."
   },
   {
@@ -1375,7 +1375,7 @@
     }
    },
    "mean_posterior": 0.847,
-   "name": "Rooted Traditionalists",
+   "name": "Older, rural and religious",
    "summary": "Older, mostly rural and more female; strongly religious, feel in control of their lives and get almost none of their information online."
   }
  ]

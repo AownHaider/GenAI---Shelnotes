@@ -1213,7 +1213,7 @@
     }
    },
    "mean_posterior": 0.977,
-   "name": "Online Mainstream",
+   "name": "Young, urban and online",
    "summary": "Six in ten adults: younger, urban and online, and close to average on most values."
   },
   {
@@ -1300,7 +1300,7 @@
     }
    },
    "mean_posterior": 0.997,
-   "name": "Offline Middle-aged",
+   "name": "Middle-aged TV watchers",
    "summary": "Middle-aged urban adults who rely on TV and newspapers rather than the internet; otherwise close to average."
   },
   {
@@ -1386,7 +1386,7 @@
     }
    },
    "mean_posterior": 0.994,
-   "name": "Offline Devout Elders",
+   "name": "Older, religious and offline",
    "summary": "Older, mostly women with little schooling; entirely offline, more religious and less financially secure."
   }
  ]

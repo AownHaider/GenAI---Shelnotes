@@ -1348,7 +1348,7 @@
     }
    },
    "mean_posterior": 0.931,
-   "name": "Settled Pragmatists",
+   "name": "Comfortable, low-pressure shoppers",
    "summary": "Least worried about jobs or schooling, lighter on religious practice and leisure, slightly more female; practical shoppers who are not under pressure."
   },
   {
@@ -1426,7 +1426,7 @@
     }
    },
    "mean_posterior": 0.82,
-   "name": "Squeezed Households",
+   "name": "Families counting every rupee",
    "summary": "Lower income, low financial security and low felt control, highly anxious about jobs and children's education; every rupee is weighed."
   },
   {
@@ -1504,7 +1504,7 @@
     }
    },
    "mean_posterior": 0.885,
-   "name": "Connected Devout Aspirers",
+   "name": "Young, online and religious",
    "summary": "Younger, more male, urban and educated; by far the most online segment, financially better off and strongly religious."
   },
   {
@@ -1582,7 +1582,7 @@
     }
    },
    "mean_posterior": 0.963,
-   "name": "Hopeful Offline Strivers",
+   "name": "Hopeful but offline and hard-up",
    "summary": "Lower education and mostly offline, yet happy, in control of their lives and optimistic about science, while still worried about money for jobs and schooling."
   }
  ]
