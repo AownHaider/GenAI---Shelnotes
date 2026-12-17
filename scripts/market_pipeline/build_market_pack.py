@@ -123,6 +123,25 @@ MARKETS = {
         census_source="US Census Bureau, 2020 Census apportionment/resident population by region; age, sex and education calibration inherited from the WVS-7 US weight (W_WEIGHT).",
     ),
 }
+# Markets added from the full WVS-7 file after the country screen
+# (scripts/market_pipeline/screen_markets.py). They use the WVS calibration
+# weight as supplied; census raking can be added per market later.
+WVS_WEIGHT_NOTE = "WVS-7 calibration weight (W_WEIGHT) as supplied by the national survey team; no extra census raking yet."
+for _code, _name, _cur in [("IND", "India", "INR"), ("BGD", "Bangladesh", "BDT"), ("IDN", "Indonesia", "IDR"),
+                           ("EGY", "Egypt", "EGP"), ("TUR", "Turkey", "TRY"), ("MYS", "Malaysia", "MYR"),
+                           ("GBR", "United Kingdom", "GBP")]:
+    MARKETS[_code] = dict(name=_name, wvs7=_code, currency=_cur, census_source=WVS_WEIGHT_NOTE)
+REGIONS_PATH = os.path.join(os.path.dirname(__file__), "regions.json")
+_WVS7_CACHE = {}
+
+
+def load_raw(cfg, wvs_dir):
+    if "file" in cfg:
+        return pd.read_csv(os.path.join(wvs_dir, cfg["file"]), low_memory=False)
+    if "all" not in _WVS7_CACHE:
+        _WVS7_CACHE["all"] = pd.read_csv(os.path.join(wvs_dir, "wvs7.csv"), low_memory=False)
+    d = _WVS7_CACHE["all"]
+    return d[d["B_COUNTRY_ALPHA"] == cfg["wvs7"]].reset_index(drop=True)
 
 AGE_BANDS = [("18-29", 18, 29), ("30-44", 30, 44), ("45-59", 45, 59), ("60+", 60, 200)]
 
@@ -267,7 +286,7 @@ def describe_segment(z):
 def build(market_code, wvs_dir, out_dir, census_dir, n_agents=1500):
     cfg = MARKETS[market_code]
     rng = np.random.default_rng(SEED)
-    raw = pd.read_csv(os.path.join(wvs_dir, cfg["file"]), low_memory=False)
+    raw = load_raw(cfg, wvs_dir)
     df = pd.DataFrame(index=raw.index)
 
     # ---- demographics
@@ -283,6 +302,9 @@ def build(market_code, wvs_dir, out_dir, census_dir, n_agents=1500):
     df["household_size"] = clean(raw["Q270"])
     if market_code == "PAK":
         df["region"] = clean(raw["N_REGION_ISO"]).map(cfg["region_codes"])
+    elif market_code != "USA":
+        reg = json.load(open(REGIONS_PATH))[market_code]
+        df["region"] = clean(raw[reg["column"]]).map(lambda c: None if pd.isna(c) else reg["map"].get(str(int(c))))
     else:
         code = clean(raw["N_REGION_ISO"])
         st = code.map(lambda c: None if pd.isna(c) else (US_STATE_ORDER[int(c) - 840001] if 840001 <= c <= 840051 else None))
@@ -300,7 +322,7 @@ def build(market_code, wvs_dir, out_dir, census_dir, n_agents=1500):
         for c in spec.get("flip", []):
             m[c] = 1 - m[c]
         df[name] = m.mean(axis=1, skipna=True)
-        a = cronbach_alpha(m)
+        a = cronbach_alpha(m.dropna(axis=1, how="all"))
         index_meta[name] = dict(label=spec["label"], items=cols, note=spec["note"], alpha=None if a is None else round(a, 3),
                                 flip=spec.get("flip", []))
 
@@ -323,6 +345,10 @@ def build(market_code, wvs_dir, out_dir, census_dir, n_agents=1500):
         df["urban"] = df["urban"].fillna("rural")
         df["region"] = df["region"].fillna("Punjab (incl. ICT)")
         base = np.ones(len(df))
+    elif market_code != "USA":
+        margins = {}
+        base = clean(raw["W_WEIGHT"]).fillna(1).values
+        base = np.clip(base / base.mean(), 0.2, 5.0)
     else:
         pops = {"Northeast": 57609148, "Midwest": 68985454, "South": 126266107, "West": 78588572}
         s = sum(pops.values())
@@ -449,7 +475,7 @@ def build(market_code, wvs_dir, out_dir, census_dir, n_agents=1500):
             fieldwork_n=int(keep.shape[0]), used_n=int(len(df)),
             census=cfg["census_source"],
         ),
-        calibration=dict(method="Raking (IPF), weights trimmed to [0.2, 5] x mean", iterations=iters, design_effect=round(deff, 3),
+        calibration=dict(method="Raking (IPF), weights trimmed to [0.2, 5] x mean" if margins else "WVS-7 calibration weight (W_WEIGHT), trimmed to [0.2, 5] x mean", iterations=iters, design_effect=round(deff, 3),
                          effective_n=int(len(df) / deff), margins=calib),
         items=ITEMS,
         indices=index_meta,
@@ -492,8 +518,9 @@ def main():
     ap.add_argument("--census-dir", default=os.path.join(os.path.dirname(__file__), "census"))
     ap.add_argument("--out", default="src/data/markets")
     ap.add_argument("--agents", type=int, default=1500)
+    ap.add_argument("--only", default="", help="comma-separated market codes")
     a = ap.parse_args()
-    for m in MARKETS:
+    for m in (a.only.split(",") if a.only else MARKETS):
         pack, path = build(m, a.wvs_dir, a.out, a.census_dir, a.agents)
         seg = pack["segmentation"]
         print(f"{m}: n={pack['source']['used_n']} deff={pack['calibration']['design_effect']} k={seg['k']} "
