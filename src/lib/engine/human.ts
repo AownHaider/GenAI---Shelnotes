@@ -10,6 +10,7 @@ import { store } from "./store";
 import { CONSTRUCTS } from "./ssr";
 import { CATEGORIES } from "./categories";
 import { runCompare, runShopper } from "./runner";
+import { recordFlag } from "./flags";
 import { SCREENER_ITEMS, type CompactScored, type HumanRec } from "./pipeline";
 
 // Screener: items feeding the segmentation features (defined with the pipeline).
@@ -55,6 +56,7 @@ export async function submitHuman(id: string, body: Record<string, unknown>) {
   });
   const rec = { id: randomUUID(), created_at: new Date().toISOString(), ...record };
   await db.set(`${COL}/${id}/humans`, rec.id, rec);
+  if ((record as { quality?: string }).quality === "junk") await recordFlag({ kind: "shopper", verdict: "flagged", reason: "junk", text: String((record as { unaided?: { main_message?: string } }).unaided?.main_message ?? ""), study_id: id });
   return reply;
 }
 

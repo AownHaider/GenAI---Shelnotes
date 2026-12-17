@@ -270,6 +270,7 @@ function renderAsk(a) {
   const segs = cache.market.segments;
   const c = a.counts;
   return `<div class="card" style="margin-bottom:16px"><p class="eyebrow"><i></i>${new Date(a.created_at).toLocaleString()}</p><h3 class="st-h3" style="margin-top:8px">“${esc(a.question)}”</h3><p class="note">Asked ${a.answers.length} ${esc(askedWho(a.target))}</p>
+    ${a.flag ? `<p class="note" style="margin-top:4px">Flagged: this question may not be about the product or shopping, so read the answers with care.</p>` : ''}
     ${a.summary ? `<p>${esc(a.summary)}</p>` : ''}
     ${shareBar([{ label: 'Positive', value: c.positive / a.answers.length, color: '#2588fb' }, { label: 'Mixed', value: c.mixed / a.answers.length, color: '#8d5cf6' }, { label: 'Negative', value: c.negative / a.answers.length, color: '#ff821b' }, { label: 'Unsure', value: c.unsure / a.answers.length, color: '#c9c9c5' }])}
     ${a.answers.map(x => `<div class="answer">${blob(x.segment, 30)}<div><span class="who">${esc(x.who)} · ${esc(segs[x.segment]?.name || '')} · ${esc(x.stance)}</span><p>${esc(x.answer)}</p><a class="note" href="javascript:void 0" data-agent="${esc(x.agent_id)}">Open interview</a></div></div>`).join('')}</div>`;
