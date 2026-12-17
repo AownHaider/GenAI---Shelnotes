@@ -135,7 +135,7 @@ export async function humanComparison(doc: StudyDoc) {
   });
   return {
     n: humans.length, coverage,
-    warnings: coverage.filter(c => c.humans < 3).map(c => `Only ${c.humans} real shopper${c.humans === 1 ? "" : "s"} in "${c.name}" (${Math.round(c.market_share * 100)}% of the market): its calibration leans on the pooled gap.`),
+    warnings: coverage.filter(c => c.humans < 3).map(c => `${c.humans === 0 ? "No real shoppers yet" : `Only ${c.humans} real shopper${c.humans === 1 ? "" : "s"}`} in "${c.name}" (${Math.round(c.market_share * 100)}% of the market): its calibration leans on the pooled gap.`),
     calibration, calibrated_market, raw_market,
     fidelity: { purchase_intent_jsd: humanPI.length >= 5 ? jsd(bins(humanPI), bins(agentPI)) : null, human_n: humanPI.length },
     ssr_validity: { pearson_r: corr, n: pairs.length },

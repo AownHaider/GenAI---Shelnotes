@@ -1,0 +1,148 @@
+import { state, esc, pct, num, $, api, getMeta, route, render, go, startAuth, onAuth, signIn, signOut, blob, SEG_COLORS, toast } from './core.js';
+import { installTooltip, marketMap, traitBars, shareBar } from './charts.js';
+import { wizardView } from './wizard.js';
+import { studyView } from './study.js';
+import { methodView } from './method.js';
+
+const FEATURE_LABEL = {
+  wellbeing: 'Wellbeing & health', financial_security: 'Financial security', economic_anxiety: 'Economic anxiety', scepticism: 'Institutional scepticism',
+  religiosity: 'Religiosity', agency: 'Felt control', science_optimism: 'Science optimism', digital: 'Digital media reliance', leisure: 'Leisure orientation',
+};
+export { FEATURE_LABEL };
+
+function sessionBar() {
+  const el = $('#session');
+  if (!state.user) { el.innerHTML = ''; return; }
+  el.innerHTML = `<a class="button dark small" href="#/new">+ New study</a><span>${esc(state.user.email || '')}</span>${state.devAuth ? '' : '<button class="button outline small" data-act="signout">Sign out</button>'}`;
+}
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const act = b.dataset.act;
+  if (act === 'signout') { await signOut(); go('#/'); }
+  if (act === 'google' || act === 'signin' || act === 'create') {
+    const email = $('#auth-email')?.value, pw = $('#auth-pw')?.value;
+    b.disabled = true;
+    try { await signIn(act === 'google' ? 'google' : act === 'create' ? 'create' : 'email', email, pw); }
+    catch { const er = $('#auth-err'); if (er) er.textContent = state.authError; }
+    finally { b.disabled = false; }
+  }
+});
+
+// ---------------------------------------------------------------- landing + workspace
+route(/^\/$/, async main => {
+  const meta = await getMeta();
+  if (!state.authReady) { main.innerHTML = '<section class="st-page"><p class="st-loading">Loading…</p></section>'; return; }
+  if (!state.user) return landing(main, meta);
+  const [studies, me] = await Promise.all([api('/api/v2/studies'), state.me ? state.me : api('/api/v2/me')]);
+  state.me = me;
+  const used = me.used.studies_30d, lim = me.limits.studies_per_30d;
+  main.innerHTML = `<section class="st-page">
+    <div class="spread"><div><p class="eyebrow"><i></i>Your research workspace</p><h1 class="st-h1">Studies</h1>
+      <p class="lede">Each study fields a census-calibrated synthetic population through a standard pack test, then lets you question the market and check it against real shoppers.</p></div>
+      <div class="card" style="min-width:260px"><div class="label">${esc(me.limits.label)} plan</div>
+        <div class="usage" style="margin-top:10px"><div class="meter"><span style="width:${Math.min(100, used / lim * 100)}%"></span></div>${used} of ${lim} studies in 30 days</div>
+        <p class="note" style="margin-top:8px">Up to ${me.limits.max_per_design} consumers per design · ${me.limits.asks_per_study} follow-up questions per study</p>
+        <p style="margin-top:8px">${modeTag(me.llm_mode)}</p></div></div>
+    <div class="study-list">
+      <a class="card study-card" href="#/new" style="border-style:dashed;align-items:center;justify-content:center;text-align:center">${blob(0, 46)}<b>New study</b><span class="note">Product → market → objective → designs → audience</span></a>
+      ${studies.map(s => `<a class="card study-card" href="#/study/${esc(s.id)}">
+        <div class="spread"><span class="tag">${esc(s.market)}</span><span class="tag ${s.status === 'complete' ? 'live' : ''}">${esc(s.status)}</span></div>
+        <h3 class="st-h3">${esc(s.title)}${s.version > 1 ? ` <span class="note">v${s.version}</span>` : ''}</h3>
+        <span class="note">${esc(objLabel(meta, s.objective))}</span>
+        <span class="note">${s.designs} design${s.designs > 1 ? 's' : ''} · ${s.n} consumers · ${new Date(s.created_at).toLocaleDateString()}</span></a>`).join('')}
+    </div>
+    <div class="section grid2">${meta.markets.map(m => `<a class="card" href="#/markets/${m.code}" style="text-decoration:none"><div class="spread"><h3 class="st-h3">${esc(m.name)} market</h3><span class="note">${m.n.toLocaleString()} WVS respondents</span></div>
+      ${shareBar(m.segments.map((s, i) => ({ label: s.name, value: s.share, color: SEG_COLORS[i] })))}</a>`).join('')}</div>
+  </section>`;
+});
+
+function objLabel(meta, id) { return meta.objectives.find(o => o.id === id)?.label ?? id; }
+export function modeTag(mode) {
+  return mode === 'live' ? '<span class="tag live">Live AI</span>' : mode === 'mock' ? '<span class="tag mock">Demo mode: simulated answers</span>' : '<span class="tag warn">AI not configured</span>';
+}
+
+function landing(main, meta) {
+  const pak = meta.markets.find(m => m.code === 'PAK');
+  main.innerHTML = `<section class="st-page">
+    <div class="st-hero"><p class="eyebrow" style="justify-content:center"><i></i>Synthetic consumer research</p>
+      <h1>Test your pack on<br><span>a whole market.</span></h1>
+      <p class="lede">ShelfNotes builds a census-calibrated population from World Values Survey respondents, segments it with data, and runs a standard pack test on hundreds of grounded AI consumers: what they notice, understand, believe and would buy.</p>
+      <div class="row"><a class="button dark" href="#auth">Start a study</a><a class="button outline" href="#/markets/PAK">Explore the Pakistan market</a></div>
+      <div class="seg-cast">${pak.segments.map((s, i) => `<figure style="--i:${i}">${blob(i, 70 + s.share * 160)}<figcaption><b>${esc(s.name)}</b>${pct(s.share)} of adults</figcaption></figure>`).join('')}</div>
+      <p class="note">Pakistan's four data-derived consumer segments, sized by share of the adult population (WVS-7, raked to Census 2023).</p>
+    </div>
+    <div class="steps">
+      <div><b>01</b><h3>Real population</h3><p>${pak.n.toLocaleString()} Pakistani and ${meta.markets.find(m => m.code === 'USA').n.toLocaleString()} American survey respondents, weighted to census age, sex, urban and province shares.</p></div>
+      <div><b>02</b><h3>Data-derived segments</h3><p>Psychographic indices from 30+ survey items, PCA and Gaussian-mixture segmentation. No hand-written personas.</p></div>
+      <div><b>03</b><h3>A proper pack test</h3><p>Glance or considered exposure (ELM), unaided recall, claim funnel, means-end ladders and forced choice, scored with semantic similarity rating.</p></div>
+      <div><b>04</b><h3>Checked against people</h3><p>Send a link to real shoppers: they're classified into segments, matched to synthetic twins and used to calibrate results.</p></div>
+    </div>
+    <div class="card auth-card" id="auth"><h2 class="st-h2">Sign in</h2><p class="note" style="margin-bottom:16px">Use Google or an email and password.</p>
+      ${state.setupError ? `<p class="err">${esc(state.setupError)}</p>` : `
+      <button class="button outline" style="width:100%" data-act="google">Continue with Google</button>
+      <div class="field" style="margin-top:16px"><label for="auth-email">Email</label><input id="auth-email" type="email" autocomplete="email"></div>
+      <div class="field"><label for="auth-pw">Password</label><input id="auth-pw" type="password" autocomplete="current-password"></div>
+      <div class="row"><button class="button dark" data-act="signin">Sign in</button><button class="button outline" data-act="create">Create account</button></div>
+      <p class="err" id="auth-err" style="margin-top:10px">${esc(state.authError)}</p>`}
+    </div></section>`;
+}
+
+// ---------------------------------------------------------------- market explorer
+route(/^\/markets\/(PAK|USA)$/, async (main, code) => {
+  const m = await (await fetch('/api/v2/markets/' + code)).json();
+  let focus = null;
+  const draw = () => {
+    main.innerHTML = `<section class="st-page">
+    <div class="spread"><div><p class="eyebrow"><i></i>Market</p><h1 class="st-h1">${esc(m.name)}</h1>
+      <p class="lede">${m.segments.length} consumer segments found in ${m.source.used_n.toLocaleString()} World Values Survey respondents, weighted to the census. Each dot on the map is a synthetic consumer you can field a study on.</p></div>
+      <div class="row">${['PAK', 'USA'].map(c => `<a class="button ${c === code ? 'dark' : 'outline'} small" href="#/markets/${c}">${c === 'PAK' ? 'Pakistan' : 'United States'}</a>`).join('')}</div></div>
+    <div class="grid2 section" style="margin-top:24px">
+      <div class="card"><h3 class="st-h3">Market map</h3><p class="note">Consumers placed on the first two principal components of their values (PC1 explains ${pct(m.pca.explained[0])}, PC2 ${pct(m.pca.explained[1])}). Select a segment to highlight it.</p>
+        ${marketMap(m.map, m.segments.map(s => s.name), { highlight: focus })}
+        <div class="chips" style="margin-top:10px">${m.segments.map((s, i) => `<button class="chip" data-seg="${i}" aria-pressed="${focus === i}"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${SEG_COLORS[i]};margin-right:6px"></span>${esc(s.name)}</button>`).join('')}</div></div>
+      <div class="card"><h3 class="st-h3">How this population was built</h3>
+        <table class="tbl"><tr><td>Source</td><td>${esc(m.source.survey)}</td></tr>
+        <tr><td>Calibration</td><td>${esc(m.calibration.method)}; design effect ${m.calibration.design_effect}, effective n ${m.calibration.effective_n.toLocaleString()}</td></tr>
+        <tr><td>Census targets</td><td>${esc(m.source.census)}</td></tr>
+        <tr><td>Segmentation</td><td>${esc(m.segmentation.method)}. k = ${m.segmentation.k}; bootstrap stability (ARI) ${m.segmentation.stability_ari}; silhouette ${m.segmentation.silhouette}.</td></tr></table>
+        <details style="margin-top:12px"><summary class="note">Census fit (sample → weighted → target)</summary>
+        <table class="tbl"><tr><th>Group</th><th class="num">Sample</th><th class="num">Weighted</th><th class="num">Census</th></tr>
+        ${Object.entries(m.calibration.margins).flatMap(([dim, cats]) => Object.entries(cats).map(([c, v]) => `<tr><td>${esc(dim.replace('_', ' '))}: ${esc(c)}</td><td class="num">${pct(v.sample, 1)}</td><td class="num">${pct(v.weighted, 1)}</td><td class="num">${pct(v.target, 1)}</td></tr>`)).join('')}</table></details>
+      </div></div>
+    <h2 class="st-h2 section">Segments</h2>
+    <p class="note">Bars show how each segment differs from the market average, in standard deviations, on the indices it was segmented on.</p>
+    <div class="seg-cards" style="margin-top:16px">${m.segments.map((s, i) => `<div class="card seg-card">
+      <div class="seg-head">${blob(i, 54)}<div><div class="seg-share">${pct(s.share)}</div><span class="note">of adults · ${s.n_respondents} respondents</span></div></div>
+      <h3 class="st-h3">${esc(s.name)}</h3><p class="note">${esc(s.summary || s.descriptor)}</p>
+      ${traitBars(m.features.map(f => ({ label: m.indices[f].label, z: s.index_z[f] })))}
+      <details><summary class="note">Who they are</summary>${demoTable(s.demographics)}</details></div>`).join('')}</div>
+    <h2 class="st-h2 section">Indices</h2>
+    <table class="tbl" style="margin-top:12px"><tr><th>Index</th><th>WVS items</th><th>What it captures</th><th class="num">Cronbach α</th></tr>
+    ${Object.entries(m.indices).map(([k, v]) => `<tr><td>${esc(v.label)}${m.features.includes(k) ? '' : ' <span class="tag">trait</span>'}</td><td>${esc(v.items.join(', '))}</td><td>${esc(v.note)}</td><td class="num">${v.alpha ?? '1 item'}</td></tr>`).join('')}</table>
+    <p class="note" style="margin-top:8px">These are proxy indices built from WVS items, not validated consumer scales. Low alphas (for example religiosity in Pakistan, where almost everyone answers at the top of the scale) are reported, not hidden. Validated short scales are used in the real-shopper screener.</p>
+    </section>`;
+  };
+  draw();
+  main.onclick = e => { const c = e.target.closest('[data-seg]'); if (c) { const v = Number(c.dataset.seg); focus = focus === v ? null : v; draw(); } };
+});
+
+function demoTable(d) {
+  const row = (k, label) => d[k] ? `<tr><td>${label}</td><td>${Object.entries(d[k]).sort((a, b) => b[1] - a[1]).map(([c, v]) => `${esc(c)} ${pct(v)}`).join(' · ')}</td></tr>` : '';
+  return `<table class="tbl">${row('age_band', 'Age')}${row('sex', 'Sex')}${row('urban', 'Area')}${row('education', 'Education')}${row('income', 'Income')}${row('region', 'Region')}${row('employment', 'Work')}</table>`;
+}
+
+// Wait for auth before deciding: a deep link or refresh must not bounce to the workspace.
+const gated = view => (main, ...a) => (!state.authReady ? (main.innerHTML = '<section class="st-page"><p class="note">Loading…</p></section>') : state.user ? view(main, ...a) : go('#/'));
+route(/^\/new(?:\?from=(.+))?$/, gated(wizardView));
+route(/^\/study\/([\w-]+)(?:\/(\w+))?$/, gated(studyView));
+route(/^\/method$/, main => methodView(main));
+route(/^auth$/, () => { go('#/'); setTimeout(() => $('#auth')?.scrollIntoView({ behavior: 'smooth' }), 50); });
+
+installTooltip();
+onAuth(() => { sessionBar(); render(); });
+window.addEventListener('hashchange', render);
+startAuth();
+render();
+void num; void toast;

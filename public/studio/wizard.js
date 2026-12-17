@@ -1,0 +1,223 @@
+import { state, esc, pct, $, $$, api, getMeta, go, toast, blob, SEG_COLORS, loadImage, toDataUrl } from './core.js';
+import { shareBar } from './charts.js';
+
+const STEPS = ['Product', 'Market', 'Objective', 'Designs & claims', 'Audience', 'Review'];
+const KEY = 'shelfnotes.wizard.v2';
+let W = null;
+
+function fresh() {
+  return { step: 0, title: '', product_name: '', category: 'snacks', price: '', channel: 'supermarket', market: 'PAK', objective: 'communication',
+    intended_message: '', claims: ['', ''], competitors: '', designs: [], audience: {}, n_per_design: 60, parent_id: null };
+}
+const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify({ ...W, designs: [] })); } catch { /* quota */ } };
+
+export async function wizardView(main, from) {
+  const meta = await getMeta();
+  if (!W) { try { W = { ...fresh(), ...JSON.parse(sessionStorage.getItem(KEY) || '{}'), designs: [] }; } catch { W = fresh(); } }
+  if (from) {
+    // iterate: prefill from an existing study (same seed/population)
+    const prev = await api('/api/v2/studies/' + from);
+    const c = prev.study.config;
+    W = { ...fresh(), title: prev.study.title + ' v' + (prev.study.version + 1), product_name: c.product_name, category: c.category, price: c.price, channel: c.channel,
+      market: c.market, objective: prev.study.objective, intended_message: c.intended_message, claims: c.claims.map(x => x.text), competitors: (c.competitors || []).join(', '),
+      audience: prev.study.audience, n_per_design: prev.study.n_per_design, parent_id: from, step: 3 };
+    history.replaceState(null, '', '#/new');
+  }
+  const markets = {};
+  const loadMarket = async code => (markets[code] ??= await (await fetch('/api/v2/markets/' + code)).json());
+  let audienceInfo = null;
+
+  async function draw() {
+    const m = await loadMarket(W.market);
+    const limit = state.me?.limits?.max_per_design ?? 60;
+    W.n_per_design = Math.min(W.n_per_design, limit);
+    const body = [stepProduct, stepMarket, stepObjective, stepDesigns, stepAudience, stepReview][W.step](meta, m, limit);
+    main.innerHTML = `<section class="st-page">
+      <p class="eyebrow"><i></i>${W.parent_id ? 'Iterate on a study' : 'New study'}</p><h1 class="st-h1" style="font-size:44px">${esc(STEPS[W.step])}</h1>
+      <div class="wiz"><ol class="wiz-steps">${STEPS.map((s, i) => `<li class="${i === W.step ? 'on' : i < W.step ? 'done' : ''}"><b>${i + 1}</b>${s}</li>`).join('')}</ol>
+      <div>${body}<p class="err" id="wiz-err"></p>
+        <div class="wiz-nav"><button class="button outline" data-w="back" ${W.step === 0 ? 'disabled' : ''}>Back</button>
+        ${W.step < 5 ? '<button class="button dark" data-w="next">Continue</button>' : `<button class="button dark" data-w="launch">Launch fieldwork</button>`}</div></div></div></section>`;
+    if (W.step === 4) void refreshAudience();
+  }
+
+  function stepProduct(meta) {
+    return `<div class="field"><label for="w-title">Study name</label><input id="w-title" type="text" value="${esc(W.title)}" placeholder="e.g. After Hours bar: pack v1"></div>
+    <div class="grid2"><div class="field"><label for="w-product">Product name</label><input id="w-product" type="text" value="${esc(W.product_name)}" placeholder="After Hours Protein Bar"></div>
+    <div class="field"><label for="w-price">Shelf price (${W.market === 'PAK' ? 'PKR' : 'USD'})</label><input id="w-price" type="number" min="0" step="any" value="${esc(W.price)}"><small>Shoppers judge value at this price.</small></div></div>
+    <div class="label" style="margin:8px 0">Category</div>
+    <div class="choice-grid">${meta.categories.map(c => `<button class="choice" data-cat="${c.id}" aria-pressed="${W.category === c.id}"><b>${esc(c.label)}</b>${esc(c.examples)}<span class="note">Typical involvement: ${c.involvement < 0.35 ? 'low' : c.involvement < 0.5 ? 'medium' : 'higher'}</span></button>`).join('')}</div>
+    <div class="label" style="margin:18px 0 8px">Where shoppers meet the pack</div>
+    <div class="chips">${meta.channels.map(c => `<button class="chip" data-chan="${c.id}" aria-pressed="${W.channel === c.id}">${esc(c.label)}</button>`).join('')}</div>
+    <p class="note" style="margin-top:8px">The channel sets how much time shoppers have. With involvement and education, it decides who only glances and who looks closely (Elaboration Likelihood Model).</p>`;
+  }
+
+  function stepMarket(meta) {
+    return `<div class="grid2">${meta.markets.map(mk => `<button class="choice" data-mkt="${mk.code}" aria-pressed="${W.market === mk.code}"><b>${esc(mk.name)}</b>
+      <span>${mk.n.toLocaleString()} WVS-7 respondents, raked to the census · ${mk.segments.length} segments</span>
+      ${shareBar(mk.segments.map((s, i) => ({ label: s.name, value: s.share, color: SEG_COLORS[i] })))}</button>`).join('')}</div>
+      <p class="note" style="margin-top:14px">Other countries are coming soon. Each market needs its own survey wave and census targets before it can be fielded. <a href="#/markets/${W.market}">Explore this market</a></p>`;
+  }
+
+  function stepObjective(meta) {
+    const help = { communication: 'One design. Does the pack say what you intend, to whom, and is it believed?', pick_winner: 'Two or three designs. Each consumer sees one (monadic), then picks between all of them.',
+      redesign: 'Current pack versus new pack, same population. Upload the current pack first.', claims: 'Rank and test up to six claims: noticed, understood and believed by segment.' };
+    return `<div class="choice-grid">${meta.objectives.map(o => `<button class="choice" data-obj="${o.id}" aria-pressed="${W.objective === o.id}"><b>${esc(o.label)}</b>${esc(help[o.id])}</button>`).join('')}</div>`;
+  }
+
+  function stepDesigns() {
+    const max = W.objective === 'redesign' ? 2 : W.objective === 'pick_winner' ? 3 : 1;
+    const names = W.objective === 'redesign' ? ['Current pack', 'New pack'] : ['Design A', 'Design B', 'Design C'];
+    return `<div class="label" style="margin-bottom:8px">Pack design${max > 1 ? 's' : ''} ${W.parent_id ? '<span class="note">(upload again: images are not copied between versions)</span>' : ''}</div>
+    <div class="designs">${Array.from({ length: max }, (_, i) => { const d = W.designs[i]; return `<div class="design-slot">${d ? `<img src="${d.image}" alt="Design ${i + 1}"><input type="text" data-dlabel="${i}" value="${esc(d.label)}"><button class="button quiet small" data-drm="${i}">Remove</button>` : `${blob(i, 40)}<button class="button outline small" data-dadd="${i}">Upload ${esc(names[i])}</button><span class="note">PNG, JPEG or WebP, front of pack</span>`}</div>`; }).join('')}</div>
+    <div class="field" style="margin-top:20px"><label for="w-msg">The one message the pack should land</label><textarea id="w-msg" placeholder="A high-protein bar with no added sugar, for a guilt-free late-night snack">${esc(W.intended_message)}</textarea><small>Withheld from consumers. We measure how close their own takeaway comes to this.</small></div>
+    <div class="label">Claims on the pack, most important first</div>
+    <div id="claims" style="margin-top:8px">${W.claims.map((c, i) => `<div class="claim-row"><b>${i + 1}</b><input type="text" data-claim="${i}" value="${esc(c)}" placeholder="${['20g protein', 'No added sugar', 'Made with real dates'][i] || 'Another claim'}"><button class="button quiet small" data-cup="${i}" aria-label="Move up">↑</button><button class="button quiet small" data-crm="${i}" aria-label="Remove">✕</button></div>`).join('')}</div>
+    ${W.claims.length < 6 ? '<button class="button outline small" data-cadd>Add claim</button>' : ''}
+    <div class="field" style="margin-top:18px"><label for="w-comp">Main competitors on the shelf (optional)</label><input id="w-comp" type="text" value="${esc(W.competitors)}" placeholder="e.g. Snickers Protein, local granola bars"></div>`;
+  }
+
+  function stepAudience(meta, m, limit) {
+    const a = W.audience;
+    const chips = (key, opts) => `<div class="chips">${opts.map(([v, l]) => `<button class="chip" data-aud="${key}" data-val="${esc(v)}" aria-pressed="${(a[key] || []).includes(v)}">${esc(l)}</button>`).join('')}</div>`;
+    const moe = n => Math.round(196 * Math.sqrt(0.25 / n) * 10) / 10;
+    return `<div class="grid2" style="grid-template-columns:1.2fr .8fr"><div>
+      <p class="note" style="margin-bottom:14px">Leave everything unselected to test on the whole adult market. Filters narrow who gets sampled; segment proportions are kept within the filter.</p>
+      <div class="label">Segments</div>${chips('segments', m.segments.map((s, i) => [i, s.name]))}
+      <div class="label" style="margin-top:14px">Age</div>${chips('age_bands', ['18-29', '30-44', '45-59', '60+'].map(x => [x, x]))}
+      <div class="label" style="margin-top:14px">Sex</div>${chips('sexes', [['female', 'Women'], ['male', 'Men']])}
+      <div class="label" style="margin-top:14px">Area</div>${chips('urban', [['urban', 'Urban'], ['rural', 'Rural']])}
+      <div class="label" style="margin-top:14px">Region</div>${chips('regions', m.regions.map(r => [r, r]))}
+      <div class="label" style="margin-top:14px">Education</div>${chips('education', [['lower', 'Lower'], ['middle', 'Middle'], ['higher', 'Higher']])}
+      <div class="label" style="margin-top:14px">Household income</div>${chips('income', [['low', 'Low'], ['middle', 'Middle'], ['high', 'High']])}
+      <div class="field" style="margin-top:18px"><label for="w-n">Consumers per design: <b id="w-nv">${W.n_per_design}</b></label><input id="w-n" type="range" min="20" max="${limit}" step="10" value="${W.n_per_design}">
+      <small>About ±<span id="w-moe">${moe(W.n_per_design)}</span> points of margin on a percentage, per design. Your plan allows up to ${limit}.</small></div>
+    </div><div><div class="card aud-box" id="aud-box"><p class="note">Calculating audience…</p></div></div></div>`;
+  }
+
+  async function refreshAudience() {
+    const box = $('#aud-box'); if (!box) return;
+    try {
+      const m = await loadMarket(W.market);
+      audienceInfo = await (await fetch(`/api/v2/markets/${W.market}/audience`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(W.audience) })).json();
+      box.innerHTML = `<div class="label">Your audience</div><div class="kpi"><span class="big">${pct(audienceInfo.share_of_market)}</span><span class="ci">of ${esc(m.name)}'s adults · ${audienceInfo.available} synthetic consumers available</span></div>
+        <div class="label" style="margin-top:14px">Segment mix</div>${shareBar(m.segments.map((s, i) => ({ label: s.name, value: audienceInfo.by_segment[i] || 0, color: SEG_COLORS[i] })))}
+        ${audienceInfo.available < 20 ? '<p class="err" style="margin-top:10px">Too narrow: loosen the filters.</p>' : ''}`;
+    } catch { box.innerHTML = '<p class="err">Could not size the audience.</p>'; }
+  }
+
+  function audienceLabel(m) {
+    const a = W.audience, parts = [];
+    if (a.segments?.length) parts.push(a.segments.map(i => m.segments[i].name).join(' + '));
+    if (a.age_bands?.length) parts.push('aged ' + a.age_bands.join(', '));
+    if (a.sexes?.length === 1) parts.push(a.sexes[0] === 'female' ? 'women' : 'men');
+    if (a.urban?.length === 1) parts.push(a.urban[0]);
+    if (a.regions?.length) parts.push(a.regions.join(', '));
+    if (a.education?.length) parts.push(a.education.join('/') + ' education');
+    if (a.income?.length) parts.push(a.income.join('/') + ' income');
+    return parts.length ? parts.join(' · ') : 'All adults in ' + m.name;
+  }
+
+  function stepReview(meta, m) {
+    const nD = W.designs.length || 1, total = W.n_per_design * nD;
+    const cat = meta.categories.find(c => c.id === W.category);
+    return `<div class="grid2"><div class="card stack">
+      <div><div class="label">Product</div>${esc(W.product_name)} · ${esc(cat?.label)} · ${W.market === 'PAK' ? 'PKR' : 'USD'} ${esc(W.price)} · ${esc(meta.channels.find(c => c.id === W.channel)?.label)}</div>
+      <div><div class="label">Objective</div>${esc(meta.objectives.find(o => o.id === W.objective)?.label)}</div>
+      <div><div class="label">Intended message</div>${esc(W.intended_message)}</div>
+      <div><div class="label">Claims</div>${W.claims.filter(Boolean).map((c, i) => `${i + 1}. ${esc(c)}`).join('<br>')}</div>
+      <div><div class="label">Audience</div>${esc(audienceLabel(m))}</div>
+      <div class="row">${W.designs.map(d => `<img src="${d.image}" alt="" style="height:70px;border-radius:8px">`).join('')}</div></div>
+      <div class="card stack"><div class="label">Fieldwork plan</div>
+      <p>${total} synthetic consumers from ${esc(m.name)} (${W.n_per_design} per design), sampled in proportion to the segments.</p>
+      <ol class="note" style="padding-left:18px"><li>Each consumer is grounded in their own survey answers and the local shopping context.</li>
+      <li>They meet the pack at their processing depth: a 2–3 second glance at a low-resolution view, or a closer look.</li>
+      <li>Unaided: first noticed, recall, takeaway, appeal, clarity, distinctiveness, value, purchase intent.</li>
+      <li>Aided: each claim noticed, understood and believed; a means-end ladder; benefit importance${nD > 1 ? '; forced choice between designs' : ''}.</li>
+      <li>Free-text answers are scored on 1–5 scales by semantic similarity rating, then analysed with bootstrap intervals.</li></ol>
+      <p class="note">About ${total * 2} model calls · runs in roughly ${Math.max(1, Math.round(total / 30))}–${Math.max(2, Math.round(total / 15))} minutes.</p></div></div>`;
+  }
+
+  function collect() {
+    const v = id => $(id)?.value;
+    if ($('#w-title')) { W.title = v('#w-title'); W.product_name = v('#w-product'); W.price = v('#w-price'); }
+    if ($('#w-msg')) {
+      W.intended_message = v('#w-msg'); W.competitors = v('#w-comp');
+      $$('[data-claim]').forEach(el => (W.claims[+el.dataset.claim] = el.value));
+      $$('[data-dlabel]').forEach(el => { if (W.designs[+el.dataset.dlabel]) W.designs[+el.dataset.dlabel].label = el.value; });
+    }
+    save();
+  }
+
+  function validate() {
+    const e = [];
+    if (W.step === 0) { if (!W.product_name?.trim()) e.push('Enter the product name.'); if (!(Number(W.price) > 0)) e.push('Enter a shelf price.'); }
+    if (W.step === 3) {
+      const need = W.objective === 'pick_winner' || W.objective === 'redesign' ? 2 : 1;
+      if (W.designs.length < need) e.push(`Upload ${need} design${need > 1 ? 's' : ''} for this objective.`);
+      if (!W.intended_message?.trim()) e.push('Write the intended message.');
+      if (!W.claims.some(c => c.trim())) e.push('Add at least one claim.');
+    }
+    if (W.step === 4 && audienceInfo && audienceInfo.available < 20) e.push('The audience is too narrow.');
+    $('#wiz-err').textContent = e.join(' ');
+    return !e.length;
+  }
+
+  main.onclick = async ev => {
+    const t = ev.target.closest('button'); if (!t) return;
+    const d = t.dataset;
+    if (d.cat) { collect(); W.category = d.cat; return draw(); }
+    if (d.chan) { collect(); W.channel = d.chan; return draw(); }
+    if (d.mkt) { W.market = d.mkt; W.audience = {}; save(); return draw(); }
+    if (d.obj) { W.objective = d.obj; save(); return draw(); }
+    if (d.aud) {
+      const key = d.aud, val = key === 'segments' ? Number(d.val) : d.val;
+      const cur = W.audience[key] || [];
+      W.audience[key] = cur.includes(val) ? cur.filter(x => x !== val) : [...cur, val];
+      t.setAttribute('aria-pressed', String(W.audience[key].includes(val))); save(); return refreshAudience();
+    }
+    if (d.dadd !== undefined) return pickImage(Number(d.dadd));
+    if (d.drm !== undefined) { collect(); W.designs.splice(Number(d.drm), 1); return draw(); }
+    if (d.cadd !== undefined) { collect(); W.claims.push(''); return draw(); }
+    if (d.crm !== undefined) { collect(); W.claims.splice(Number(d.crm), 1); if (!W.claims.length) W.claims.push(''); return draw(); }
+    if (d.cup !== undefined) { collect(); const i = Number(d.cup); if (i > 0) [W.claims[i - 1], W.claims[i]] = [W.claims[i], W.claims[i - 1]]; return draw(); }
+    if (d.w === 'back') { collect(); W.step--; return draw(); }
+    if (d.w === 'next') { collect(); if (validate()) { W.step++; save(); draw(); } return; }
+    if (d.w === 'launch') {
+      collect(); t.disabled = true; t.textContent = 'Building your market…';
+      try {
+        const m = await loadMarket(W.market);
+        const st = await api('/api/v2/studies', {
+          title: W.title || W.product_name, objective: W.objective, market: W.market, product_name: W.product_name, category: W.category, price: Number(W.price), channel: W.channel,
+          intended_message: W.intended_message, claims: W.claims.filter(c => c.trim()), competitors: W.competitors.split(',').map(s => s.trim()).filter(Boolean),
+          designs: W.designs.map(x => ({ label: x.label, image: x.image, glance_image: x.glance_image })), audience: W.audience, audience_label: audienceLabel(m),
+          n_per_design: W.n_per_design, parent_id: W.parent_id || undefined,
+        });
+        W = fresh(); sessionStorage.removeItem(KEY);
+        go('#/study/' + st.id + '/fieldwork');
+      } catch (e) { $('#wiz-err').textContent = e.message; t.disabled = false; t.textContent = 'Launch fieldwork'; }
+    }
+  };
+  main.oninput = ev => {
+    if (ev.target.id === 'w-n') { W.n_per_design = Number(ev.target.value); $('#w-nv').textContent = W.n_per_design; $('#w-moe').textContent = Math.round(196 * Math.sqrt(0.25 / W.n_per_design) * 10) / 10; save(); }
+  };
+
+  function pickImage(i) {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'image/png,image/jpeg,image/webp';
+    inp.onchange = async () => {
+      const f = inp.files?.[0]; if (!f) return;
+      try {
+        collect();
+        const img = await loadImage(f);
+        const names = W.objective === 'redesign' ? ['Current pack', 'New pack'] : ['Design A', 'Design B', 'Design C'];
+        W.designs[i] = { label: W.designs[i]?.label || names[i], image: toDataUrl(img, 1024, 0.82), glance_image: toDataUrl(img, 220, 0.7, 1.2) };
+        W.designs = W.designs.filter(Boolean);
+        draw();
+      } catch { toast('That image could not be read.'); }
+    };
+    inp.click();
+  }
+
+  await draw();
+}

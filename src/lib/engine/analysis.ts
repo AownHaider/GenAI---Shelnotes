@@ -188,6 +188,7 @@ export async function analyse(cfg: StudyConfig, market: MarketPack, agents: Map<
 type DesignResult = { design_id: string; label: string; kpis: ReturnType<typeof kpis>; claims: { claim_id: string; text: string; noticed: { value: number | null }; understood: { value: number | null }; believed: { value: number | null } }[]; message_match: { matched: { value: number | null } }; segments: { name: string; purchase_top2: number | null; n: number }[]; depth: { glance: number; considered: number }; by_depth: { mode: string; message_match: number | null }[] };
 
 function verdict(cfg: StudyConfig, designs: DesignResult[], choice: { overall: { design_id: string; label: string; share: { value: number | null } }[] } | null) {
+  const f2 = (v: number | null | undefined) => (v == null ? "n/a" : v.toFixed(2));
   const pct = (v: number | null | undefined) => (v == null ? "n/a" : Math.round(v * 100) + "%");
   const best = choice ? [...choice.overall].sort((a, b) => (b.share.value ?? 0) - (a.share.value ?? 0))[0] : null;
   const lead = designs.find(d => d.design_id === best?.design_id) ?? designs[0];
@@ -200,13 +201,13 @@ function verdict(cfg: StudyConfig, designs: DesignResult[], choice: { overall: {
   if (weakUnder && (weakUnder.understood.value ?? 1) < 0.4) actions.push({ title: `Reword "${weakUnder.text}"`, detail: `Shoppers who noticed it often read it differently (${pct(weakUnder.understood.value)} understood it as intended). Use plainer words.`, metric: "understood" });
   const glance = lead.by_depth.find(d => d.mode === "glance");
   if (glance && lead.depth.glance > lead.depth.considered && (glance.message_match ?? 1) < 0.45) actions.push({ title: "Win the glance", detail: `Most shoppers in this channel only glance (${lead.depth.glance} of ${lead.depth.glance + lead.depth.considered}). At a glance the takeaway drifts from your intended message, so make the single core message larger and simpler.`, metric: "message_match" });
-  if ((lead.kpis.value.mean.value ?? 3) < 2.8) actions.push({ title: "Address price perception", detail: `Value for money scores ${lead.kpis.value.mean.value}/5. Consider a smaller pack size, an explicit per-serving price, or stronger quality cues.`, metric: "value" });
+  if ((lead.kpis.value.mean.value ?? 3) < 2.8) actions.push({ title: "Address price perception", detail: `Value for money scores ${f2(lead.kpis.value.mean.value)}/5. Consider a smaller pack size, an explicit per-serving price, or stronger quality cues.`, metric: "value" });
   const segs = [...lead.segments].filter(s => s.n >= 5).sort((a, b) => (b.purchase_top2 ?? 0) - (a.purchase_top2 ?? 0));
   return {
     lead_design: lead.design_id,
     headline: designs.length > 1 && best
-      ? `${best.label} wins: ${pct(best.share.value)} would choose it; purchase intent ${lead.kpis.purchase_intent.mean.value}/5.`
-      : `Purchase intent ${lead.kpis.purchase_intent.mean.value}/5 (top-2-box ${pct(lead.kpis.purchase_intent.top2.value)}); ${pct(lead.message_match.matched.value)} took away your intended message.`,
+      ? `${best.label} wins: ${pct(best.share.value)} would choose it; purchase intent ${f2(lead.kpis.purchase_intent.mean.value)}/5.`
+      : `Purchase intent ${f2(lead.kpis.purchase_intent.mean.value)}/5 (top-2-box ${pct(lead.kpis.purchase_intent.top2.value)}); ${pct(lead.message_match.matched.value)} took away your intended message.`,
     strongest_segment: segs[0]?.name ?? null, weakest_segment: segs[segs.length - 1]?.name ?? null,
     actions: actions.slice(0, 3),
   };

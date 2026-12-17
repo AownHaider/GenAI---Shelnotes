@@ -1,6 +1,6 @@
 // Minimal document store: Firestore in production; a JSON-file store for local
 // development and tests (SHELFNOTES_DEV_STORE=1, never in production).
-import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 export interface DocStore {
@@ -8,6 +8,7 @@ export interface DocStore {
   set(col: string, id: string, data: object): Promise<void>;
   merge(col: string, id: string, data: object): Promise<void>;
   list<T>(col: string, where?: { field: string; value: string }, limit?: number): Promise<(T & { _id: string })[]>;
+  ids(col: string): Promise<string[]>;
   remove(col: string, id: string): Promise<void>;
 }
 
@@ -21,7 +22,9 @@ const fileStore: DocStore = {
   async set(col, id, data) {
     const dir = path.join(devRoot, safe(col));
     await mkdir(dir, { recursive: true });
-    await writeFile(path.join(dir, safe(id) + ".json"), JSON.stringify(data));
+    const tmp = path.join(dir, `.${safe(id)}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`);
+    await writeFile(tmp, JSON.stringify(data));
+    await rename(tmp, path.join(dir, safe(id) + ".json")); // atomic replace
   },
   async merge(col, id, data) {
     const cur = (await fileStore.get<object>(col, id)) ?? {};
@@ -39,6 +42,9 @@ const fileStore: DocStore = {
     return out.slice(0, limit);
   },
   async remove(col, id) { await rm(path.join(devRoot, safe(col), safe(id) + ".json"), { force: true }); },
+  async ids(col) {
+    try { return (await readdir(path.join(devRoot, safe(col)))).filter(f => f.endsWith(".json")).map(f => f.replace(/\.json$/, "")); } catch { return []; }
+  },
 };
 
 async function firestoreStore(): Promise<DocStore> {
@@ -58,6 +64,7 @@ async function firestoreStore(): Promise<DocStore> {
       return snap.docs.map(d => ({ ...(d.data() as object), _id: d.id }) as never);
     },
     async remove(col, id) { await db.collection(col).doc(id).delete(); },
+    async ids(col) { return (await db.collection(col).listDocuments()).map(d => d.id); },
   };
 }
 

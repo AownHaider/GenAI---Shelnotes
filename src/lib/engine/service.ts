@@ -22,7 +22,7 @@ export const OBJECTIVES = {
 } as const;
 export type Objective = keyof typeof OBJECTIVES;
 
-export interface PlanItem { agent_id: string; design_id: string; depth: Depth }
+export interface PlanItem { agent_id: string; design_id: string; depth: Depth; segment: number }
 export interface StudyDoc {
   id: string; owner_uid: string; owner_email: string | null; created_at: string; updated_at: string;
   title: string; objective: Objective;
@@ -109,7 +109,7 @@ export async function createStudy(input: CreateInput, owner: { uid: string; emai
   let k = 0;
   for (const group of bySeg.values()) for (const a of group) {
     const d = designs[k++ % designs.length];
-    plan.push({ agent_id: a.id, design_id: d.id, depth: processingDepth(a, CATEGORIES[config.category], input.channel, priceStakes, rng) });
+    plan.push({ agent_id: a.id, design_id: d.id, segment: a.segment, depth: processingDepth(a, CATEGORIES[config.category], input.channel, priceStakes, rng) });
   }
   rng.shuffle(plan);
   const now = new Date().toISOString();
@@ -133,6 +133,7 @@ export function publicStudy(doc: StudyDoc) {
     plan_summary: {
       total: plan.length,
       glance: plan.filter(p => p.depth.mode === "glance").length,
+      segments: plan.map(p => p.segment),
       by_design: Object.fromEntries(doc.config.designs.map(d => [d.id, plan.filter(p => p.design_id === d.id).length])),
     },
   };
@@ -156,50 +157,56 @@ export async function loadConfig(doc: StudyDoc): Promise<StudyConfig> {
   return { ...doc.config, designs };
 }
 
+export async function batchesDone(id: string): Promise<number[]> {
+  const db = await store();
+  return (await db.ids(`${COL}/${id}/responses`)).map(Number).filter(Number.isInteger).sort((x, y) => x - y);
+}
+
+/** Concurrency-safe: each batch writes only its own document (no shared counters). */
 export async function runBatch(id: string, uid: string, batch: number) {
   const db = await store();
   const doc = await getStudy(id, uid);
   if (!Number.isInteger(batch) || batch < 0 || batch >= doc.batches_total) throw new StudyError("Invalid batch.");
-  if (doc.batches_done.includes(batch)) return { batch, skipped: true, done: doc.batches_done.length, total: doc.batches_total };
+  const key = String(batch).padStart(4, "0");
+  if (await db.get(`${COL}/${id}/responses`, key)) return { batch, skipped: true, total: doc.batches_total };
   if (llmMode() === "unconfigured") throw new StudyError("Live AI is not configured on this server yet.", 503);
   const cfg = await loadConfig(doc);
   const items = doc.plan.slice(batch * BATCH_SIZE, (batch + 1) * BATCH_SIZE);
   const agents = new Map(getAgents(doc.config.market).map(a => [a.id, a]));
   const usage = emptyUsage();
   const responses = await runInterviews(items.map(p => ({ agent: agents.get(p.agent_id)!, design: cfg.designs.find(d => d.id === p.design_id)!, depth: p.depth })), cfg, usage, doc.seed + batch);
-  await db.set(`${COL}/${id}/responses`, String(batch).padStart(4, "0"), { batch, responses });
-  // re-read to merge concurrent batch progress
-  const fresh = (await db.get<StudyDoc>(COL, id))!;
-  const done = [...new Set([...fresh.batches_done, batch])].sort((a, b) => a - b);
-  await db.merge(COL, id, {
-    status: "fieldwork", batches_done: done, failed: fresh.failed + responses.filter(r => r.error).length,
-    usage: addUsage(fresh.usage, usage), updated_at: new Date().toISOString(),
-  });
-  return { batch, done: done.length, total: doc.batches_total, failed: responses.filter(r => r.error).length,
-    preview: responses.filter(r => !r.error).slice(0, 2).map(r => ({ agent_id: r.agent_id, mode: r.depth.mode, main_message: r.unaided.main_message, purchase_text: r.unaided.purchase_text })) };
+  await db.set(`${COL}/${id}/responses`, key, { batch, responses, usage, created_at: new Date().toISOString() });
+  if (doc.status === "draft") await db.merge(COL, id, { status: "fieldwork", updated_at: new Date().toISOString() });
+  return { batch, total: doc.batches_total, failed: responses.filter(r => r.error).length,
+    preview: responses.filter(r => !r.error).slice(0, 2).map(r => ({ agent_id: r.agent_id, segment: agents.get(r.agent_id)?.segment ?? 0, mode: r.depth.mode, main_message: r.unaided.main_message, purchase_text: r.unaided.purchase_text })) };
+}
+
+async function responseDocs(id: string) {
+  const db = await store();
+  const docs = await db.list<{ batch: number; responses: AgentResponse[]; usage?: Usage }>(`${COL}/${id}/responses`, undefined, 1000);
+  return docs.sort((a, b) => a.batch - b.batch);
 }
 
 export async function allResponses(id: string): Promise<AgentResponse[]> {
-  const db = await store();
-  const docs = await db.list<{ batch: number; responses: AgentResponse[] }>(`${COL}/${id}/responses`, undefined, 1000);
-  return docs.sort((a, b) => a.batch - b.batch).flatMap(d => d.responses);
+  return (await responseDocs(id)).flatMap(d => d.responses);
 }
 
 export async function finalize(id: string, uid: string) {
   const db = await store();
   const doc = await getStudy(id, uid);
-  if (doc.batches_done.length < doc.batches_total) throw new StudyError(`Fieldwork is not finished (${doc.batches_done.length}/${doc.batches_total} batches).`, 409);
+  const rdocs = await responseDocs(id);
+  if (rdocs.length < doc.batches_total) throw new StudyError(`Fieldwork is not finished (${rdocs.length}/${doc.batches_total} batches).`, 409);
   await db.merge(COL, id, { status: "analysing", updated_at: new Date().toISOString() });
   try {
     const cfg = await loadConfig(doc);
-    const responses = await allResponses(id);
+    const responses = rdocs.flatMap(d => d.responses);
+    const fieldUsage = rdocs.reduce((u, d) => (d.usage ? addUsage(u, d.usage) : u), emptyUsage());
     const agents = new Map(getAgents(doc.config.market).map(a => [a.id, a]));
     const usage = emptyUsage();
     const scored = await scoreResponses(cfg, agents, responses, usage);
     const results = await analyse(cfg, getMarket(doc.config.market), agents, responses, scored, usage, doc.seed);
     await db.set(`${COL}/${id}/results`, "latest", { generated_at: new Date().toISOString(), results, scored: compactScored(scored) });
-    const fresh = (await db.get<StudyDoc>(COL, id))!;
-    await db.merge(COL, id, { status: "complete", usage: addUsage(fresh.usage, usage), updated_at: new Date().toISOString() });
+    await db.merge(COL, id, { status: "complete", failed: responses.filter(r => r.error).length, usage: addUsage(fieldUsage, usage), updated_at: new Date().toISOString() });
     return { status: "complete" };
   } catch (e) {
     await db.merge(COL, id, { status: "failed", error: e instanceof Error ? e.message.slice(0, 300) : "analysis failed" });
@@ -216,8 +223,9 @@ function compactScored(rows: ScoredResponse[]) {
 export async function getResults(id: string, uid: string) {
   const db = await store();
   const doc = await getStudy(id, uid);
-  const res = await db.get<{ generated_at: string; results: unknown }>(`${COL}/${id}/results`, "latest");
-  return { study: publicStudy(doc), results: res?.results ?? null, generated_at: res?.generated_at ?? null };
+  const res = doc.status === "complete" ? await db.get<{ generated_at: string; results: unknown }>(`${COL}/${id}/results`, "latest") : null;
+  const done = doc.status === "complete" ? [] : await batchesDone(id);
+  return { study: { ...publicStudy(doc), ...(doc.status === "complete" ? {} : { batches_done: done }) }, results: res?.results ?? null, generated_at: res?.generated_at ?? null };
 }
 
 /** Respondent drill-down: one consumer's profile + full interview. */
