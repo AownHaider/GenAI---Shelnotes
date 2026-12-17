@@ -38,7 +38,8 @@ async function viaN8n<T>(step: Step, payload: unknown, timeoutMs: number): Promi
     throw new StepError(`The n8n ${step} workflow did not answer in time.`, 504);
   }
   const data = await res.json().catch(() => null) as (T & { error?: string; status?: number }) | null;
-  if (!res.ok || !data || data.error) throw new StepError(data?.error ?? `The n8n ${step} workflow returned HTTP ${res.status}.`, data?.status ?? 502);
+  // n8n answers 422 when a step rejects its input; pass that on. Anything else (auth, outage) is a server fault.
+  if (!res.ok || !data || data.error) throw new StepError(data?.error ?? `The n8n ${step} workflow returned HTTP ${res.status}.`, data?.status ?? (res.status === 422 ? 422 : 502));
   return data;
 }
 

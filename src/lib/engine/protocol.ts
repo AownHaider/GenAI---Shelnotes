@@ -145,6 +145,9 @@ export function stage2Request(x: Assignment, cfg: StudyConfig, unaided: UnaidedA
   const rng = new Rng((hashSeed(agent.id + design.id) ^ seed) + 99);
   const cat = CATEGORIES[cfg.category];
   const multi = cfg.designs.length > 1;
+  // Counterbalance the choice set: each consumer sees the designs in their own fixed order,
+  // so a model's lean towards the first image cannot decide the winner.
+  const order = [...cfg.designs].sort((a, b) => hashSeed(agent.id + a.id + seed) - hashSeed(agent.id + b.id + seed));
   return {
     system: systemPrompt(agent, cfg),
     user: [
@@ -155,9 +158,9 @@ export function stage2Request(x: Assignment, cfg: StudyConfig, unaided: UnaidedA
       "understood_as (what the claim means to you, in your words), belief_text (whether you believe it and why, in your words).",
       "ladder: think about the one feature of this product that matters most to you (attribute), what it does for you (consequence), and why that matters in your life (value_id from: " + VALUES.map(v => `${v.id} = ${v.label}`).join("; ") + "), with a short why.",
       "benefit_importance: when you buy " + cat.label.toLowerCase() + ", how important is each of these to you, 1 (not at all) to 5 (extremely): " + cat.benefits.map(b => `${b.id} = ${b.label}`).join("; ") + ".",
-      ...(multi ? [`choice: the remaining images show all the designs being considered, in this order: ${cfg.designs.map(d => d.id + " = " + d.label).join(", ")}, all at ${price}. If you had to pick one, which design_id would you pick, and why?`] : []),
+      ...(multi ? [`choice: the remaining images show all the designs being considered, in this order: ${order.map(d => d.id + " = " + d.label).join(", ")}, all at ${price}. If you had to pick one, which design_id would you pick, and why?`] : []),
     ].join("\n"),
-    images: [{ url: img, detail: depth.mode === "glance" ? "low" : "auto" }, ...(multi ? cfg.designs.map(d => ({ url: d.image, detail: "low" as const })) : [])],
+    images: [{ url: img, detail: depth.mode === "glance" ? "low" : "auto" }, ...(multi ? order.map(d => ({ url: d.image, detail: "low" as const })) : [])],
     schemaName: "aided", schema: aidedSchema(cfg), seed: seed + 1,
     mock: () => mockAided(agent, cfg, design, depth, rng),
   };

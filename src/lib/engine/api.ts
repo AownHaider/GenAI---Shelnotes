@@ -2,6 +2,7 @@ import "server-only";
 import { AuthError, requireAuthenticatedUser, type AuthenticatedUser } from "@/lib/auth-server";
 import { LlmError } from "./llm";
 import { StudyError } from "./service";
+import { StepError } from "./pipeline";
 import { StoreError, devMode, store } from "./store";
 
 export const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -10,7 +11,7 @@ export async function handle(action: () => Promise<unknown>, status = 200) {
   try {
     return json(await action(), status);
   } catch (e) {
-    if (e instanceof StudyError || e instanceof AuthError || e instanceof StoreError || e instanceof LlmError) return json({ error: e.message }, e.status);
+    if (e instanceof StudyError || e instanceof AuthError || e instanceof StoreError || e instanceof LlmError || e instanceof StepError) return json({ error: e.message }, e.status);
     console.error("v2 api error", e instanceof Error ? e.message : e);
     return json({ error: "ShelfNotes could not complete the request." }, 500);
   }
