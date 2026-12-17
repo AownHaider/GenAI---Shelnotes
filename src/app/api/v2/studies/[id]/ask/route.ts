@@ -4,7 +4,7 @@ import { StudyError, getStudy } from "@/lib/engine/service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 export function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return handle(async () => listAsks((await params).id, (await user(request)).uid));

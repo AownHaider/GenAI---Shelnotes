@@ -15,9 +15,9 @@
     0,
     0
    ],
-   "id": "ed28c7ef-a6e1-4432-b561-eae90d3e4eff",
+   "id": "19b90785-9b37-49a9-a2d5-05e186a2934c",
    "name": "Webhook",
-   "webhookId": "bfd3dbcf-a954-49c2-943c-443b284e7ff7",
+   "webhookId": "ee698226-bda9-4099-99d8-01dd7902d0a1",
    "credentials": {
     "httpHeaderAuth": {
      "id": "aYGhuEIJ20GTb7ri",
@@ -35,7 +35,7 @@
     220,
     0
    ],
-   "id": "d4bcd183-2e50-41d3-ad76-0dbb3b2538e5",
+   "id": "ae0c07f7-f9d1-45e4-9a18-73529e8ddcdb",
    "name": "Classify shopper, list texts",
    "onError": "continueErrorOutput"
   },
@@ -50,7 +50,7 @@
      },
      "conditions": [
       {
-       "id": "fd445b48-7513-4fb9-8cf7-18b4d86ec0d7",
+       "id": "c652bf6e-f103-4229-b74f-217a67b8b6d8",
        "leftValue": "={{ $json.demo === true }}",
        "rightValue": true,
        "operator": {
@@ -70,7 +70,7 @@
     440,
     0
    ],
-   "id": "b8882f05-a624-4841-b34a-3605aa76c71c",
+   "id": "f6029f6c-f470-4471-8325-03d659b031a0",
    "name": "Demo mode?"
   },
   {
@@ -103,7 +103,7 @@
     660,
     120
    ],
-   "id": "19d0cc2c-ae8d-48f7-8ac8-4e1b362cb3b7",
+   "id": "d4e3301b-fe53-46b8-a3e3-2c3d1b3e7f24",
    "name": "OpenRouter: embeddings",
    "credentials": {
     "httpHeaderAuth": {
@@ -123,7 +123,7 @@
     880,
     0
    ],
-   "id": "2b0b3de9-7c5c-4741-b5c7-0dce8d665122",
+   "id": "fbc0080e-dfc1-4187-ac1c-7017b2e1126e",
    "name": "Score shopper, find twin",
    "onError": "continueErrorOutput"
   },
@@ -141,7 +141,7 @@
     1100,
     0
    ],
-   "id": "1961eaec-c01e-4595-8261-8b9d862f8a4d",
+   "id": "488997c4-4b27-4ab3-941e-e391aa88b12c",
    "name": "Respond"
   },
   {
@@ -158,7 +158,7 @@
     1100,
     300
    ],
-   "id": "dd7c5079-fba2-4bf6-9393-ab0ac04f60c3",
+   "id": "686990d5-d929-4b03-9046-efaad2cf7d3d",
    "name": "Respond with error"
   },
   {
@@ -171,8 +171,8 @@
     660,
     320
    ],
-   "id": "0407893b-36ae-4510-be4d-99558e3bfe81",
-   "name": "Find failed calls: embeddings"
+   "id": "383aaa5b-e8cc-4cfe-864f-3c8d5a1c2f5b",
+   "name": "Find failed calls: embeddings (1)"
   },
   {
    "parameters": {
@@ -185,7 +185,7 @@
      },
      "conditions": [
       {
-       "id": "02b3abd4-18f3-49b5-96dd-4bb91e8ff174",
+       "id": "f12a3a42-d4de-45b6-a63e-a18d84d3738e",
        "leftValue": "={{ $json.none === true }}",
        "rightValue": true,
        "operator": {
@@ -205,12 +205,12 @@
     820,
     320
    ],
-   "id": "14e73a93-4889-46b1-a968-40b80b1404ba",
-   "name": "Any failed? embeddings"
+   "id": "4d2636e2-d39f-42db-9b52-5e3771306cd7",
+   "name": "Any failed? embeddings (1)"
   },
   {
    "parameters": {
-    "amount": 5,
+    "amount": 4,
     "unit": "seconds"
    },
    "type": "n8n-nodes-base.wait",
@@ -219,9 +219,9 @@
     980,
     440
    ],
-   "id": "2a0ea401-08c0-4c36-ad16-3b419e83f14e",
-   "name": "Wait before retry: embeddings",
-   "webhookId": "2df0e886-3220-4983-9456-5e4c210856b8"
+   "id": "bd07b121-67c6-4740-87fc-9799b77152f8",
+   "name": "Wait before retry: embeddings (1)",
+   "webhookId": "0c96743f-dd91-42d4-bcfd-f9155095804e"
   },
   {
    "parameters": {
@@ -253,8 +253,8 @@
     1140,
     440
    ],
-   "id": "34b0746b-ebba-4de3-bb20-25302b054c43",
-   "name": "Retry: embeddings",
+   "id": "efd6a1c3-df60-4f83-93f3-1dbb442ddf9f",
+   "name": "Retry: embeddings (1)",
    "credentials": {
     "httpHeaderAuth": {
      "id": "pH4RfzvIMQdtcZB7",
@@ -265,7 +265,7 @@
   },
   {
    "parameters": {
-    "jsCode": "const first = $('OpenRouter: embeddings').all().map(i => i.json);\nif (!$input.first().json.none) {\n  const ks = $('Find failed calls: embeddings').all().map(i => i.json.__k);\n  $input.all().forEach((it, i) => { first[ks[i]] = it.json; });\n}\nreturn first.map(j => ({ json: j }));"
+    "jsCode": "const list = $('OpenRouter: embeddings').all().map(i => i.json);\nif (!$input.first().json.none) {\n  const ks = $('Find failed calls: embeddings (1)').all().map(i => i.json.__k);\n  $input.all().forEach((it, i) => { list[ks[i]] = it.json; });\n}\nreturn list.map(j => ({ json: j }));"
    },
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -273,8 +273,238 @@
     1300,
     320
    ],
-   "id": "f1c5e9c6-4fab-4e22-acb5-50bb90601271",
-   "name": "Put retried answers back: embeddings"
+   "id": "d10559c8-8de4-4038-98f5-b090a78da375",
+   "name": "Put retried answers back: embeddings (1)"
+  },
+  {
+   "parameters": {
+    "jsCode": "const bad = j => !j || !!j.error || (j.statusCode !== undefined && j.statusCode >= 400);\nconst reqs = $('Classify shopper, list texts').all().map(i => i.json);\nconst out = $input.all().map((it, k) => ({ k, j: it.json })).filter(r => bad(r.j)).map(r => ({ json: { ...reqs[r.k], __k: r.k } }));\nreturn out.length ? out : [{ json: { none: true } }];"
+   },
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1480,
+    320
+   ],
+   "id": "ba3d10df-de87-4af7-8825-51077cb38cb7",
+   "name": "Find failed calls: embeddings (2)"
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "47d44333-ace3-4669-ac49-8e2855fa0e1c",
+       "leftValue": "={{ $json.none === true }}",
+       "rightValue": true,
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1640,
+    320
+   ],
+   "id": "d3322965-b948-4cb1-ba85-c007a508073c",
+   "name": "Any failed? embeddings (2)"
+  },
+  {
+   "parameters": {
+    "amount": 8,
+    "unit": "seconds"
+   },
+   "type": "n8n-nodes-base.wait",
+   "typeVersion": 1.1,
+   "position": [
+    1800,
+    440
+   ],
+   "id": "92ff91bd-90c7-4443-b68b-e6a14a0fe847",
+   "name": "Wait before retry: embeddings (2)",
+   "webhookId": "e1c27386-9b72-42b9-ada3-1d36ea8ef4dd"
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "https://openrouter.ai/api/v1/embeddings",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json.body) }}",
+    "options": {
+     "batching": {
+      "batch": {
+       "batchSize": 4,
+       "batchInterval": 0
+      }
+     },
+     "response": {
+      "response": {
+       "fullResponse": true
+      }
+     },
+     "timeout": 120000
+    }
+   },
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1960,
+    440
+   ],
+   "id": "e113b817-8984-4a20-b219-e99ee31a89d6",
+   "name": "Retry: embeddings (2)",
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "pH4RfzvIMQdtcZB7",
+     "name": "ShelfNotes OpenRouter"
+    }
+   },
+   "onError": "continueRegularOutput"
+  },
+  {
+   "parameters": {
+    "jsCode": "const list = $('Put retried answers back: embeddings (1)').all().map(i => i.json);\nif (!$input.first().json.none) {\n  const ks = $('Find failed calls: embeddings (2)').all().map(i => i.json.__k);\n  $input.all().forEach((it, i) => { list[ks[i]] = it.json; });\n}\nreturn list.map(j => ({ json: j }));"
+   },
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2120,
+    320
+   ],
+   "id": "5f6633cf-7abb-4fa4-9231-43037bdb3046",
+   "name": "Put retried answers back: embeddings (2)"
+  },
+  {
+   "parameters": {
+    "jsCode": "const bad = j => !j || !!j.error || (j.statusCode !== undefined && j.statusCode >= 400);\nconst reqs = $('Classify shopper, list texts').all().map(i => i.json);\nconst out = $input.all().map((it, k) => ({ k, j: it.json })).filter(r => bad(r.j)).map(r => ({ json: { ...reqs[r.k], __k: r.k } }));\nreturn out.length ? out : [{ json: { none: true } }];"
+   },
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2300,
+    320
+   ],
+   "id": "31101087-aac8-4c18-8719-e44800a26315",
+   "name": "Find failed calls: embeddings (3)"
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "2f3ffd0e-3678-441c-af9d-95b772ee7b28",
+       "leftValue": "={{ $json.none === true }}",
+       "rightValue": true,
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    2460,
+    320
+   ],
+   "id": "2ee10b0d-f408-40b4-aec1-bce97544d744",
+   "name": "Any failed? embeddings (3)"
+  },
+  {
+   "parameters": {
+    "amount": 12,
+    "unit": "seconds"
+   },
+   "type": "n8n-nodes-base.wait",
+   "typeVersion": 1.1,
+   "position": [
+    2620,
+    440
+   ],
+   "id": "84494123-6263-4acb-9976-5c647ccfd8bf",
+   "name": "Wait before retry: embeddings (3)",
+   "webhookId": "98a0fb0b-88a8-4998-b5bd-787f47d8f0b7"
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "https://openrouter.ai/api/v1/embeddings",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json.body) }}",
+    "options": {
+     "batching": {
+      "batch": {
+       "batchSize": 4,
+       "batchInterval": 0
+      }
+     },
+     "response": {
+      "response": {
+       "fullResponse": true
+      }
+     },
+     "timeout": 120000
+    }
+   },
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    2780,
+    440
+   ],
+   "id": "0fbbaf16-21dc-4fe5-b687-6e474f1048b6",
+   "name": "Retry: embeddings (3)",
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "pH4RfzvIMQdtcZB7",
+     "name": "ShelfNotes OpenRouter"
+    }
+   },
+   "onError": "continueRegularOutput"
+  },
+  {
+   "parameters": {
+    "jsCode": "const list = $('Put retried answers back: embeddings (2)').all().map(i => i.json);\nif (!$input.first().json.none) {\n  const ks = $('Find failed calls: embeddings (3)').all().map(i => i.json.__k);\n  $input.all().forEach((it, i) => { list[ks[i]] = it.json; });\n}\nreturn list.map(j => ({ json: j }));"
+   },
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2940,
+    320
+   ],
+   "id": "63b0d58c-c6d0-490c-8210-45e1a8ef56aa",
+   "name": "Put retried answers back: embeddings (3)"
   }
  ],
  "connections": {
@@ -325,7 +555,7 @@
     ]
    ]
   },
-  "Put retried answers back: embeddings": {
+  "Put retried answers back: embeddings (3)": {
    "main": [
     [
      {
@@ -358,58 +588,182 @@
    "main": [
     [
      {
-      "node": "Find failed calls: embeddings",
+      "node": "Find failed calls: embeddings (1)",
       "type": "main",
       "index": 0
      }
     ]
    ]
   },
-  "Find failed calls: embeddings": {
+  "Find failed calls: embeddings (1)": {
    "main": [
     [
      {
-      "node": "Any failed? embeddings",
+      "node": "Any failed? embeddings (1)",
       "type": "main",
       "index": 0
      }
     ]
    ]
   },
-  "Any failed? embeddings": {
+  "Any failed? embeddings (1)": {
    "main": [
     [
      {
-      "node": "Put retried answers back: embeddings",
+      "node": "Put retried answers back: embeddings (1)",
       "type": "main",
       "index": 0
      }
     ],
     [
      {
-      "node": "Wait before retry: embeddings",
+      "node": "Wait before retry: embeddings (1)",
       "type": "main",
       "index": 0
      }
     ]
    ]
   },
-  "Wait before retry: embeddings": {
+  "Wait before retry: embeddings (1)": {
    "main": [
     [
      {
-      "node": "Retry: embeddings",
+      "node": "Retry: embeddings (1)",
       "type": "main",
       "index": 0
      }
     ]
    ]
   },
-  "Retry: embeddings": {
+  "Retry: embeddings (1)": {
    "main": [
     [
      {
-      "node": "Put retried answers back: embeddings",
+      "node": "Put retried answers back: embeddings (1)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Put retried answers back: embeddings (1)": {
+   "main": [
+    [
+     {
+      "node": "Find failed calls: embeddings (2)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Find failed calls: embeddings (2)": {
+   "main": [
+    [
+     {
+      "node": "Any failed? embeddings (2)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Any failed? embeddings (2)": {
+   "main": [
+    [
+     {
+      "node": "Put retried answers back: embeddings (2)",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Wait before retry: embeddings (2)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Wait before retry: embeddings (2)": {
+   "main": [
+    [
+     {
+      "node": "Retry: embeddings (2)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Retry: embeddings (2)": {
+   "main": [
+    [
+     {
+      "node": "Put retried answers back: embeddings (2)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Put retried answers back: embeddings (2)": {
+   "main": [
+    [
+     {
+      "node": "Find failed calls: embeddings (3)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Find failed calls: embeddings (3)": {
+   "main": [
+    [
+     {
+      "node": "Any failed? embeddings (3)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Any failed? embeddings (3)": {
+   "main": [
+    [
+     {
+      "node": "Put retried answers back: embeddings (3)",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Wait before retry: embeddings (3)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Wait before retry: embeddings (3)": {
+   "main": [
+    [
+     {
+      "node": "Retry: embeddings (3)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Retry: embeddings (3)": {
+   "main": [
+    [
+     {
+      "node": "Put retried answers back: embeddings (3)",
       "type": "main",
       "index": 0
      }

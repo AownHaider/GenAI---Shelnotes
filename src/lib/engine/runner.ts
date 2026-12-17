@@ -104,7 +104,7 @@ export async function runAnalysis(input: AnalysisInput): Promise<{ results: Awai
 export type AskOut = ReturnType<typeof askFinish> & { usage: Usage };
 export async function runAsk(input: Omit<AskInput, "model" | "demo">): Promise<AskOut> {
   const full: AskInput = { ...input, model: llmConfig().model, demo: llmMode() === "mock" };
-  if (n8nBase()) return viaN8n<AskOut>("ask", full, 200_000);
+  if (n8nBase()) return viaN8n<AskOut>("ask", full, 280_000);
   needModel();
   const usage = emptyUsage();
   const chosen = askSelect(full);
@@ -117,7 +117,7 @@ export async function runAsk(input: Omit<AskInput, "model" | "demo">): Promise<A
 
 export type ShopperOut = Awaited<ReturnType<typeof scoreShopper>> & { usage: Usage };
 export async function runShopper(input: ShopperInput): Promise<ShopperOut> {
-  if (n8nBase()) return viaN8n<ShopperOut>("shopper", { ...input, demo: llmMode() === "mock", embed_model: llmConfig().embedModel }, 60_000);
+  if (n8nBase()) return viaN8n<ShopperOut>("shopper", { ...input, demo: llmMode() === "mock", embed_model: llmConfig().embedModel }, 110_000);
   needModel();
   const usage = emptyUsage();
   return { ...(await scoreShopper(input, usage)), usage };
