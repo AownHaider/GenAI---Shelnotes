@@ -4,9 +4,23 @@ import { esc, SEG_COLORS } from './core.js';
 
 const INK = '#171717', MUTED = '#737371', GRID = '#e4e4e1', MARK = '#171717';
 
+/** Place centroid labels without overlap: nudge down any label that collides with one already placed. */
+function placeLabels(cents, names, X, Y) {
+  const placed = [];
+  return cents.map((c, s) => {
+    if (!c) return null;
+    const w = names[s].length * 6.6 + 14, h = 20;
+    let x = X(c.x) - 4, y = Y(c.y) - 13;
+    for (let tries = 0; tries < 12 && placed.some(p => x < p.x + p.w && p.x < x + w && y < p.y + p.h + 2 && p.y < y + h + 2); tries++) y += 22;
+    placed.push({ x, y, w, h });
+    return { x, y, w, s };
+  });
+}
+const labelSvg = (L, names) => L.map(l => l ? `<g><rect x="${l.x}" y="${l.y}" rx="9" height="20" width="${l.w}" fill="#fff" fill-opacity=".92" stroke="${SEG_COLORS[l.s % 5]}" stroke-width="2"/><text x="${l.x + 7}" y="${l.y + 14}" font-size="11" font-weight="600" fill="${INK}">${esc(names[l.s])}</text></g>` : '').join('');
+
 /** Horizontal estimate rows with CI whiskers on a fixed scale. */
 export function ciRows(rows, { min = 1, max = 5, fmt = v => v.toFixed(2), width = 520, ref = null } = {}) {
-  const lw = 150, rw = 64, pw = width - lw - rw, rh = 34;
+  const lw = Math.max(150, Math.min(260, Math.max(...rows.map(r => String(r.label).length)) * 6.6 + 14)), rw = 64, pw = width - lw - rw, rh = 34;
   const x = v => lw + ((v - min) / (max - min)) * pw;
   const h = rows.length * rh + 22;
   const ticks = [];
@@ -37,7 +51,7 @@ export function pmfBar(pmf, label = '') {
 /** Segment x metric heatmap with values printed (sequential single hue). */
 export function heatmap(rowLabels, colLabels, values, { min = 1, max = 5, fmt = v => v.toFixed(2), rowColors = [] } = {}) {
   const shade = v => { if (v == null) return '#f3f3f0'; const t = Math.max(0, Math.min(1, (v - min) / (max - min))); return `rgba(37,136,251,${0.08 + 0.72 * t})`; };
-  const ink = v => (v != null && (v - min) / (max - min) > 0.62 ? '#fff' : INK);
+  const ink = v => (v != null && (v - min) / (max - min) > 0.85 ? '#fff' : INK);
   return `<div class="heat" style="grid-template-columns:minmax(150px,1.3fr) repeat(${colLabels.length},minmax(64px,1fr))">
     <span></span>${colLabels.map(c => `<span class="heat-h">${esc(c)}</span>`).join('')}
     ${rowLabels.map((r, i) => `<span class="heat-r">${rowColors[i] ? `<i style="background:${rowColors[i]}"></i>` : ''}${esc(r)}</span>${values[i].map((v, j) => `<span class="heat-c" style="background:${shade(v)};color:${ink(v)}" data-tip="${esc(r)} · ${esc(colLabels[j])}: ${v == null ? 'no data' : fmt(v)}">${v == null ? '–' : fmt(v)}</span>`).join('')}`).join('')}
@@ -53,7 +67,25 @@ export function marketMap(points, names, { width = 560, height = 360, highlight 
   return `<svg class="chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Market map of consumers by segment">
     <line x1="${X(0)}" x2="${X(0)}" y1="0" y2="${height}" stroke="${GRID}"/><line x1="0" x2="${width}" y1="${Y(0)}" y2="${Y(0)}" stroke="${GRID}"/>
     ${points.map(p => `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${highlight === null || highlight === p.s ? 3.2 : 2.2}" fill="${SEG_COLORS[p.s % 5]}" opacity="${highlight === null || highlight === p.s ? .7 : .12}"/>`).join('')}
-    ${cents.map((c, s) => c ? `<g><rect x="${X(c.x) - 4}" y="${Y(c.y) - 13}" rx="9" height="20" width="${names[s].length * 6.6 + 14}" fill="#fff" stroke="${SEG_COLORS[s % 5]}" stroke-width="2"/><text x="${X(c.x) + 3}" y="${Y(c.y) + 1}" font-size="11" font-weight="600" fill="${INK}">${esc(names[s])}</text></g>` : '').join('')}
+    ${labelSvg(placeLabels(cents, names, X, Y), names)}
+  </svg>`;
+}
+
+/** Study respondents on the market map, coloured by purchase intent (single-hue sequential, light→dark blue). Market agents sit behind in grey for context. */
+export function intentMap(points, market, names, { width = 560, height = 360 } = {}) {
+  const all = [...market, ...points], xs = all.map(p => p.x), ys = all.map(p => p.y);
+  const pad = 18, [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const X = v => pad + ((v - x0) / (x1 - x0 || 1)) * (width - 2 * pad), Y = v => height - pad - ((v - y0) / (y1 - y0 || 1)) * (height - 2 * pad);
+  const ramp = ['#d6e8fe', '#9ccafd', '#5aa6fc', '#2588fb', '#0f5fc0'];
+  const col = v => ramp[Math.max(0, Math.min(4, Math.round(v) - 1))];
+  const cents = names.map((_, s) => { const g = market.filter(p => p.s === s); return g.length ? { x: g.reduce((a, p) => a + p.x, 0) / g.length, y: g.reduce((a, p) => a + p.y, 0) / g.length } : null; });
+  return `<svg class="chart" viewBox="0 0 ${width} ${height + 40}" role="img" aria-label="Respondents on the market map coloured by purchase intent">
+    <line x1="${X(0)}" x2="${X(0)}" y1="0" y2="${height}" stroke="${GRID}"/><line x1="0" x2="${width}" y1="${Y(0)}" y2="${Y(0)}" stroke="${GRID}"/>
+    ${market.map(p => `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="1.8" fill="#d4d4d0" opacity=".6"/>`).join('')}
+    ${points.map(p => `<circle data-tip="${esc(names[p.s] || '')}: purchase intent ${p.pi.toFixed(2)}" cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="4.5" fill="${col(p.pi)}" stroke="#fff" stroke-width="1.2"/>`).join('')}
+    ${labelSvg(placeLabels(cents, names, X, Y), names)}
+    <g transform="translate(0 ${height + 10})"><text x="0" y="10" font-size="11" fill="${MUTED}">Purchase intent</text>
+    ${ramp.map((c, i) => `<rect x="${96 + i * 34}" y="1" width="32" height="11" rx="3" fill="${c}"/><text x="${112 + i * 34}" y="24" font-size="10" text-anchor="middle" fill="${MUTED}">${i + 1}</text>`).join('')}</g>
   </svg>`;
 }
 

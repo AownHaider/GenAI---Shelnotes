@@ -83,7 +83,9 @@ export async function wizardView(main, from) {
     const moe = n => Math.round(196 * Math.sqrt(0.25 / n) * 10) / 10;
     return `<div class="grid2" style="grid-template-columns:1.2fr .8fr"><div>
       <p class="note" style="margin-bottom:14px">Leave everything unselected to test on the whole adult market. Filters narrow who gets sampled; segment proportions are kept within the filter.</p>
-      <div class="label">Segments</div>${chips('segments', m.segments.map((s, i) => [i, s.name]))}
+      <div class="label">Segments <span class="note" style="font-weight:400">· who they are, from the survey data (select to target)</span></div>
+      <div class="segpick">${m.segments.map((s, i) => `<button class="segopt" data-aud="segments" data-val="${i}" aria-pressed="${(a.segments || []).includes(i)}">
+        <span class="segdot" style="background:${SEG_COLORS[i]}"></span><span><b>${esc(s.name)}</b> <span class="note">${Math.round(s.share * 100)}% of adults</span><br><span class="note">${esc(s.summary || '')}</span></span></button>`).join('')}</div>
       <div class="label" style="margin-top:14px">Age</div>${chips('age_bands', ['18-29', '30-44', '45-59', '60+'].map(x => [x, x]))}
       <div class="label" style="margin-top:14px">Sex</div>${chips('sexes', [['female', 'Women'], ['male', 'Men']])}
       <div class="label" style="margin-top:14px">Area</div>${chips('urban', [['urban', 'Urban'], ['rural', 'Rural']])}

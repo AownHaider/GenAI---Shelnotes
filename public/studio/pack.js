@@ -55,19 +55,37 @@ function lab(r, g, b) {
   return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)];
 }
 
+/**
+ * Spectral-residual saliency (Hou & Zhang 2007) run on the three CIELAB channels and summed,
+ * so colour pop-out counts, not just brightness edges. Two standard corrections:
+ * a border fade (the FFT wraps around, which fakes saliency at the image edges) and a
+ * centre bias (people look at the middle of an object first; Tatler 2007, Judd et al. 2009).
+ */
 function saliency(img) {
   const n = 64, d = pixels(img, n, n);
-  const re = new Float64Array(n * n), im = new Float64Array(n * n);
-  for (let i = 0; i < n * n; i++) re[i] = lum(d, i * 4);
-  fft2d(re, im, n, false);
-  const logA = new Float64Array(n * n), ph = new Float64Array(n * n);
-  for (let i = 0; i < n * n; i++) { logA[i] = Math.log(Math.hypot(re[i], im[i]) + 1e-9); ph[i] = Math.atan2(im[i], re[i]); }
-  const avg = boxBlur(logA, n, 1);
-  for (let i = 0; i < n * n; i++) { const m = Math.exp(logA[i] - avg[i]); re[i] = m * Math.cos(ph[i]); im[i] = m * Math.sin(ph[i]); }
-  fft2d(re, im, n, true);
-  let s = new Float64Array(n * n);
-  for (let i = 0; i < n * n; i++) s[i] = re[i] * re[i] + im[i] * im[i];
-  s = boxBlur(boxBlur(s, n, 2), n, 2);
+  const labs = Array.from({ length: n * n }, (_, i) => lab(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]));
+  const total = new Float64Array(n * n);
+  for (let ch = 0; ch < 3; ch++) {
+    const re = new Float64Array(n * n), im = new Float64Array(n * n);
+    for (let i = 0; i < n * n; i++) re[i] = labs[i][ch] / (ch === 0 ? 100 : 128);
+    fft2d(re, im, n, false);
+    const logA = new Float64Array(n * n), ph = new Float64Array(n * n);
+    for (let i = 0; i < n * n; i++) { logA[i] = Math.log(Math.hypot(re[i], im[i]) + 1e-9); ph[i] = Math.atan2(im[i], re[i]); }
+    const avg = boxBlur(logA, n, 1);
+    for (let i = 0; i < n * n; i++) { const m = Math.exp(logA[i] - avg[i]); re[i] = m * Math.cos(ph[i]); im[i] = m * Math.sin(ph[i]); }
+    fft2d(re, im, n, true);
+    const ss = new Float64Array(n * n);
+    for (let i = 0; i < n * n; i++) ss[i] = re[i] * re[i] + im[i] * im[i];
+    const mx = Math.max(...ss) || 1;
+    for (let i = 0; i < n * n; i++) total[i] += ss[i] / mx * (ch === 0 ? 1 : 0.7);
+  }
+  let s = boxBlur(boxBlur(total, n, 2), n, 2);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const edge = Math.min(1, Math.min(x, y, n - 1 - x, n - 1 - y) / 4);
+    const dx = (x + 0.5) / n - 0.5, dy = (y + 0.5) / n - 0.5;
+    const centre = Math.exp(-(dx * dx + dy * dy) / (2 * 0.3 * 0.3));
+    s[y * n + x] *= edge * (0.45 + 0.55 * centre);
+  }
   const mx = Math.max(...s);
   for (let i = 0; i < n * n; i++) s[i] /= mx || 1;
   return { s, n };
@@ -80,7 +98,7 @@ export async function packAnalysis(src, visualEl, metricsEl, claims = []) {
   const W = Math.min(520, img.naturalWidth), H = Math.round(W * img.naturalHeight / img.naturalWidth);
   visualEl.innerHTML = `<div class="pack-wrap"><img src="${src}" alt="Pack design" style="width:100%;max-width:520px"><canvas class="overlay" width="${n}" height="${n}"></canvas></div>
     <div class="row" style="margin-top:10px"><label class="note"><input type="checkbox" id="pk-toggle" checked> Show predicted attention</label></div>
-    <p class="note">Warmer areas are predicted to draw the eye first (bottom-up saliency, no AI). Numbered boxes are the three strongest hotspots.</p>`;
+    <p class="note">Warmer areas are where low-level contrast and colour are predicted to pull the eye in the first fraction of a second. Numbered boxes are the three strongest hotspots. This model does not read words or recognise products, so check it against what consumers said caught their eye (right).</p>`;
   const cv = visualEl.querySelector('canvas'), cx = cv.getContext('2d'), id = cx.createImageData(n, n);
   for (let i = 0; i < n * n; i++) { const v = s[i]; id.data[i * 4] = 255; id.data[i * 4 + 1] = Math.round(255 - 150 * v); id.data[i * 4 + 2] = Math.round(255 - 255 * v); id.data[i * 4 + 3] = 255; }
   cx.putImageData(id, 0, 0);

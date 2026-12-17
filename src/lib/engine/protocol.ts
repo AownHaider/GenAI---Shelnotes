@@ -245,7 +245,22 @@ function mockAided(agent: Agent, cfg: StudyConfig, design: StudyDesign, depth: D
       belief_text: LV.believe[Math.max(0, Math.min(4, s.believe + (i > 1 ? -1 : 0)))],
     })),
     ladder: { attribute: rng.pick(["protein", "low sugar", "natural ingredients", "the price", "the brand"]), consequence: rng.pick(["keeps me full", "gives me energy", "saves money", "feels healthier"]), value_id: val.id, why: val.label },
-    benefit_importance: Object.fromEntries(cat.benefits.map(b => [b.id, 1 + rng.int(5)])),
+    benefit_importance: mockBenefits(agent, cat.benefits.map(b => b.id), rng),
     ...(cfg.designs.length > 1 ? { choice: { design_id: [...cfg.designs].sort((a, b) => (hashSeed(b.label + b.id) % 100) / 100 + rng.normal() * 0.35 - ((hashSeed(a.label + a.id) % 100) / 100 + rng.normal() * 0.35))[0].id, reason: "It looks better to me and the message is clearer." } } : {}),
   };
+}
+
+/** Demo-mode benefit ratings with some structure: tied to the consumer's indices plus a latent need. */
+function mockBenefits(agent: Agent, ids: string[], rng: Rng): Record<string, number> {
+  const ix = agent.indices;
+  const tilt: Record<string, number> = {
+    price: 1.6 * (0.5 - (ix.financial_security ?? 0.5)) + 0.8 * ((ix.economic_anxiety ?? 0.5) - 0.5),
+    health: 1.2 * ((ix.science_optimism ?? 0.5) - 0.5) + (agent.education === "higher" ? 0.4 : 0),
+    natural: 1.0 * ((ix.postmaterialism ?? 0.5) - 0.5), low_sugar: agent.education === "higher" ? 0.5 : -0.2,
+    halal_safe: 1.6 * ((ix.religiosity ?? 0.5) - 0.5), trust: 0.8 * ((ix.scepticism ?? 0.5) - 0.5),
+    taste: 0.3, convenient: (ix.digital ?? 0.5) - 0.4, protein: 0,
+  };
+  const groups = [["taste", "price", "social", "scent"], ["health", "natural", "low_sugar", "gentle", "eco"], ["protein", "energy", "convenient", "effective", "quality"]];
+  const need = groups[hashSeed(agent.id) % 3];
+  return Object.fromEntries(ids.map(id => [id, Math.max(1, Math.min(5, Math.round(3 + (tilt[id] ?? 0) + (need.includes(id) ? 1.3 : -0.2) + rng.normal() * 0.7)))]));
 }

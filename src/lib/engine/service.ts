@@ -215,7 +215,7 @@ export async function finalize(id: string, uid: string) {
 }
 
 function compactScored(rows: ScoredResponse[]) {
-  return rows.map(r => ({ a: r.agent_id, d: r.design_id, s: r.segment, m: r.mode === "glance" ? 0 : 1, mm: r.message_match, c: r.choice,
+  return rows.map(r => ({ a: r.agent_id, d: r.design_id, s: r.segment, m: r.mode === "glance" ? 0 : 1, mm: r.message_match, mh: r.message_hit, ta: r.took_away, c: r.choice,
     k: Object.fromEntries(Object.entries(r.ssr).map(([k, v]) => [k, [Math.round(v.mean * 100) / 100, Math.round(v.top2 * 1000) / 1000]])),
     cl: r.claims.map(c => [c.noticed, c.unaided, c.understood, Math.round(c.believe.top2 * 1000) / 1000]) }));
 }

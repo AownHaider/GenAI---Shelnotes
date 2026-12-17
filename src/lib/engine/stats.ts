@@ -146,3 +146,47 @@ export function jsd(p: number[], q: number[]) {
   const kl = (a: number[], b: number[]) => a.reduce((s, v, i) => (v > 0 ? s + v * Math.log2(v / b[i]) : s), 0);
   return round(0.5 * kl(P, M) + 0.5 * kl(Q, M), 4);
 }
+
+const dist2 = (a: number[], b: number[]) => a.reduce((s, v, i) => s + (v - b[i]) ** 2, 0);
+
+/** k-means++ with restarts (seeded). Returns labels, centres and within-cluster SS. */
+export function kmeans(X: number[][], k: number, seed = 11, restarts = 8, iters = 60) {
+  const rng = new Rng(seed);
+  let best: { labels: number[]; centres: number[][]; wss: number } | null = null;
+  for (let r = 0; r < restarts; r++) {
+    const centres = [X[rng.int(X.length)].slice()];
+    while (centres.length < k) {
+      const d = X.map(x => Math.min(...centres.map(c => dist2(x, c))));
+      let u = rng.next() * d.reduce((a, b) => a + b, 0), i = 0;
+      while (i < d.length - 1 && (u -= d[i]) > 0) i++;
+      centres.push(X[i].slice());
+    }
+    let labels = new Array(X.length).fill(0);
+    for (let it = 0; it < iters; it++) {
+      const next = X.map(x => centres.reduce((b, c, j) => (dist2(x, c) < dist2(x, centres[b]) ? j : b), 0));
+      const moved = next.some((l, i) => l !== labels[i]);
+      labels = next;
+      for (let j = 0; j < k; j++) {
+        const m = X.filter((_, i) => labels[i] === j);
+        if (m.length) centres[j] = m[0].map((_, d) => mean(m.map(x => x[d])));
+      }
+      if (!moved && it > 0) break;
+    }
+    const wss = X.reduce((s, x, i) => s + dist2(x, centres[labels[i]]), 0);
+    if (!best || wss < best.wss) best = { labels, centres: centres.map(c => c.slice()), wss };
+  }
+  return best!;
+}
+
+/** Mean silhouette width (Euclidean). */
+export function silhouette(X: number[][], labels: number[]) {
+  const k = Math.max(...labels) + 1;
+  const s = X.map((x, i) => {
+    const byC = Array.from({ length: k }, () => [] as number[]);
+    X.forEach((y, j) => { if (j !== i) byC[labels[j]].push(Math.sqrt(dist2(x, y))); });
+    const a = byC[labels[i]].length ? mean(byC[labels[i]]) : 0;
+    const b = Math.min(...byC.map((d, c) => (c === labels[i] || !d.length ? Infinity : mean(d))));
+    return Number.isFinite(b) && Math.max(a, b) > 0 ? (b - a) / Math.max(a, b) : 0;
+  });
+  return mean(s);
+}

@@ -1,5 +1,5 @@
 import { state, esc, pct, num, $, $$, api, getMeta, go, toast, blob, SEG_COLORS } from './core.js';
-import { ciRows, heatmap, funnel, shareBar, pmfBar } from './charts.js';
+import { ciRows, heatmap, funnel, shareBar, pmfBar, intentMap, traitBars } from './charts.js';
 import { packAnalysis } from './pack.js';
 import { modeTag } from './app.js';
 
@@ -118,9 +118,10 @@ function summary(d, r) {
       <div style="margin-top:14px">${v.actions.length ? v.actions.map((a, i) => `<div class="action"><b class="n">0${i + 1}</b><div><b>${esc(a.title)}</b><p class="note">${esc(a.detail)}</p></div></div>`).join('') : '<p class="note">No major issues flagged by the rules.</p>'}</div></div>
     <div class="card"><h3 class="st-h3">Did the message land?</h3><div class="kpi"><span class="big">${pct(d.message_match.matched.value)}</span>
       <span class="ci">took away your intended message (95% CI ${pct(d.message_match.matched.lo)}–${pct(d.message_match.matched.hi)})</span></div>
-      <p class="note" style="margin-top:10px">Measured by semantic similarity between each consumer's own takeaway and your withheld intended message.</p>
+      <p class="note" style="margin-top:10px">Each consumer said in their own words what the pack is telling them, before seeing your message. A takeaway counts when it is closer in meaning to your intended message than to any other typical message in this category.</p>
+      ${(d.message_match.took_away || []).length ? `<div class="label" style="margin-top:12px">What they took away</div>${d.message_match.took_away.slice(0, 5).map(t => `<div class="takeaway"><span>${esc(t.label)}<span class="bar"><span style="width:${Math.round(t.share * 100)}%"></span></span></span><b>${pct(t.share)}</b></div>`).join('')}` : ''}
       <div class="label" style="margin-top:14px">Processing depth</div>${shareBar([{ label: 'Glanced', value: d.depth.glance / d.n, color: '#ff821b' }, { label: 'Looked closely', value: d.depth.considered / d.n, color: '#2588fb' }])}
-      ${d.by_depth.map(b => `<p class="note">${b.mode === 'glance' ? 'Glancers' : 'Close lookers'}: message match ${num(b.message_match, 2)}, clarity ${num(b.clarity, 2)}</p>`).join('')}</div></div>
+      ${d.by_depth.map(b => `<p class="note">${b.mode === 'glance' ? 'Glancers' : 'Close lookers'} (n=${b.n}): ${pct(b.message_hit ?? null)} got the message, clarity ${num(b.clarity, 2)}</p>`).join('')}</div></div>
     <div class="grid3 section" style="margin-top:18px">${CONSTRUCT_ORDER.map(k => kpiCard(d, k)).join('')}</div>
     <p class="note" style="margin-top:8px">Scores come from semantic similarity rating of free-text answers (1–5). Intervals are 1,000-resample bootstrap.</p>
     ${choice ? `<div class="section">${choice}</div>` : ''}`;
@@ -134,15 +135,33 @@ function claims(d) {
 }
 
 function segments(d, r) {
-  const segs = cache.market.segments;
+  const m = cache.market, segs = m.segments;
   const cols = CONSTRUCT_ORDER;
-  return `<p class="lede">How each data-derived segment responded. Read cells with few consumers (n shown) with caution.</p>
-  <div class="card section" style="margin-top:18px">${heatmap(d.segments.map(s => `${s.name} (n=${s.n})`), cols.map(c => LABEL[c]), d.segments.map(s => cols.map(c => s[c])), { rowColors: d.segments.map((_, i) => SEG_COLORS[i]) })}</div>
-  <div class="grid2 section">${d.segments.map((s, i) => `<div class="card"><div class="seg-head">${blob(i, 40)}<div><h3 class="st-h3" style="margin:0">${esc(s.name)}</h3><span class="note">${pct(segs[i].share)} of market · n=${s.n}</span></div></div>
+  const names = segs.map(x => x.name);
+  const ns = r.need_states;
+  const pts = (r.respondent_map || []).filter(p => p.d === d.design_id);
+  return `<p class="lede">Two ways to cut the same consumers. <b>Value segments</b> describe who people are (built once per market from survey data, like a VALS or Nielsen segmentation). <b>Need-states</b> describe what they want from <i>this category</i>, and are computed fresh for every study from their answers.</p>
+  ${pts.length ? `<div class="grid2 section" style="margin-top:18px;grid-template-columns:1.25fr .75fr"><div class="card"><h3 class="st-h3">Where this design wins in the market</h3>
+    <p class="note">Each coloured dot is a consumer who saw this design, placed on the market map by their values; darker blue = higher purchase intent. Grey dots are the rest of the market.</p>${intentMap(pts, m.map, names)}</div>
+    <div class="card"><h3 class="st-h3">How to read it</h3><p class="note">The map is the same one on the Markets page: the two axes are the main dimensions of difference in people's values (principal components). Clusters of dark dots show the kind of consumer the pack speaks to; pale areas are where it falls flat.</p>
+    <div class="label" style="margin-top:12px">Purchase intent by segment</div>
+    ${ciRows(d.segments.map((x, i) => ({ label: x.name, value: x.purchase_intent, n: x.n, color: SEG_COLORS[i] })), { min: 1, max: 5, width: 460 })}</div></div>` : ''}
+  <h2 class="st-h2 section">Value segments</h2><p class="note">How each segment responded. Read cells with few consumers (n shown) with caution.</p>
+  <div class="card" style="margin-top:12px">${heatmap(d.segments.map(x => `${x.name} (n=${x.n})`), cols.map(c => LABEL[c]), d.segments.map(x => cols.map(c => x[c])), { rowColors: d.segments.map((_, i) => SEG_COLORS[i]) })}</div>
+  <div class="grid2 section" style="margin-top:18px">${d.segments.map((x, i) => `<div class="card"><div class="seg-head">${blob(i, 40)}<div><h3 class="st-h3" style="margin:0">${esc(x.name)}</h3><span class="note">${pct(segs[i].share)} of market · n=${x.n}</span></div></div>
     <p class="note" style="margin-top:8px">${esc(segs[i].summary || '')}</p>
-    <p style="margin-top:8px">Would buy (top-2-box): <b>${pct(s.purchase_top2)}</b> · message match ${num(s.message_match, 2)}</p></div>`).join('')}</div>
-  ${r.benefits?.length ? `<h2 class="st-h2 section">What each segment wants from the category</h2><p class="note">Benefit importance (1–5), asked of every consumer after the test (Haley's benefit segmentation).</p>
-  <div class="card" style="margin-top:12px">${heatmap(r.benefits.map(b => b.label), segs.map(s => s.name), r.benefits.map(b => b.by_segment), {})}</div>` : ''}`;
+    <p style="margin-top:8px">Would buy (top-2-box): <b>${pct(x.purchase_top2)}</b> · got the message: <b>${pct(x.message_hit ?? null)}</b></p>
+    ${segs[i].index_z ? `<details style="margin-top:8px"><summary class="note">Profile vs market average</summary>${traitBars(m.features.map(f => ({ label: m.indices[f].label, z: segs[i].index_z[f] })))}</details>` : ''}</div>`).join('')}</div>
+  ${ns ? `<h2 class="st-h2 section">Need-states in this category</h2>
+  <p class="note">Consumers grouped by which benefits matter <i>more</i> to them than the others (benefit segmentation, Haley 1968). Ratings are centred within each person, then clustered (k-means, k = ${ns.k} chosen by silhouette ${ns.silhouette}; n = ${ns.n}). Names come from each group's top two benefits.</p>
+  <div class="grid2" style="margin-top:12px">${ns.states.map(st => `<div class="card"><h3 class="st-h3" style="margin:0">${esc(st.name)}</h3><span class="note">${pct(st.share)} of consumers · n=${st.n}</span>
+    <p class="note" style="margin-top:8px">Care most about <b>${esc(st.cares_most.join(' and ').toLowerCase())}</b>; least about ${esc(st.cares_least.join(' and ').toLowerCase())}.</p>
+    <p style="margin-top:8px">Purchase intent <b>${num(st.purchase_intent, 2)}</b> · would buy <b>${pct(st.purchase_top2)}</b> · got the message <b>${pct(st.message_hit)}</b></p>
+    ${st.by_design.length > 1 ? `<p class="note">${st.by_design.map(b => `${esc(r.designs.find(x => x.design_id === b.design_id)?.label || b.design_id)}: ${num(b.purchase_intent, 2)} (n=${b.n})`).join(' · ')}</p>` : ''}
+    <div class="label" style="margin-top:10px">Which value segments they come from</div>${shareBar(st.value_segments.map((v, i) => ({ label: names[i], value: v, color: SEG_COLORS[i] })))}</div>`).join('')}</div>
+  <div class="card" style="margin-top:18px"><h3 class="st-h3">Benefit importance by need-state (1–5)</h3>${heatmap(ns.states[0].profile.map(b => b.label), ns.states.map(st => st.name), ns.states[0].profile.map((_, bi) => ns.states.map(st => st.profile[bi].mean)), {})}</div>` : ''}
+  ${r.benefits?.length ? `<h2 class="st-h2 section">What each value segment wants from the category</h2><p class="note">Benefit importance (1–5), asked of every consumer after the test.</p>
+  <div class="card" style="margin-top:12px">${heatmap(r.benefits.map(b => b.label), names, r.benefits.map(b => b.by_segment), {})}</div>` : ''}`;
 }
 
 function why(d) {
@@ -165,8 +184,13 @@ function verbatims(d) {
 }
 
 function pack(d) {
-  return `<p class="lede">Computed from the image itself, not from AI opinions: where the eye is likely to go first (spectral-residual saliency), how cluttered the pack is, and what survives at shelf distance.</p>
-  <div class="grid2 section" style="margin-top:18px"><div class="card"><div id="pack-visual"><p class="note">Analysing image…</p></div></div><div class="card" id="pack-metrics"></div></div>`;
+  const fn = d.themes?.first_noticed || [];
+  return `<p class="lede">Two views of attention. The map is computed from the image alone (a computer-vision saliency model, no AI and no personas): where contrast and colour pull the eye first. Next to it, what this study's consumers said caught their eye first.</p>
+  <div class="grid2 section" style="margin-top:18px"><div class="card"><div id="pack-visual"><p class="note">Analysing image…</p></div></div>
+  <div class="stack"><div class="card"><h3 class="st-h3">What consumers say caught their eye first</h3>
+    ${fn.length ? fn.map(t => `<div class="takeaway"><span>${esc(t.label)}<span class="bar"><span style="width:${Math.round(t.share * 100)}%"></span></span></span><b>${pct(t.share)}</b></div>`).join('') + `<p class="note" style="margin-top:8px">Grouped from the open answer to “What caught your eye first?”, asked before any claims were shown.</p>` : '<p class="note">No answers yet.</p>'}</div>
+  <div class="card" id="pack-metrics"></div></div></div>
+  <p class="note" style="margin-top:10px">About the map: spectral-residual saliency (Hou & Zhang 2007) on the three CIELAB colour channels, with a centre bias from eye-tracking research. Models of this kind predict early, bottom-up fixations reasonably well but miss top-down attention to text, faces and brands, so treat it as a check on visual contrast rather than a substitute for eye tracking.</p>`;
 }
 async function runPack(d, st) {
   const key = st.id + d.design_id;
