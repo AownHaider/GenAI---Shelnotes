@@ -47,6 +47,16 @@ export async function methodView(main) {
     ${val.rows.map(r => `<tr><td>${esc(r.market)}</td><td>${esc(r.method)}</td><td class="num">${r.jsd}</td><td class="num">${r.items}</td></tr>`).join('')}</table><p class="note">${esc(val.note || '')}</p>`
     : `<p>Synthetic consumers answer survey questions they were not given, and their answers are compared with what the real respondents in the same segment said. The comparison includes a plain "chat persona" that only gets a demographic description, random answers as the worst case, and resampled real answers as the best possible. Results will appear here after the validation run.</p>`}
 
+  <h2 class="st-h2">Where the pipeline runs</h2>
+  <p>The research pipeline runs as five n8n workflows. The website samples the consumers, stores results and shows them; n8n does the work in between.</p>
+  <table class="tbl"><tr><th>Workflow</th><th>What it does</th></tr>
+    <tr><td>Fieldwork batch</td><td>Builds each consumer's first-look interview, calls the model, builds the follow-up on claims and needs, calls the model again, then scores every answer with semantic similarity rating</td></tr>
+    <tr><td>Analyse study</td><td>Scores with confidence intervals, the claim funnel, purchase drivers, need-states, segment results, themes and the verdict</td></tr>
+    <tr><td>Ask your market</td><td>Chooses who answers, reminds each consumer of their own interview, collects answers and writes a faithful summary</td></tr>
+    <tr><td>Score real shopper</td><td>Places a real shopper in a value segment, scores their open answers and finds their synthetic twin</td></tr>
+    <tr><td>Synthetic vs real</td><td>Coverage by segment, calibration of synthetic scores against real shoppers, and fidelity checks</td></tr></table>
+  <p>The Code nodes in these workflows run the same code that was tested in the app, so results do not depend on where a step ran.</p>
+
   <h2 class="st-h2">Markets available</h2>
   <table class="tbl"><tr><th>Market</th><th class="num">Survey respondents</th><th class="num">Value segments</th><th class="num">Segment stability</th><th class="num">Design effect</th><th>Weighting</th></tr>
     ${markets.map(m => `<tr><td>${esc(m.name)}</td><td class="num">${m.n.toLocaleString()}</td><td class="num">${m.k}</td><td class="num">${m.ari}${m.ari < 0.7 ? ' (below 0.70 target)' : ''}</td><td class="num">${m.deff}</td><td>${m.census ? 'Raked to census' : 'Survey weight'}</td></tr>`).join('')}</table>

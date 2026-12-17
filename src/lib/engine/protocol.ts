@@ -7,7 +7,7 @@ import type { Agent, MarketCode } from "./markets";
 import { locale } from "./locale";
 import { CATEGORIES, VALUES, type CategoryId } from "./categories";
 import { CHANNELS, groundingText, type Channel, type Depth } from "./persona";
-import { chatBatch, type ChatRequest, type Usage } from "./llm";
+import type { ChatRequest } from "./llm-pure";
 import { Rng, hashSeed } from "./rng";
 
 export interface StudyDesign { id: string; label: string; image: string; glance_image?: string }
@@ -163,22 +163,7 @@ export function stage2Request(x: Assignment, cfg: StudyConfig, unaided: UnaidedA
   };
 }
 
-/** Run a batch of interviews: stage 1 for all, then stage 2 for those that succeeded. */
-export async function runInterviews(batch: Assignment[], cfg: StudyConfig, usage: Usage, seed: number): Promise<AgentResponse[]> {
-  const s1 = await chatBatch<UnaidedAnswer>(batch.map(x => stage1Request(x, cfg, seed)), usage);
-  const ok = batch.map((x, i) => ({ x, i, u: s1[i] })).filter(r => r.u.ok);
-  const s2 = await chatBatch<AidedAnswer>(ok.map(r => stage2Request(r.x, cfg, (r.u as { ok: true; value: UnaidedAnswer }).value, seed)), usage);
-  const s2by = new Map(ok.map((r, j) => [r.i, s2[j]]));
-  return batch.map((x, i) => {
-    const u = s1[i], a = s2by.get(i);
-    const base = { agent_id: x.agent.id, design_id: x.design.id, depth: x.depth };
-    if (!u.ok) return { ...base, unaided: null as never, aided: null as never, error: u.error };
-    if (!a || !a.ok) return { ...base, unaided: (u as { ok: true; value: UnaidedAnswer }).value, aided: null as never, error: a?.error ?? "stage 2 skipped" };
-    return { ...base, unaided: sanitizeUnaided((u as { ok: true; value: UnaidedAnswer }).value), aided: (a as { ok: true; value: AidedAnswer }).value };
-  });
-}
-
-function sanitizeUnaided(u: UnaidedAnswer): UnaidedAnswer {
+export function sanitizeUnaided(u: UnaidedAnswer): UnaidedAnswer {
   const t = (v: unknown) => (typeof v === "string" ? v.slice(0, 400) : "");
   return { first_noticed: t(u.first_noticed), recall: Array.isArray(u.recall) ? u.recall.map(t).slice(0, 5) : [], what_is_it: t(u.what_is_it),
     main_message: t(u.main_message), appeal_text: t(u.appeal_text), clarity_text: t(u.clarity_text), uniqueness_text: t(u.uniqueness_text),

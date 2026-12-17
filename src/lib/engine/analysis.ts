@@ -1,7 +1,8 @@
 // Scores raw agent interviews with SSR + embeddings and aggregates them into the
 // results: KPI cards with CIs, claim funnel, segment heatmap, drivers, ladders,
 // verbatim themes, forced choice, design comparison and a rule-based verdict.
-import { pcaPoint, type Agent, type MarketPack } from "./markets";
+import type { Agent, MarketPack } from "./markets";
+import { pcaPoint } from "./market-math";
 import { CATEGORIES, VALUES } from "./categories";
 import type { AgentResponse, StudyConfig } from "./protocol";
 import { CONSTRUCTS, scoreTexts, type Construct, type Ssr } from "./ssr";

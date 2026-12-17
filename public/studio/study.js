@@ -254,6 +254,7 @@ function method(d, r, st) {
     <tr><td>Sample</td><td>${st.plan_summary.total} consumers, stratified by segment within: ${esc(st.audience_label)}. Seed ${st.seed} (iterations reuse it).</td></tr>
     <tr><td>Exposure</td><td>ELM processing depth: ${st.plan_summary.glance} glance (low-resolution image, 2–3 s framing), ${st.plan_summary.total - st.plan_summary.glance} considered.</td></tr>
     <tr><td>Model</td><td>${esc(st.model)} (${esc(st.llm_mode)}); embeddings via OpenRouter</td></tr>
+    <tr><td>Pipeline</td><td>${st.backend === 'n8n' ? 'Run by the ShelfNotes n8n workflows (fieldwork, analysis, follow-up questions, real shoppers, comparison)' : 'Run by the app directly (development mode, same pipeline code as the n8n workflows)'}</td></tr>
     <tr><td>Model calls</td><td>${u.calls.toLocaleString()} calls · ${(u.prompt_tokens + u.completion_tokens).toLocaleString()} tokens · $${u.cost_usd.toFixed(4)}</td></tr>
     <tr><td>Scoring</td><td>Semantic similarity rating: answers embedded and compared with five anchor statements per scale point, averaged over three anchor sets (Maier et al., 2025).</td></tr>
     <tr><td>Statistics</td><td>Bootstrap 95% CIs (1,000 resamples), Wilson intervals for proportions, permutation tests for design differences, standardised OLS drivers with Pratt importance.</td></tr></table></div>

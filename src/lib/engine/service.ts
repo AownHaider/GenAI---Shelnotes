@@ -7,9 +7,10 @@ import { locale } from "./locale";
 import { getAgents, getMarket, isMarket, sampleAgents, type Agent, type AudienceFilter, type MarketCode } from "./markets";
 import { CATEGORIES, isCategory } from "./categories";
 import { CHANNELS, processingDepth, type Channel, type Depth } from "./persona";
-import { runInterviews, type AgentResponse, type StudyConfig, type StudyDesign } from "./protocol";
+import type { AgentResponse, StudyConfig, StudyDesign } from "./protocol";
+import { backendName, runAnalysis, runFieldwork } from "./runner";
 import { addUsage, emptyUsage, llmConfig, llmMode, type Usage } from "./llm";
-import { analyse, scoreResponses, type ScoredResponse } from "./analysis";
+import { scoreResponses, type ScoredResponse } from "./analysis";
 import { Rng, hashSeed } from "./rng";
 import { store, StoreError } from "./store";
 
@@ -170,13 +171,12 @@ export async function runBatch(id: string, uid: string, batch: number) {
   if (!Number.isInteger(batch) || batch < 0 || batch >= doc.batches_total) throw new StudyError("Invalid batch.");
   const key = String(batch).padStart(4, "0");
   if (await db.get(`${COL}/${id}/responses`, key)) return { batch, skipped: true, total: doc.batches_total };
-  if (llmMode() === "unconfigured") throw new StudyError("Live AI is not configured on this server yet.", 503);
   const cfg = await loadConfig(doc);
   const items = doc.plan.slice(batch * BATCH_SIZE, (batch + 1) * BATCH_SIZE);
   const agents = new Map(getAgents(doc.config.market).map(a => [a.id, a]));
-  const usage = emptyUsage();
-  const responses = await runInterviews(items.map(p => ({ agent: agents.get(p.agent_id)!, design: cfg.designs.find(d => d.id === p.design_id)!, depth: p.depth })), cfg, usage, doc.seed + batch);
-  await db.set(`${COL}/${id}/responses`, key, { batch, responses, usage, created_at: new Date().toISOString() });
+  const { responses, scored, usage } = await runFieldwork({ cfg, seed: doc.seed + batch,
+    items: items.map(p => ({ agent: agents.get(p.agent_id)!, design_id: p.design_id, depth: p.depth })) });
+  await db.set(`${COL}/${id}/responses`, key, { batch, responses, scored, usage, backend: backendName(), created_at: new Date().toISOString() });
   if (doc.status === "draft") await db.merge(COL, id, { status: "fieldwork", updated_at: new Date().toISOString() });
   return { batch, total: doc.batches_total, failed: responses.filter(r => r.error).length,
     preview: responses.filter(r => !r.error).slice(0, 2).map(r => ({ agent_id: r.agent_id, segment: agents.get(r.agent_id)?.segment ?? 0, mode: r.depth.mode, main_message: r.unaided.main_message, purchase_text: r.unaided.purchase_text })) };
@@ -184,7 +184,7 @@ export async function runBatch(id: string, uid: string, batch: number) {
 
 async function responseDocs(id: string) {
   const db = await store();
-  const docs = await db.list<{ batch: number; responses: AgentResponse[]; usage?: Usage }>(`${COL}/${id}/responses`, undefined, 1000);
+  const docs = await db.list<{ batch: number; responses: AgentResponse[]; scored?: ScoredResponse[]; usage?: Usage }>(`${COL}/${id}/responses`, undefined, 1000);
   return docs.sort((a, b) => a.batch - b.batch);
 }
 
@@ -202,12 +202,16 @@ export async function finalize(id: string, uid: string) {
     const cfg = await loadConfig(doc);
     const responses = rdocs.flatMap(d => d.responses);
     const fieldUsage = rdocs.reduce((u, d) => (d.usage ? addUsage(u, d.usage) : u), emptyUsage());
-    const agents = new Map(getAgents(doc.config.market).map(a => [a.id, a]));
-    const usage = emptyUsage();
-    const scored = await scoreResponses(cfg, agents, responses, usage);
-    const results = await analyse(cfg, getMarket(doc.config.market), agents, responses, scored, usage, doc.seed);
+    const planIds = new Set(doc.plan.map(p => p.agent_id));
+    const agents = getAgents(doc.config.market).filter(a => planIds.has(a.id));
+    const scored = rdocs.flatMap(d => d.scored ?? []);
+    // studies fielded before scoring moved into the fieldwork step
+    const unscored = rdocs.filter(d => !d.scored).flatMap(d => d.responses);
+    if (unscored.length) scored.push(...await scoreResponses(cfg, new Map(agents.map(a => [a.id, a])), unscored, emptyUsage()));
+    const { results, usage } = await runAnalysis({ cfg: { ...cfg, designs: cfg.designs.map(d => ({ id: d.id, label: d.label, image: "" })) },
+      market: getMarket(doc.config.market), agents, responses, scored, seed: doc.seed });
     await db.set(`${COL}/${id}/results`, "latest", { generated_at: new Date().toISOString(), results, scored: compactScored(scored) });
-    await db.merge(COL, id, { status: "complete", failed: responses.filter(r => r.error).length, usage: addUsage(fieldUsage, usage), updated_at: new Date().toISOString() });
+    await db.merge(COL, id, { status: "complete", backend: backendName(), failed: responses.filter(r => r.error).length, usage: addUsage(fieldUsage, usage), updated_at: new Date().toISOString() });
     return { status: "complete" };
   } catch (e) {
     await db.merge(COL, id, { status: "failed", error: e instanceof Error ? e.message.slice(0, 300) : "analysis failed" });
