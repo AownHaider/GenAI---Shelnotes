@@ -46,7 +46,7 @@ const s = (v: unknown, max: number, name: string) => {
 };
 
 export interface CreateInput {
-  title: string; objective: Objective; market: MarketCode; product_name: string; category: string; price: number;
+  title: string; objective: Objective; market: MarketCode; product_name: string; category: string; price: number; price_shown?: boolean;
   channel: Channel; intended_message: string; claims: string[]; competitors?: string[];
   designs: { label: string; image: string; glance_image?: string }[];
   audience?: AudienceFilter; audience_label?: string; n_per_design?: number; parent_id?: string;
@@ -59,7 +59,9 @@ export function parseCreate(body: Record<string, unknown>): CreateInput {
   if (!isCategory(body.category)) throw new StudyError("Choose a category.");
   if (!(typeof body.channel === "string" && body.channel in CHANNELS)) throw new StudyError("Choose a channel.");
   const objective = (typeof body.objective === "string" && body.objective in OBJECTIVES ? body.objective : "communication") as Objective;
-  const price = Number(body.price);
+  // Without a shown price, a typical everyday price for the market only sets how closely consumers look.
+  const price_shown = body.price_shown !== false;
+  const price = price_shown ? Number(body.price) : locale(body.market).price_ref * 0.5;
   if (!Number.isFinite(price) || price <= 0 || price > 1e6) throw new StudyError("Enter a valid price.");
   const claims = Array.isArray(body.claims) ? body.claims.filter(c => typeof c === "string" && c.trim()).map(c => s(c, 140, "Each claim")) : [];
   if (claims.length < 1 || claims.length > 6) throw new StudyError("List between one and six claims, most important first.");
@@ -76,7 +78,7 @@ export function parseCreate(body: Record<string, unknown>): CreateInput {
   const arr = (v: unknown) => (Array.isArray(v) ? v.filter(x => typeof x === "string" || typeof x === "number").slice(0, 20) as never[] : undefined);
   return {
     title: s(body.title ?? body.product_name, 80, "Title"), objective, market: body.market, category: body.category,
-    product_name: s(body.product_name, 80, "Product name"), price, channel: body.channel as Channel,
+    product_name: s(body.product_name, 80, "Product name"), price, price_shown, channel: body.channel as Channel,
     intended_message: s(body.intended_message, 400, "Intended message"), claims,
     competitors: Array.isArray(body.competitors) ? body.competitors.filter(c => typeof c === "string").map(c => (c as string).slice(0, 80)).slice(0, 5) : [],
     designs: parsedDesigns,
@@ -94,7 +96,7 @@ export async function createStudy(input: CreateInput, owner: { uid: string; emai
   const market = getMarket(input.market);
   const designs: StudyDesign[] = input.designs.map((d, i) => ({ id: "ABC"[i], label: d.label, image: d.image, glance_image: d.glance_image }));
   const config: StudyConfig = {
-    market: input.market, product_name: input.product_name, category: input.category as StudyConfig["category"], price: input.price,
+    market: input.market, product_name: input.product_name, category: input.category as StudyConfig["category"], price: input.price, price_shown: input.price_shown !== false,
     currency: market.currency, channel: input.channel, intended_message: input.intended_message,
     claims: input.claims.map((t, i) => ({ id: `c${i + 1}`, text: t })), designs, competitors: input.competitors,
   };

@@ -11,7 +11,7 @@ function placeLabels(cents, names, X, Y, width, height) {
   const inside = (x, y, w) => [Math.max(2, Math.min(width - w - 2, x)), Math.max(2, Math.min(height - h - 2, y))];
   const hits = (x, y, w) => placed.some(p => x < p.x + p.w + 4 && p.x < x + w + 4 && y < p.y + p.h + 3 && p.y < y + h + 3);
   return cents.map((c, s) => {
-    if (!c) return null;
+    if (!c || !names[s]) return null;
     const w = names[s].length * 6.4 + 24; // 11px semibold text, dot and padding
     let [x, y] = inside(X(c.x) - w / 2, Y(c.y) - h / 2, w);
     for (let t = 1; t < 16 && hits(x, y, w); t++) [x, y] = inside(x, Y(c.y) - h / 2 + (t % 2 ? 1 : -1) * Math.ceil(t / 2) * (h + 4), w);
@@ -19,7 +19,7 @@ function placeLabels(cents, names, X, Y, width, height) {
     return { x, y, w, s };
   });
 }
-const labelSvg = (L, names) => L.map(l => l ? `<g><rect x="${l.x}" y="${l.y}" rx="4" height="20" width="${l.w}" fill="#fff" fill-opacity=".9"/><circle cx="${l.x + 9}" cy="${l.y + 10}" r="4" fill="${SEG_COLORS[l.s % SEG_COLORS.length]}"/><text x="${l.x + 18}" y="${l.y + 14}" font-size="11" font-weight="600" fill="${INK}">${esc(names[l.s])}</text></g>` : '').join('');
+const labelSvg = (L, names) => L.map(l => l ? `<g><rect x="${l.x}" y="${l.y + 1}" rx="10" height="20" width="${l.w}" fill="#000" fill-opacity=".08"/><rect x="${l.x}" y="${l.y}" rx="10" height="20" width="${l.w}" fill="#fff" stroke="#cfcfca"/><circle cx="${l.x + 9}" cy="${l.y + 10}" r="4" fill="${SEG_COLORS[l.s % SEG_COLORS.length]}"/><text x="${l.x + 18}" y="${l.y + 14}" font-size="11" font-weight="600" fill="${INK}">${esc(names[l.s])}</text></g>` : '').join('');
 
 /** Horizontal estimate rows with CI whiskers on a fixed scale. */
 export function ciRows(rows, { min = 1, max = 5, fmt = v => v.toFixed(2), width = 520, ref = null } = {}) {
@@ -34,7 +34,7 @@ export function ciRows(rows, { min = 1, max = 5, fmt = v => v.toFixed(2), width 
     ${rows.map((r, i) => {
       const y = 8 + i * rh + rh / 2, c = r.color || MARK;
       if (r.value == null) return `<text x="0" y="${y + 4}" font-size="12" fill="${INK}">${esc(r.label)}</text>`;
-      return `<g data-tip="${esc(r.label)}: ${fmt(r.value)} (95% CI ${r.lo != null ? fmt(r.lo) : '–'} to ${r.hi != null ? fmt(r.hi) : '–'})${r.n ? ', n=' + r.n : ''}">
+      return `<g data-tip="${esc(r.label)}: ${fmt(r.value)} (95% CI ${r.lo != null ? fmt(r.lo) : 'n/a'} to ${r.hi != null ? fmt(r.hi) : 'n/a'})${r.n ? ', n=' + r.n : ''}">
         <rect x="0" y="${y - rh / 2}" width="${width}" height="${rh}" fill="transparent"/>
         <text x="0" y="${y + 4}" font-size="12" fill="${INK}">${esc(r.label)}</text>
         <line x1="${x(min)}" x2="${x(r.value)}" y1="${y}" y2="${y}" stroke="${c}" stroke-width="6" stroke-linecap="round" opacity=".22"/>
@@ -57,7 +57,7 @@ export function heatmap(rowLabels, colLabels, values, { min = 1, max = 5, fmt = 
   const ink = v => (v != null && (v - min) / (max - min) > 0.85 ? '#fff' : INK);
   return `<div class="heat" style="grid-template-columns:minmax(150px,1.3fr) repeat(${colLabels.length},minmax(64px,1fr))">
     <span></span>${colLabels.map(c => `<span class="heat-h">${esc(c)}</span>`).join('')}
-    ${rowLabels.map((r, i) => `<span class="heat-r">${rowColors[i] ? `<i style="background:${rowColors[i]}"></i>` : ''}${esc(r)}</span>${values[i].map((v, j) => `<span class="heat-c" style="background:${shade(v)};color:${ink(v)}" data-tip="${esc(r)} · ${esc(colLabels[j])}: ${v == null ? 'no data' : fmt(v)}">${v == null ? '–' : fmt(v)}</span>`).join('')}`).join('')}
+    ${rowLabels.map((r, i) => `<span class="heat-r">${rowColors[i] ? `<i style="background:${rowColors[i]}"></i>` : ''}${esc(r)}</span>${values[i].map((v, j) => `<span class="heat-c" style="background:${shade(v)};color:${ink(v)}" data-tip="${esc(r)} · ${esc(colLabels[j])}: ${v == null ? 'no data' : fmt(v)}">${v == null ? 'n/a' : fmt(v)}</span>`).join('')}`).join('')}
   </div>`;
 }
 
@@ -111,7 +111,7 @@ export function shareBar(parts, { compact = false } = {}) {
 
 /** Claim funnel: noticed -> understood -> believed, as horizontal bars per claim. */
 export function funnel(steps) {
-  return `<div class="funnel">${steps.map(s => `<div class="funnel-step" data-tip="${esc(s.label)}: ${s.value == null ? '–' : Math.round(s.value * 100) + '%'}${s.lo != null ? ` (95% CI ${Math.round(s.lo * 100)}–${Math.round(s.hi * 100)}%)` : ''}"><span class="funnel-l">${esc(s.label)}</span><span class="funnel-track"><span style="width:${(s.value ?? 0) * 100}%"></span>${s.lo != null ? `<em style="left:${s.lo * 100}%;width:${(s.hi - s.lo) * 100}%"></em>` : ''}</span><b>${s.value == null ? '–' : Math.round(s.value * 100) + '%'}</b></div>`).join('')}</div>`;
+  return `<div class="funnel">${steps.map(s => `<div class="funnel-step" data-tip="${esc(s.label)}: ${s.value == null ? 'n/a' : Math.round(s.value * 100) + '%'}${s.lo != null ? ` (95% CI ${Math.round(s.lo * 100)} to ${Math.round(s.hi * 100)}%)` : ''}"><span class="funnel-l">${esc(s.label)}</span><span class="funnel-track"><span style="width:${(s.value ?? 0) * 100}%"></span>${s.lo != null ? `<em style="left:${s.lo * 100}%;width:${(s.hi - s.lo) * 100}%"></em>` : ''}</span><b>${s.value == null ? 'n/a' : Math.round(s.value * 100) + '%'}</b></div>`).join('')}</div>`;
 }
 
 export function installTooltip() {

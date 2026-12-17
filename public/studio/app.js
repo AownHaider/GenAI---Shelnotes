@@ -1,6 +1,6 @@
 import { state, esc, pct, num, $, api, getMeta, route, render, go, startAuth, onAuth, signIn, signOut, blob, SEG_COLORS, toast } from './core.js';
 import { installTooltip, marketMap, traitBars, shareBar } from './charts.js';
-import { wizardView } from './wizard.js';
+import { wizardView, listDrafts, removeDraft } from './wizard.js';
 import { studyView } from './study.js';
 import { methodView } from './method.js';
 
@@ -52,6 +52,7 @@ route(/^\/studies$/, async main => {
 });
 
 function drawStudies(main, meta, studies, me) {
+  main.onclick = e => { const b = e.target.closest('[data-discard]'); if (b) { removeDraft(b.dataset.discard); drawStudies(main, meta, studies, me); } };
   const used = me.used.studies_30d, lim = me.limits.studies_per_30d;
   main.innerHTML = `<section class="st-page">
     <div class="spread"><div><h1 class="st-h1">Your studies</h1>
@@ -62,6 +63,10 @@ function drawStudies(main, meta, studies, me) {
         <p style="margin-top:8px">${modeTag(me.llm_mode)}</p></div></div>
     <div class="study-list">
       <a class="card study-card" href="#/new" style="border-style:dashed;align-items:center;justify-content:center;text-align:center">${blob(0, 46)}<b>New study</b><span class="note">Set up a pack test in six short steps</span></a>
+      ${listDrafts().map(d => `<div class="card study-card draft-card"><h3 class="st-h3">${esc(d.title || d.product_name || 'Untitled study')}</h3>
+        <span class="note">Draft${d.parent_id ? ', a new version of an earlier study' : ''} · ${esc(meta.markets.find(x => x.code === d.market)?.name || 'no market yet')} · saved ${new Date(d.saved_at).toLocaleDateString()}</span>
+        <span class="note">Step ${d.step + 1} of 6. Designs need uploading again.</span>
+        <div class="row" style="margin-top:auto"><a class="button dark small" href="#/new?draft=${esc(d.draft_id)}">Continue</a><button class="button quiet small" data-discard="${esc(d.draft_id)}">Discard</button></div></div>`).join('')}
       ${studies.map(s => `<a class="card study-card" href="#/study/${esc(s.id)}">
         <h3 class="st-h3">${esc(s.title)}${s.version > 1 ? ` <span class="note">v${s.version}</span>` : ''}</h3>
         <span class="note">${esc(objLabel(meta, s.objective))}</span>
@@ -178,7 +183,7 @@ function demoTable(d) {
 
 // Wait for auth before deciding: a deep link or refresh must not bounce to the workspace.
 const gated = view => (main, ...a) => (!state.authReady ? (main.innerHTML = '<section class="st-page"><p class="note">Loading…</p></section>') : state.user ? view(main, ...a) : go('#/'));
-route(/^\/new(?:\?from=(.+))?$/, gated(wizardView));
+route(/^\/new(?:\?from=([\w-]+)|\?draft=(\w+))?$/, gated(wizardView));
 route(/^\/study\/([\w-]+)(?:\/(\w+))?$/, gated(studyView));
 route(/^\/method$/, main => methodView(main));
 route(/^auth$/, () => { go('#/'); setTimeout(() => $('#auth')?.scrollIntoView({ behavior: 'smooth' }), 50); });

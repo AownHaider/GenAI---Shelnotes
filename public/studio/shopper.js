@@ -72,7 +72,8 @@ function unaided() {
     ${ta('first_noticed', 'What caught your eye first?')}
     ${ta('main_message', 'What is the main thing this pack is telling you?')}${ta('appeal_text', 'How do you feel about the pack overall?')}
     ${ta('clarity_text', 'How clear is it what this product is and what it offers you?')}
-    ${ta('value_text', `It costs ${info.currency} ${info.price}. What do you think of that price?`)}${ta('purchase_text', 'Would you buy it at that price? Why or why not?')}
+    ${info.price_shown === false ? ta('value_text', 'Does it look like good value for money? What would you expect to pay?') + ta('purchase_text', 'Would you buy it? Why or why not?')
+      : ta('value_text', `It costs ${info.currency} ${info.price}. What do you think of that price?`) + ta('purchase_text', 'Would you buy it at that price? Why or why not?')}
     <p class="err" id="err"></p><button class="button dark" id="go">Continue</button>`);
   $('#go').onclick = () => {
     for (const k of ['first_noticed', 'main_message', 'appeal_text', 'clarity_text', 'value_text', 'purchase_text']) A.unaided[k] = $('#' + k).value.trim();
@@ -85,7 +86,7 @@ function scale(name, label, ends) {
   return `<div class="card" style="margin-bottom:12px;padding:16px"><div class="label" style="font-size:14px;font-weight:500;margin-bottom:10px">${label}</div><div class="chips">${[1, 2, 3, 4, 5].map(v => `<button class="chip" data-s="${name}" data-v="${v}">${v}</button>`).join('')}</div><p class="note" style="margin-top:6px">1 = ${ends[0]}, 5 = ${ends[1]}</p></div>`;
 }
 function stated() {
-  page(`<h2 class="st-h2" style="margin:12px 0 16px">Two quick ratings</h2>${scale('purchase_intent', 'How likely would you be to buy it at that price?', ['definitely not', 'definitely would'])}${scale('appeal', 'How much do you like the pack?', ['dislike it a lot', 'love it'])}
+  page(`<h2 class="st-h2" style="margin:12px 0 16px">Two quick ratings</h2>${scale('purchase_intent', info.price_shown === false ? 'How likely would you be to buy it?' : 'How likely would you be to buy it at that price?', ['definitely not', 'definitely would'])}${scale('appeal', 'How much do you like the pack?', ['dislike it a lot', 'love it'])}
     <button class="button dark" id="go">Continue</button>`);
   main.onclick = e => { const c = e.target.closest('[data-s]'); if (!c) return; A.stated[c.dataset.s] = Number(c.dataset.v); $$(`[data-s="${c.dataset.s}"]`).forEach(b => b.setAttribute('aria-pressed', String(b === c))); };
   $('#go').onclick = () => { main.onclick = null; next(); };

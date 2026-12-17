@@ -153,16 +153,16 @@ export async function packAnalysis(src, visualEl, metricsEl, claims = []) {
   }
   const retained = e1 ? e2 / e1 : 0;
   const verdict = (v, lo, hi, a, b, c) => (v < lo ? a : v < hi ? b : c);
-  const row = (name, how, value, word) => `<tr><td>${name}<br><span class="note">${how}</span></td><td class="num"><b>${value}</b>${word ? `<br><span class="note">${word}</span>` : ''}</td></tr>`;
+  const row = (name, how, value, word) => `<tr><td>${name}<br><span class="note">${how}</span></td><td class="num" style="white-space:nowrap;min-width:110px"><b>${value}</b>${word ? `<br><span class="note">${word}</span>` : ''}</td></tr>`;
   metricsEl.innerHTML = `<h3 class="st-h3">What the design itself does</h3>
     <p class="note" style="margin-top:4px">Measured from the uploaded image alone, with no AI and no consumers.</p>
     <table class="tbl" style="margin-top:10px">
-    ${row('How focused the eye is', 'Share of predicted attention that lands on the busiest tenth of the design. Higher means one clear place to look.', Math.round(top * 100) + '%', verdict(top, 0.25, 0.4, 'spread out', 'some focus', 'one clear focus'))}
-    ${row('The three strongest spots', 'Numbered on the map. Share of attention each one draws.', spots.map((p, i) => `${i + 1}: ${Math.round(p.mass * 100)}%`).join('<br>'), '')}
-    ${row('How busy it looks', 'Share of the design taken up by sharp edges and fine detail.', (edgeDensity * 100).toFixed(0) + '%', verdict(edgeDensity, 0.06, 0.13, 'clean', 'moderate', 'busy'))}
-    ${row('Main colours', 'Colours that each cover at least 1% of the design.', colours, '')}
-    ${row('How much the eye-catching parts stand out', 'Colour difference between the areas the eye goes to and the main background colour. Above 40 stands out clearly; below 20 blends in.', contrast.toFixed(0), verdict(contrast, 20, 40, 'blends in', 'stands out a little', 'stands out clearly'))}
-    ${row('Detail left from a few metres away', 'We shrink the image to about an eighth of its size, roughly how it looks from 2 to 3 metres, enlarge it again and measure how much of the fine detail survives.', Math.round(retained * 100) + '%', verdict(retained, 0.25, 0.45, 'small text will be lost', 'larger text survives', 'holds up well'))}</table>
+    ${row('Clear focal point', 'Share of predicted attention that lands on the busiest tenth of the design. Higher means one clear place to look.', Math.round(top * 100) + '%', verdict(top, 0.25, 0.4, 'spread out', 'some focus', 'one clear focus'))}
+    ${row('Where the eye lands first', 'Numbered on the map. Share of attention each one draws.', spots.map((p, i) => `${i + 1}: ${Math.round(p.mass * 100)}%`).join('<br>'), '')}
+    ${row('Visual clutter', 'Share of the design taken up by sharp edges and fine detail.', (edgeDensity * 100).toFixed(0) + '%', verdict(edgeDensity, 0.06, 0.13, 'clean', 'moderate', 'busy'))}
+    ${row('Number of main colours', 'Colours that each cover at least 1% of the design.', colours, '')}
+    ${row('Stand-out from the background', 'Colour difference between the areas the eye goes to and the main background colour. Above 40 stands out clearly; below 20 blends in.', contrast.toFixed(0), verdict(contrast, 20, 40, 'blends in', 'stands out a little', 'stands out clearly'))}
+    ${row('Shelf visibility from a distance', 'We shrink the image to about an eighth of its size, roughly how it looks from 2 to 3 metres, enlarge it again and measure how much of the fine detail survives.', Math.round(retained * 100) + '%', verdict(retained, 0.25, 0.45, 'small text will be lost', 'larger text survives', 'holds up well'))}</table>
     <p class="note" style="margin-top:10px">Check whether the numbered spots sit on your priority claims: ${claims.map(c => '“' + esc(c) + '”').join(', ')}. If the eye lands on decoration first, the claims compete for the short glance most shoppers give.</p>
     <p class="note" style="margin-top:6px">Busyness is edge density, a simple stand-in for visual clutter (Rosenholtz et al., 2007). Stand-out is colour difference (ΔE) in the CIELAB colour space.</p>`;
 }

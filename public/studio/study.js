@@ -106,14 +106,14 @@ async function pollAnalysing(main, id) {
 }
 
 // ---------------------------------------------------------------- tabs
-const fmt2 = v => (v == null ? '–' : Number(v).toFixed(2));
+const fmt2 = v => (v == null ? 'n/a' : Number(v).toFixed(2));
 // Plain words for the share answering 4 or 5 out of 5 (market research calls this "top-2-box").
 const TOP2 = { purchase_intent: 'would probably or definitely buy', appeal: 'like it or love it', clarity: 'find it clear', believability: 'believe it',
   uniqueness: 'find it different from others', value: 'think it is good value' };
 function kpiCard(d, k) {
   const e = d.kpis[k];
   return `<div class="card kpi"><span class="label">${LABEL[k]}</span><span class="big">${fmt2(e.mean.value)}<small> / 5</small></span>
-    <span class="ci">${pct(e.top2.value)} ${TOP2[k] ?? 'scored 4 or 5'} · 95% CI ${fmt2(e.mean.lo)}–${fmt2(e.mean.hi)}</span></div>`;
+    <span class="ci">${pct(e.top2.value)} ${TOP2[k] ?? 'scored 4 or 5'} · 95% CI ${fmt2(e.mean.lo)} to ${fmt2(e.mean.hi)}</span></div>`;
 }
 
 function summary(d, r) {
@@ -126,24 +126,24 @@ function summary(d, r) {
       ${d.by_depth.map(b => `<p class="note">${b.mode === 'glance' ? 'Glancers' : 'Close lookers'} (n=${b.n}): ${pct(b.message_hit ?? null)} got the message, clarity ${num(b.clarity, 2)}</p>`).join('')}`;
   const depthLeft = v.actions.length <= 1 && (d.message_match.took_away || []).length >= 2;
   return `<div class="verdict" style="align-items:start"><div class="card"><h2 class="st-h2">${esc(v.headline)}</h2>
-      <p class="note">Strongest with <b>${esc(v.strongest_segment || '–')}</b>, weakest with <b>${esc(v.weakest_segment || '–')}</b>.</p>
+      <p class="note">Strongest with <b>${esc(v.strongest_segment || 'n/a')}</b>, weakest with <b>${esc(v.weakest_segment || 'n/a')}</b>.</p>
       <div style="margin-top:14px">${v.actions.length ? v.actions.map((a, i) => `<div class="action"><b class="n">${i + 1}</b><div><b>${esc(a.title)}</b><p class="note">${esc(a.detail)}</p></div></div>`).join('') : '<p class="note">No major issues flagged by the rules.</p>'}</div>
       ${depthLeft ? depth : ''}</div>
     <div class="card"><h3 class="st-h3">Did the message land?</h3><div class="kpi"><span class="big">${pct(d.message_match.matched.value)}</span>
-      <span class="ci">took away your intended message (95% CI ${pct(d.message_match.matched.lo)}–${pct(d.message_match.matched.hi)})</span></div>
+      <span class="ci">took away your intended message (95% CI ${pct(d.message_match.matched.lo)} to ${pct(d.message_match.matched.hi)})</span></div>
       <p class="note" style="margin-top:10px">Each consumer said in their own words what the pack is telling them, before seeing your message. A takeaway counts when it is closer in meaning to your intended message than to any other typical message in this category.</p>
       ${(d.message_match.took_away || []).length ? `<div class="label" style="margin-top:12px">What they took away</div>${d.message_match.took_away.slice(0, 5).map(t => `<div class="takeaway"><span>${esc(t.label)}<span class="bar"><span style="width:${Math.round(t.share * 100)}%"></span></span></span><b>${pct(t.share)}</b></div>`).join('')}` : ''}
       ${depthLeft ? '' : depth}</div></div>
     ${r.designs.length > 1 ? `<h3 class="st-h3 section" style="margin-bottom:0">Scores for ${esc(d.label)}</h3><p class="note">Each design was seen by its own group of consumers. Switch designs with the buttons above.</p>` : ''}
     <div class="grid3" style="margin-top:14px">${CONSTRUCT_ORDER.map(k => kpiCard(d, k)).join('')}</div>
-    <p class="note" style="margin-top:8px">Scores come from semantic similarity rating of free-text answers (1–5). Intervals are 1,000-resample bootstrap.</p>
+    <p class="note" style="margin-top:8px">Scores come from semantic similarity rating of free-text answers (1 to 5). Intervals are 1,000-resample bootstrap.</p>
     ${choice ? `<div class="section">${choice}</div>` : ''}`;
 }
 
 function claims(d) {
-  return `<p class="lede">Each claim goes through a funnel: did shoppers <b>notice</b> it (aided), did they <b>understand</b> it the way you meant, and do they <b>believe</b> it? Unaided recall counts claims that came up before we showed the list.</p>
+  return `<p class="lede">Each claim goes through a funnel: did shoppers <b>notice</b> it (aided), did they <b>understand</b> it the way you meant, and do they <b>believe</b> it? <b>Mentioned unprompted</b> counts consumers who named the claim, in their own words, in what caught their eye or what they remembered, before we showed the list. <b>Noticed</b> is their yes or no once the claim is shown to them; AI consumers say yes readily, so the unprompted figure is the stricter test.</p>
   <div class="grid2 section" style="margin-top:18px">${d.claims.map(c => `<div class="card"><h3 class="st-h3">“${esc(c.text)}”</h3>
-    ${funnel([{ label: 'Recalled unaided', ...c.unaided }, { label: 'Noticed', ...c.noticed }, { label: 'Understood', ...c.understood }, { label: 'Believed', ...c.believed }])}
+    ${funnel([{ label: 'Mentioned unprompted', ...c.unaided }, { label: 'Noticed when shown', ...c.noticed }, { label: 'Understood', ...c.understood }, { label: 'Believed', ...c.believed }])}
     ${c.misreadings.length ? `<div class="label" style="margin-top:14px">How some read it instead</div>${c.misreadings.slice(0, 3).map(m => `<div class="quote">${esc(m.text)} <small><a href="javascript:void 0" data-agent="${esc(m.agent_id)}">See this consumer</a></small></div>`).join('')}` : ''}</div>`).join('')}</div>`;
 }
 
@@ -153,15 +153,21 @@ function segments(d, r) {
   const names = segs.map(x => x.name);
   const ns = r.need_states;
   const pts = (r.respondent_map || []).filter(p => p.d === d.design_id);
+  // Segments left out of the audience have no consumers in the study: leave them out of the results.
+  const inStudy = d.segments.map((x, i) => ({ x, i })).filter(o => o.x.n > 0);
+  const left = d.segments.filter(x => !x.n).map(x => x.name);
+  const mapNames = names.map((nm, i) => (d.segments[i]?.n ? nm : ''));
+  const nsAvg = ns ? ns.states[0].profile.map((_, bi) => ns.states.reduce((a, st) => a + st.profile[bi].mean * st.n, 0) / ns.states.reduce((a, st) => a + st.n, 0)) : [];
   return `<p class="lede">Two ways to cut the same consumers. <b>Value segments</b> describe who people are: their values, money pressures and media habits, built from the country's World Values Survey answers. <b>Need-states</b> describe what they want from <i>this category</i>, and are computed fresh for every study from their answers.</p>
   ${pts.length ? `<div class="grid2 section" style="margin-top:18px;grid-template-columns:1.25fr .75fr"><div class="card"><h3 class="st-h3">Where this design wins in the market</h3>
-    <p class="note">Each coloured dot is a consumer who saw this design, placed on the market map by their values; darker blue = higher purchase intent. Grey dots are the rest of the market.</p>${intentMap(pts, m.map, names)}</div>
-    <div class="card"><h3 class="st-h3">How to read it</h3><p class="note">The map is the same one on the Markets page: the two axes are the main dimensions of difference in people's values (principal components). Clusters of dark dots show the kind of consumer the pack speaks to; pale areas are where it falls flat.</p>
-    <div class="label" style="margin-top:12px">Purchase intent by segment</div>
-    ${ciRows(d.segments.map((x, i) => ({ label: x.name, value: x.purchase_intent, n: x.n, color: SEG_COLORS[i] })), { min: 1, max: 5, width: 460 })}</div></div>` : ''}
+    <p class="note">Each coloured dot is a consumer who saw this design, placed on the market map by their values; darker blue = higher purchase intent. Grey dots are the rest of the market.</p>${intentMap(pts, m.map, mapNames)}</div>
+    <div class="card read-card"><h3 class="st-h3">How to read it</h3><p>The map is the same one on the Markets page: the two axes are the main dimensions of difference in people's values (principal components). Clusters of dark dots show the kind of consumer the pack speaks to; pale areas are where it falls flat.</p>
+    <div class="label" style="margin-top:16px">Purchase intent by segment (1 to 5)</div>
+    ${ciRows(inStudy.map(({ x, i }) => ({ label: x.name, value: x.purchase_intent, n: x.n, color: SEG_COLORS[i] })), { min: 1, max: 5, width: 380 })}
+    ${left.length ? `<p class="note" style="margin-top:10px">Not in this study's audience: ${esc(left.join(', '))}.</p>` : ''}</div></div>` : ''}
   <h2 class="st-h2 section">Value segments</h2><p class="note">How each segment responded. Read cells with few consumers (n shown) with caution.</p>
-  <div class="card" style="margin-top:12px">${heatmap(d.segments.map(x => `${x.name} (n=${x.n})`), cols.map(c => LABEL[c]), d.segments.map(x => cols.map(c => x[c])), { rowColors: d.segments.map((_, i) => SEG_COLORS[i]) })}</div>
-  <div class="grid2 section" style="margin-top:18px">${d.segments.map((x, i) => `<div class="card"><div class="seg-head">${blob(i, 40)}<div><h3 class="st-h3" style="margin:0">${esc(x.name)}</h3><span class="note">${pct(segs[i].share)} of market · n=${x.n}</span></div></div>
+  <div class="card" style="margin-top:12px">${heatmap(inStudy.map(({ x }) => `${x.name} (n=${x.n})`), cols.map(c => LABEL[c]), inStudy.map(({ x }) => cols.map(c => x[c])), { rowColors: inStudy.map(({ i }) => SEG_COLORS[i]) })}</div>
+  <div class="grid2 section" style="margin-top:18px">${inStudy.map(({ x, i }) => `<div class="card"><div class="seg-head">${blob(i, 40)}<div><h3 class="st-h3" style="margin:0">${esc(x.name)}</h3><span class="note">${pct(segs[i].share)} of market · n=${x.n}</span></div></div>
     <p class="note" style="margin-top:8px">${esc(segs[i].summary || '')}</p>
     <p style="margin-top:8px">Would probably or definitely buy: <b>${pct(x.purchase_top2)}</b> · got the message: <b>${pct(x.message_hit ?? null)}</b></p>
     ${segs[i].index_z ? `<details style="margin-top:8px"><summary class="note">Profile vs market average</summary>${traitBars(m.features.map(f => ({ label: m.indices[f].label, z: segs[i].index_z[f] })))}</details>` : ''}</div>`).join('')}</div>
@@ -169,13 +175,22 @@ function segments(d, r) {
   <p class="note">Consumers grouped by which benefits matter <i>more</i> to them than the others (benefit segmentation, Haley 1968). Ratings are centred within each person, then clustered with k-means (n = ${ns.n}). The number of groups, from 2 to 4, is the one that comes back most consistently when the consumers are resampled${ns.stability != null ? ` (here ${ns.k} groups, stability ${ns.stability}${ns.stable === false ? ', below the 0.7 target, so treat these groups as rough' : ''})` : ` (${ns.k} groups)`}. Each group is named after the two benefits it rates higher than the average consumer in this study does.</p>
   <div class="grid2" style="margin-top:12px">${ns.states.map(st => `<div class="card"><h3 class="st-h3" style="margin:0">${esc(st.name)}</h3><span class="note">${pct(st.share)} of consumers · n=${st.n}</span>
     ${st.stands_out ? `<p class="note" style="margin-top:8px">Compared with other shoppers in this study, they care more about <b>${esc(st.stands_out.map(lc).join(' and '))}</b>.</p>` : ''}
-    <p class="note" style="margin-top:${st.stands_out ? 4 : 8}px">Care most about ${esc(st.cares_most.map(lc).join(' and '))}; least about ${esc(st.cares_least.map(lc).join(' and '))}.</p>
+    ${ratingLine(st, nsAvg)}
     <p style="margin-top:8px">Purchase intent <b>${num(st.purchase_intent, 2)}</b> · would buy <b>${pct(st.purchase_top2)}</b> · got the message <b>${pct(st.message_hit)}</b></p>
     ${st.by_design.length > 1 ? `<p class="note">${st.by_design.map(b => `${esc(r.designs.find(x => x.design_id === b.design_id)?.label || b.design_id)}: ${num(b.purchase_intent, 2)} (n=${b.n})`).join(' · ')}</p>` : ''}
-    <div class="label" style="margin-top:10px">Which value segments they come from</div>${shareBar(st.value_segments.map((v, i) => ({ label: names[i], value: v, color: SEG_COLORS[i] })))}</div>`).join('')}</div>
-  <div class="card" style="margin-top:18px"><h3 class="st-h3">Benefit importance by need-state (1–5)</h3>${heatmap(ns.states[0].profile.map(b => b.label), ns.states.map(st => st.name), ns.states[0].profile.map((_, bi) => ns.states.map(st => st.profile[bi].mean)), {})}</div>` : ''}
-  ${r.benefits?.length ? `<h2 class="st-h2 section">What each value segment wants from the category</h2><p class="note">Benefit importance (1–5), asked of every consumer after the test.</p>
-  <div class="card" style="margin-top:12px">${heatmap(r.benefits.map(b => b.label), names, r.benefits.map(b => b.by_segment), {})}</div>` : ''}`;
+    <div class="label" style="margin-top:10px">Which value segments they come from</div>${shareBar(st.value_segments.map((v, i) => ({ label: names[i], value: v, color: SEG_COLORS[i] })).filter(x => x.value > 0))}</div>`).join('')}</div>
+  <div class="card" style="margin-top:18px"><h3 class="st-h3">Benefit importance by need-state (1 to 5)</h3>${heatmap(ns.states[0].profile.map(b => b.label), ns.states.map(st => st.name), ns.states[0].profile.map((_, bi) => ns.states.map(st => st.profile[bi].mean)), {})}</div>` : ''}
+  ${r.benefits?.length ? `<h2 class="st-h2 section">What each value segment wants from the category</h2><p class="note">Benefit importance (1 to 5), asked of every consumer after the test.</p>
+  <div class="card" style="margin-top:12px">${heatmap(r.benefits.map(b => b.label), inStudy.map(o => o.x.name), r.benefits.map(b => inStudy.map(o => b.by_segment[o.i])), {})}</div>` : ''}`;
+}
+
+// A need-state is named by what it rates higher than other shoppers, which can still be low on its own list.
+function ratingLine(st, avg) {
+  const p = st.profile.map((b, bi) => ({ ...b, avg: avg[bi] })).sort((a, b) => b.mean - a.mean);
+  const f = b => `${esc(lc(b.label.split(/ \/ | or /)[0]))} ${b.mean.toFixed(1)}`;
+  const low = p.slice(-2), apart = new Set(st.stands_out || []);
+  const odd = low.filter(b => b.mean > b.avg + 0.05 && [...apart].some(a => b.label.startsWith(a)));
+  return `<p class="note" style="margin-top:4px">Their own ratings (1 to 5): highest ${p.slice(0, 2).map(f).join(', ')}; lowest ${low.map(f).join(', ')}.${odd.map(b => ` ${esc(b.label.split(/ \/ | or /)[0])} is low on their list, but higher than for other shoppers (${b.mean.toFixed(1)} vs ${b.avg.toFixed(1)}).`).join('')}</p>`;
 }
 
 function why(d) {
@@ -274,7 +289,7 @@ function needStateCard(h) {
   return `<div class="card section"><h3 class="st-h3">Real shoppers by need-state</h3>
     <p class="note">Each shopper rates what matters to them in the category, the same list the synthetic consumers rated, and is matched to the closest need-state. ${ns.unplaced ? `${ns.unplaced} shopper${ns.unplaced === 1 ? ' was' : 's were'} not matched (answered before this was added, or rated everything the same).` : ''}</p>
     <table class="tbl" style="margin-top:10px"><tr><th>Need-state</th><th class="num">Share of synthetic consumers</th><th class="num">Real shoppers</th><th class="num">Share of real shoppers</th><th class="num">Purchase intent, synthetic</th><th class="num">Purchase intent, real</th></tr>
-    ${ns.states.map(s => `<tr><td>${esc(s.name)}</td><td class="num">${pct(s.synthetic_share)}</td><td class="num">${s.humans}</td><td class="num">${s.human_share == null ? '–' : pct(s.human_share)}</td><td class="num">${num(s.synthetic_pi, 2)}</td><td class="num">${s.human_pi == null ? '–' : num(s.human_pi, 2)}</td></tr>`).join('')}</table></div>`;
+    ${ns.states.map(s => `<tr><td>${esc(s.name)}</td><td class="num">${pct(s.synthetic_share)}</td><td class="num">${s.humans}</td><td class="num">${s.human_share == null ? 'n/a' : pct(s.human_share)}</td><td class="num">${num(s.synthetic_pi, 2)}</td><td class="num">${s.human_pi == null ? 'n/a' : num(s.human_pi, 2)}</td></tr>`).join('')}</table></div>`;
 }
 
 async function shoppers(d, r, st) {
@@ -290,10 +305,10 @@ async function shoppers(d, r, st) {
     <div class="row" style="margin-top:12px"><input type="text" readonly value="${esc(link)}"><button class="button dark small" data-act2="copylink">Copy link</button></div></div>
     <div class="card"><h3 class="st-h3">${h.n} real shopper${h.n === 1 ? '' : 's'} so far</h3>${h.coverage.map((c, i) => `<p class="note">${blob(i, 18)} ${esc(c.name)}: <b>${c.humans}</b> (market share ${pct(c.market_share)})</p>`).join('')}
     ${h.warnings.length ? `<div class="banner" style="margin-top:10px">${h.warnings.map(esc).join('<br>')}</div>` : ''}</div></div>
-  ${h.n ? `<h2 class="st-h2 section">Synthetic versus real, by segment</h2><p class="note">Empirical-Bayes calibration: each segment's synthetic score is shifted by the human–synthetic gap, shrunk toward the pooled gap when the segment has few humans. The weight shows how much the segment's own humans count.</p>
+  ${h.n ? `<h2 class="st-h2 section">Synthetic versus real, by segment</h2><p class="note">Empirical-Bayes calibration: each segment's synthetic score is shifted by the gap between real and synthetic answers, shrunk toward the pooled gap when the segment has few humans. The weight shows how much the segment's own humans count.</p>
   ${metrics.map(k => `<div class="card" style="margin-top:12px"><h3 class="st-h3">${LABEL[k]}: synthetic ${num(h.raw_market[k], 2)}, calibrated ${num(h.calibrated_market[k], 2)}</h3>
     <table class="tbl"><tr><th>Segment</th><th class="num">Synthetic</th><th class="num">Humans</th><th class="num">n</th><th class="num">Weight</th><th class="num">Calibrated</th><th class="num">95% interval</th></tr>
-    ${h.calibration[k].map(c => `<tr><td>${esc(c.name)}</td><td class="num">${num(c.agent, 2)}</td><td class="num">${num(c.human, 2)}</td><td class="num">${c.n}</td><td class="num">${num(c.weight, 2)}</td><td class="num"><b>${num(c.calibrated, 2)}</b></td><td class="num">${c.lo != null ? num(c.lo, 2) + '–' + num(c.hi, 2) : '–'}</td></tr>`).join('')}</table></div>`).join('')}
+    ${h.calibration[k].map(c => `<tr><td>${esc(c.name)}</td><td class="num">${num(c.agent, 2)}</td><td class="num">${num(c.human, 2)}</td><td class="num">${c.n}</td><td class="num">${num(c.weight, 2)}</td><td class="num"><b>${num(c.calibrated, 2)}</b></td><td class="num">${c.lo != null ? num(c.lo, 2) + 'n/a' + num(c.hi, 2) : 'n/a'}</td></tr>`).join('')}</table></div>`).join('')}
   ${needStateCard(h)}
   <div class="grid2 section"><div class="card"><h3 class="st-h3">How close synthetic answers are to real ones</h3>
     <p>Purchase intent match: <b>${h.fidelity.purchase_intent_jsd == null ? 'needs 5 or more shoppers' : Math.round((1 - h.fidelity.purchase_intent_jsd) * 100) + '%'}</b></p>
@@ -309,7 +324,7 @@ function method(d, r, st) {
     <tr><td>Population</td><td>${esc(cache.market.name)}: ${esc(cache.market.source.survey)}</td></tr>
     <tr><td>Calibration</td><td>${esc(cache.market.calibration.method)}; design effect ${cache.market.calibration.design_effect}</td></tr>
     <tr><td>Sample</td><td>${st.plan_summary.total} consumers, stratified by segment within: ${esc(st.audience_label)}. Seed ${st.seed} (iterations reuse it).</td></tr>
-    <tr><td>Exposure</td><td>ELM processing depth: ${st.plan_summary.glance} glance (low-resolution image, 2–3 s framing), ${st.plan_summary.total - st.plan_summary.glance} considered.</td></tr>
+    <tr><td>Exposure</td><td>ELM processing depth: ${st.plan_summary.glance} glance (low-resolution image, 2 to 3 s framing), ${st.plan_summary.total - st.plan_summary.glance} considered.</td></tr>
     <tr><td>Model</td><td>${esc(st.model)} (${esc(st.llm_mode)}); embeddings via OpenRouter</td></tr>
     <tr><td>Pipeline</td><td>${st.backend === 'n8n' ? 'Run by the ShelfNotes n8n workflows (fieldwork, analysis, follow-up questions, real shoppers, comparison)' : 'Run by the app directly (development mode, same pipeline code as the n8n workflows)'}</td></tr>
     <tr><td>Model calls</td><td>${u.calls.toLocaleString()} calls · ${(u.prompt_tokens + u.completion_tokens).toLocaleString()} tokens · $${u.cost_usd.toFixed(4)}</td></tr>
@@ -339,7 +354,7 @@ async function openRespondent(id, agentId) {
       ${x.aided ? `<h3 class="st-h3" style="margin-top:16px">Claims</h3>${x.aided.claims.map(c => `<div class="theme"><b>${esc(c.claim_id)}</b> noticed: ${esc(c.noticed)}<div class="quote">${esc(c.understood_as)}<small>${esc(c.belief_text)}</small></div></div>`).join('')}
       <h3 class="st-h3" style="margin-top:16px">Ladder</h3><p>${esc(x.aided.ladder.attribute)} → ${esc(x.aided.ladder.consequence)} → <b>${esc(x.aided.ladder.value_id.replace('_', ' '))}</b></p><p class="note">${esc(x.aided.ladder.why)}</p>
       ${x.aided.choice ? `<p>Chose design <b>${esc(x.aided.choice.design_id)}</b>: ${esc(x.aided.choice.reason)}</p>` : ''}` : ''}` : '<p class="note">No interview recorded.</p>'}
-      <details style="margin-top:16px"><summary class="note">Their values profile (0–1 indices)</summary><table class="tbl">${Object.entries(a.indices).map(([k, v]) => `<tr><td>${esc(k.replace('_', ' '))}</td><td class="num">${v == null ? '–' : v.toFixed(2)}</td></tr>`).join('')}</table></details>`;
+      <details style="margin-top:16px"><summary class="note">Their values profile (0 to 1 indices)</summary><table class="tbl">${Object.entries(a.indices).map(([k, v]) => `<tr><td>${esc(k.replace('_', ' '))}</td><td class="num">${v == null ? 'n/a' : v.toFixed(2)}</td></tr>`).join('')}</table></details>`;
   } catch (e) { el.innerHTML = `<button class="button quiet small drawer-close" data-close>Close</button><p class="err">${esc(e.message)}</p>`; }
 }
 
@@ -349,8 +364,8 @@ function exportReport(st, r) {
   L.push(`# ${st.title}`, '', `Market: ${cache.market.name} · Audience: ${st.audience_label} · ${st.plan_summary.total} synthetic consumers · model ${st.model}`, '');
   L.push(`## Verdict`, '', r.verdict.headline, '', ...r.verdict.actions.map((a, i) => `${i + 1}. **${a.title}**: ${a.detail}`), '');
   for (const d of r.designs) {
-    L.push(`## ${d.label}`, '', '| Measure | Mean (1–5) | 95% CI | Share scoring 4 or 5 |', '|---|---|---|---|');
-    for (const k of CONSTRUCT_ORDER) L.push(`| ${LABEL[k]} | ${fmt2(d.kpis[k].mean.value)} | ${fmt2(d.kpis[k].mean.lo)}–${fmt2(d.kpis[k].mean.hi)} | ${pct(d.kpis[k].top2.value)} |`);
+    L.push(`## ${d.label}`, '', '| Measure | Mean (1 to 5) | 95% CI | Share scoring 4 or 5 |', '|---|---|---|---|');
+    for (const k of CONSTRUCT_ORDER) L.push(`| ${LABEL[k]} | ${fmt2(d.kpis[k].mean.value)} | ${fmt2(d.kpis[k].mean.lo)} to ${fmt2(d.kpis[k].mean.hi)} | ${pct(d.kpis[k].top2.value)} |`);
     L.push('', `Message match: ${pct(d.message_match.matched.value)} took away the intended message.`, '', '| Claim | Unaided | Noticed | Understood | Believed |', '|---|---|---|---|---|');
     for (const c of d.claims) L.push(`| ${c.text} | ${pct(c.unaided.value)} | ${pct(c.noticed.value)} | ${pct(c.understood.value)} | ${pct(c.believed.value)} |`);
     L.push('', '| Segment | n | Purchase intent | Would probably or definitely buy |', '|---|---|---|---|');

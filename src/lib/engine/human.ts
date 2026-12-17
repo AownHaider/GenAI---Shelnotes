@@ -26,7 +26,7 @@ export async function publicStudyInfo(id: string) {
   const design = doc.config.designs[counts.indexOf(Math.min(...counts))];
   const img = await db.get<{ image: string }>(`${COL}/${id}/designs`, design.id);
   return {
-    id, market: doc.config.market, product_name: doc.config.product_name, price: doc.config.price, currency: doc.config.currency,
+    id, market: doc.config.market, product_name: doc.config.product_name, price: doc.config.price, price_shown: doc.config.price_shown !== false, currency: doc.config.currency,
     claims: doc.config.claims, design: { id: design.id, image: img?.image ?? null },
     regions: [...new Set(getAgents(doc.config.market).map(a => a.region).filter(Boolean))].sort(),
     region_label: locale(doc.config.market).region_label, education_labels: locale(doc.config.market).edu_short,
@@ -66,6 +66,20 @@ async function readHumans(id: string) {
 
 /** Founder view: coverage, twin-vs-human by segment, calibration, SSR validity. */
 export async function humanComparison(doc: StudyDoc) {
+  const db = await store();
+  // The comparison only changes when a real shopper arrives or the study is re-analysed, so it is kept and
+  // reused: opening the tab is then two small reads instead of a full read plus an n8n round trip.
+  const stamps = await db.list<{ created_at: string }>(`${COL}/${doc.id}/humans`, undefined, 1000, ["created_at"]);
+  const meta = await db.list<{ generated_at?: string }>(`${COL}/${doc.id}/results`, undefined, 5, ["generated_at"]);
+  const key = `${stamps.length}|${stamps.map(h => h.created_at).sort().pop() ?? ""}|${meta.find(m => m._id === "latest")?.generated_at ?? ""}`;
+  const saved = await db.get<{ key: string; json: string }>(`${COL}/${doc.id}/results`, "compare");
+  if (saved?.key === key && saved.json) return JSON.parse(saved.json) as Awaited<ReturnType<typeof runCompare>>;
+  const out = await computeComparison(doc);
+  await db.set(`${COL}/${doc.id}/results`, "compare", { key, json: JSON.stringify(out) }); // a string: Firestore cannot store nested arrays
+  return out;
+}
+
+async function computeComparison(doc: StudyDoc) {
   const db = await store();
   const humans = await readHumans(doc.id);
   const res = await db.get<{ scored: CompactScored[]; results: { need_states?: { states: { id: number; name: string; share: number; agent_ids?: string[] }[] } | null } }>(`${COL}/${doc.id}/results`, "latest");

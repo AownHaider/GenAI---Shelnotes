@@ -12,7 +12,7 @@ import { bootMean, drivers, kmeans, kmeansStability, mean, permutationTest, sd, 
 export interface ScoredResponse {
   agent_id: string; design_id: string; segment: number; mode: "glance" | "considered";
   ssr: Record<Construct, Ssr>;
-  claims: { claim_id: string; noticed: number; unaided: number; understood: number; believe: Ssr }[];
+  claims: { claim_id: string; noticed: number; unaided: number; unaided_first?: number; understood: number; believe: Ssr }[];
   message_match: number; // cosine(main message, intended message)
   message_hit: 0 | 1;     // takeaway is closer to the intended message than to any other category message
   took_away: string;      // "intended", a category benefit id, or "unclear"
@@ -20,7 +20,23 @@ export interface ScoredResponse {
 }
 
 // cluster: an answer joins a group above this similarity; merge: groups whose centres are this close become one.
-const MATCH = { claim: 0.5, message_floor: 0.3, understood: 0.55, cluster: 0.72, merge: 0.8 };
+const MATCH = { claim: 0.65, message_floor: 0.3, understood: 0.55, cluster: 0.72, merge: 0.8 };
+
+// A claim counts as mentioned unprompted when the consumer's own words contain it (most of its words, or
+// its most specific word), or say the same thing closely enough (embedding similarity >= MATCH.claim).
+// 0.65 keeps paraphrases ("dandruff control" for "Anti dandruff", 0.77) but not brand associations
+// ("Head & Shoulders logo" for "Anti dandruff", 0.53), which a looser cut-off counted as recall.
+const STOP = new Set(["the", "and", "with", "for", "from", "your", "our", "you", "per", "real", "more", "less", "no", "all", "new", "of", "a", "an", "in", "on", "to", "is", "it"]);
+const words = (t: string) => (t.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+const claimWords = (text: string) => words(text).filter(w => w.length > 2 && !STOP.has(w));
+const sameWord = (a: string, b: string) => a === b || (a.length > 4 && b.length > 4 && (a.startsWith(b.slice(0, 5)) || b.startsWith(a.slice(0, 5))));
+export function claimInWords(claim: string, text: string) {
+  const cw = claimWords(claim), ws = words(text);
+  if (!cw.length || !ws.length) return false;
+  const hits = cw.filter(w => ws.some(x => sameWord(w, x))).length;
+  const key = [...cw].sort((a, b) => b.length - a.length)[0];
+  return hits >= Math.max(1, Math.ceil(cw.length * 0.6)) || (key.length >= 5 && ws.some(x => sameWord(key, x)));
+}
 
 export async function scoreResponses(cfg: StudyConfig, agents: Map<string, Agent>, responses: AgentResponse[], usage: Usage): Promise<ScoredResponse[]> {
   const ok = responses.filter(r => !r.error && r.unaided && r.aided);
@@ -47,7 +63,7 @@ export async function scoreResponses(cfg: StudyConfig, agents: Map<string, Agent
   const benefitsList = CATEGORIES[cfg.category].benefits;
   const distractVecs = await embed(benefitsList.map(b => `The main point is: ${b.label.toLowerCase()}`), usage);
   const mainVecs = await embed(ok.map(r => r.unaided.main_message || "nothing"), usage);
-  const recallTexts = ok.map(r => [...(r.unaided.recall ?? []), r.unaided.first_noticed].filter(Boolean).slice(0, 6));
+  const recallTexts = ok.map(r => [r.unaided.first_noticed, ...(r.unaided.recall ?? [])].filter(Boolean).slice(0, 6));
   const recallVecs = await embed(recallTexts.flat().length ? recallTexts.flat() : ["nothing"], usage);
   const underVecs = await embed(ok.flatMap(r => cfg.claims.map(c => r.aided.claims.find(x => x.claim_id === c.id)?.understood_as || "no idea")), usage);
   let cursor = 0;
@@ -59,11 +75,15 @@ export async function scoreResponses(cfg: StudyConfig, agents: Map<string, Agent
       ssr: Object.fromEntries(Object.keys(CONSTRUCTS).map(k => [k, ssr[k][i]])) as Record<Construct, Ssr>,
       claims: cfg.claims.map((c, j) => {
         const a = r.aided.claims.find(x => x.claim_id === c.id);
-        const unaided = Math.max(cosine(mainVecs[i], claimVecs[j]), ...rv.map(v => cosine(v, claimVecs[j])));
+        // What they saw (first noticed + remembered), not their main message: that is measured as the takeaway.
+        const texts = recallTexts[i], first = r.unaided.first_noticed ? 0 : -1;
+        const hit = (k: number) => claimInWords(c.text, texts[k]) || cosine(rv[k], claimVecs[j]) >= MATCH.claim;
+        const unaided = texts.some((_, k) => hit(k));
         return {
           claim_id: c.id,
           noticed: a?.noticed === "yes" ? 1 : a?.noticed === "unsure" ? 0.5 : 0,
-          unaided: unaided >= MATCH.claim ? 1 : 0,
+          unaided: unaided ? 1 : 0,
+          unaided_first: first === 0 && hit(0) ? 1 : 0,
           understood: cosine(underVecs[i * cfg.claims.length + j], claimVecs[j]) >= MATCH.understood ? 1 : 0,
           believe: beliefs[i * cfg.claims.length + j],
         };
@@ -184,9 +204,7 @@ async function themes(texts: { text: string; agent_id: string }[], usage: Usage,
 // Pack elements: which parts of the pack each consumer mentions, coded with a fixed word list so the
 // result is transparent and repeatable. Open answers about one pack often agree on the single most
 // visible thing; coding by element shows what else registered and whether any claim was seen unprompted.
-const STOP = new Set(["the", "and", "with", "for", "from", "your", "our", "you", "per", "real", "more", "less", "no", "all", "new", "of", "a", "an", "in", "on", "to", "is", "it"]);
-const words = (t: string) => (t.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
-export function packElements(cfg: StudyConfig, raws: AgentResponse[]) {
+export function packElements(cfg: StudyConfig, raws: AgentResponse[], rows: ScoredResponse[] = []) {
   const inClaims = new Set(cfg.claims.flatMap(c => words(c.text)));
   // product name words that are also claim words ("mango" in "Mango Juice" and "Real mango") say nothing about the name
   const nameWords = words(cfg.product_name).filter(w => w.length > 2 && !STOP.has(w) && !inClaims.has(w));
@@ -198,19 +216,17 @@ export function packElements(cfg: StudyConfig, raws: AgentResponse[]) {
     { id: "shape", label: "Shape, size or material", test: t => /\b(shapes?|shaped|sizes?|tall|slim|sleek|curv\w*|caps?|lids?|transparent|clear|glossy|matte|shiny|metallic|foil|wrapper|pouch|cans?|carton|jars?)\b/i.test(t) },
     { id: "price", label: "Price or offer", test: t => /\b(price|offer|discount|deal|sale|cheap|free)\b|%/i.test(t) },
   ];
-  const claimWords = cfg.claims.map(c => words(c.text).filter(w => w.length > 2 && !STOP.has(w)));
-  const claimHit = (ws: string[], j: number) => {
-    const cw = claimWords[j];
-    if (!cw.length) return false;
-    const hits = cw.filter(w => ws.includes(w) || ws.some(x => x.length > 4 && w.length > 4 && (x.startsWith(w.slice(0, 5)) || w.startsWith(x.slice(0, 5))))).length;
-    return hits >= Math.max(1, Math.ceil(cw.length * 0.6));
-  };
   const ok = raws.filter(r => r.unaided);
   const firsts = ok.map(r => r.unaided.first_noticed || "");
   const recalls = ok.map(r => [r.unaided.first_noticed, ...(r.unaided.recall ?? [])].filter(Boolean).join(" ; "));
   const share = (xs: boolean[]) => (xs.length ? Math.round((xs.filter(Boolean).length / xs.length) * 1000) / 1000 : 0);
-  const code = (t: string) => { const ws = words(t); return { el: ELEMENTS.map(e => e.test(t, ws)), cl: cfg.claims.map((_, j) => claimHit(ws, j)) }; };
-  const F = firsts.map(code), R = recalls.map(code);
+  // Claims use the same per-consumer result as the claim funnel, so the two always agree.
+  const byAgent = new Map(rows.map(s => [s.agent_id, s]));
+  const code = (t: string, r: AgentResponse, first: boolean) => {
+    const ws = words(t), s = byAgent.get(r.agent_id);
+    return { el: ELEMENTS.map(e => e.test(t, ws)), cl: cfg.claims.map((c, j) => s ? !!(first ? s.claims[j]?.unaided_first : s.claims[j]?.unaided) : claimInWords(c.text, t)) };
+  };
+  const F = firsts.map((t, k) => code(t, ok[k], true)), R = recalls.map((t, k) => code(t, ok[k], false));
   return {
     n: ok.length,
     elements: ELEMENTS.map((e, i) => ({ id: e.id, label: e.label, first: share(F.map(x => x.el[i])), recall: share(R.map(x => x.el[i])),
@@ -277,7 +293,7 @@ export async function analyse(cfg: StudyConfig, market: MarketPack, agents: Map<
         takeaways: await themes(raws.map(r => ({ text: r.unaided.main_message, agent_id: r.agent_id })), usage),
         first_noticed: await themes(raws.map(r => ({ text: r.unaided.first_noticed, agent_id: r.agent_id })), usage, 5),
       },
-      pack_elements: packElements(cfg, raws),
+      pack_elements: packElements(cfg, raws, rows),
       by_depth: (["glance", "considered"] as const).map(m => {
         const dr = rows.filter(r => r.mode === m);
         return { mode: m, n: dr.length, purchase: dr.length ? Math.round(mean(dr.map(r => r.ssr.purchase_intent.mean)) * 100) / 100 : null,
@@ -339,7 +355,9 @@ function verdict(cfg: StudyConfig, designs: DesignResult[], choice: { overall: {
   if (weakUnder && (weakUnder.understood.value ?? 1) < 0.4) actions.push({ title: `Reword "${weakUnder.text}"`, detail: `Shoppers who noticed it often read it differently (${pct(weakUnder.understood.value)} understood it as intended). Use plainer words.`, metric: "understood" });
   const glance = lead.by_depth.find(d => d.mode === "glance");
   if (glance && lead.depth.glance > lead.depth.considered && (glance.message_hit ?? 1) < 0.5) actions.push({ title: "Win the glance", detail: `Most shoppers in this channel only glance (${lead.depth.glance} of ${lead.depth.glance + lead.depth.considered}). At a glance the takeaway drifts from your intended message, so make the single core message larger and simpler.`, metric: "message_match" });
-  if ((lead.kpis.value.mean.value ?? 3) < 2.8) actions.push({ title: "Address price perception", detail: `Value for money scores ${f2(lead.kpis.value.mean.value)}/5. Consider a smaller pack size, an explicit per-serving price, or stronger quality cues.`, metric: "value" });
+  if ((lead.kpis.value.mean.value ?? 3) < 2.8) actions.push(cfg.price_shown === false
+    ? { title: "Make it look worth buying", detail: `Seen without a price, value for money scores ${f2(lead.kpis.value.mean.value)}/5: the pack does not signal enough quality or quantity. Consider stronger quality cues, a clearer pack size or a visible benefit.`, metric: "value" }
+    : { title: "Address price perception", detail: `Value for money scores ${f2(lead.kpis.value.mean.value)}/5. Consider a smaller pack size, an explicit per-serving price, or stronger quality cues.`, metric: "value" });
   const segs = [...lead.segments].filter(s => s.n >= 5).sort((a, b) => (b.purchase_top2 ?? 0) - (a.purchase_top2 ?? 0));
   return {
     lead_design: lead.design_id,

@@ -17,6 +17,8 @@ export interface StudyConfig {
   product_name: string;
   category: CategoryId;
   price: number;
+  /** false: consumers judge the pack without being told a price; price then only sets how closely they look. */
+  price_shown?: boolean;
   currency: string;
   channel: Channel;
   intended_message: string;
@@ -110,14 +112,14 @@ export interface Assignment { agent: Agent; design: StudyDesign; depth: Depth }
 
 export function stage1Request(x: Assignment, cfg: StudyConfig, seed: number): ChatRequest {
   const { agent, design, depth } = x;
-  const price = `${cfg.currency} ${cfg.price}`;
+  const price = `${cfg.currency} ${cfg.price}`, shown = cfg.price_shown !== false;
   const img = depth.mode === "glance" && design.glance_image ? design.glance_image : design.image;
   const rng = new Rng(hashSeed(agent.id + design.id) ^ seed);
   return {
     system: systemPrompt(agent, cfg),
     user: [
       exposureText(cfg, depth),
-      `It is sold at ${price}.`,
+      ...(shown ? [`It is sold at ${price}.`] : []),
       "Answer as yourself, in JSON:",
       "first_noticed: the first thing that caught your eye;",
       "recall: up to five things you remember seeing (words, images, colours), only what you actually took in;",
@@ -126,8 +128,8 @@ export function stage1Request(x: Assignment, cfg: StudyConfig, seed: number): Ch
       "appeal_text: how you feel about this pack overall;",
       "clarity_text: how clear it is what this product is and what it offers you;",
       "uniqueness_text: how different it seems from other products you know;",
-      `value_text: what you think of the price of ${price} for this;`,
-      "purchase_text: whether you would buy it at that price, and why;",
+      shown ? `value_text: what you think of the price of ${price} for this;` : "value_text: whether it looks like good value for money for what it is, and what you would expect to pay;",
+      shown ? "purchase_text: whether you would buy it at that price, and why;" : "purchase_text: whether you would buy it, and why;",
       "likes: what you like most (or 'nothing');",
       "dislikes: what puts you off (or 'nothing');",
       "confusions: anything confusing, hard to read or doubtful (or 'nothing').",
@@ -158,7 +160,7 @@ export function stage2Request(x: Assignment, cfg: StudyConfig, unaided: UnaidedA
       "understood_as (what the claim means to you, in your words), belief_text (whether you believe it and why, in your words).",
       "ladder: think about the one feature of this product that matters most to you (attribute), what it does for you (consequence), and why that matters in your life (value_id from: " + VALUES.map(v => `${v.id} = ${v.label}`).join("; ") + "), with a short why.",
       "benefit_importance: when you buy " + cat.label.toLowerCase() + ", how important is each of these to you, 1 (not at all) to 5 (extremely): " + cat.benefits.map(b => `${b.id} = ${b.label}`).join("; ") + ".",
-      ...(multi ? [`choice: the remaining images show all the designs being considered, in this order: ${order.map(d => d.id + " = " + d.label).join(", ")}, all at ${price}. If you had to pick one, which design_id would you pick, and why?`] : []),
+      ...(multi ? [`choice: the remaining images show all the designs being considered, in this order: ${order.map(d => d.id + " = " + d.label).join(", ")}, ${cfg.price_shown !== false ? `all at ${price}` : "all at the same price"}. If you had to pick one, which design_id would you pick, and why?`] : []),
     ].join("\n"),
     images: [{ url: img, detail: depth.mode === "glance" ? "low" : "auto" }, ...(multi ? order.map(d => ({ url: d.image, detail: "low" as const })) : [])],
     schemaName: "aided", schema: aidedSchema(cfg), seed: seed + 1,
