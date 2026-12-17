@@ -16,7 +16,9 @@ export function llmConfig() {
 
 export function llmMode(): "live" | "mock" | "unconfigured" {
   const c = llmConfig();
-  return c.mock ? "mock" : c.key ? "live" : "unconfigured";
+  // With n8n configured, the model key lives in n8n's credential, not in this app.
+  const n8n = !!process.env.N8N_BASE_URL?.trim() && !!(process.env.SHELFNOTES_N8N_SECRET?.trim() || process.env.N8N_WEBHOOK_SECRET?.trim());
+  return c.mock ? "mock" : c.key || n8n ? "live" : "unconfigured";
 }
 
 
