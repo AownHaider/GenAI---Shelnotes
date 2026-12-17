@@ -32,6 +32,11 @@ export async function studyView(main, id, tab = 'summary') {
   const views = { summary, claims, segments, why, verbatims, pack, ask, shoppers, method };
   main.innerHTML = `<section class="st-page">${header}<div id="tab">${await views[tab](d, r, st)}</div></section>`;
   if (tab === 'pack') void runPack(d, st);
+  // Fetch the real-shopper comparison in the background, so that tab opens at once when clicked.
+  if (tab !== 'shoppers' && (!cache.humans || Date.now() - cache.humans.at > 20000)) {
+    const at = Date.now();
+    api(`/api/v2/studies/${st.id}/humans`).then(h => { if (cache.id === id) cache.humans = { at, h }; }).catch(() => {});
+  }
   if (tab === 'ask') bindAsk(st);
   main.onclick = async e => {
     const t = e.target.closest('[data-tab],[data-design],[data-agent],[data-act2],[data-close]');

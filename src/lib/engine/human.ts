@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { locale } from "./locale";
 import { getAgents, getMarket, computeIndices, type MarketCode } from "./markets";
-import { COL, StudyError, type StudyDoc } from "./service";
+import { COL, StudyError, getStudy, type StudyDoc } from "./service";
 import { store } from "./store";
 import { CONSTRUCTS } from "./ssr";
 import { CATEGORIES } from "./categories";
@@ -65,17 +65,20 @@ async function readHumans(id: string) {
 }
 
 /** Founder view: coverage, twin-vs-human by segment, calibration, SSR validity. */
-export async function humanComparison(doc: StudyDoc) {
+export async function humanComparison(id: string, uid: string) {
   const db = await store();
   // The comparison only changes when a real shopper arrives or the study is re-analysed, so it is kept and
-  // reused: opening the tab is then two small reads instead of a full read plus an n8n round trip.
-  const stamps = await db.list<{ created_at: string }>(`${COL}/${doc.id}/humans`, undefined, 1000, ["created_at"]);
-  const meta = await db.list<{ generated_at?: string }>(`${COL}/${doc.id}/results`, undefined, 5, ["generated_at"]);
+  // reused. The ownership check and the small reads that tell whether it is still current run together.
+  const [doc, stamps, meta, saved] = await Promise.all([
+    getStudy(id, uid),
+    db.list<{ created_at: string }>(`${COL}/${id}/humans`, undefined, 1000, ["created_at"]),
+    db.list<{ generated_at?: string }>(`${COL}/${id}/results`, undefined, 5, ["generated_at"]),
+    db.get<{ key: string; json: string }>(`${COL}/${id}/results`, "compare"),
+  ]);
   const key = `${stamps.length}|${stamps.map(h => h.created_at).sort().pop() ?? ""}|${meta.find(m => m._id === "latest")?.generated_at ?? ""}`;
-  const saved = await db.get<{ key: string; json: string }>(`${COL}/${doc.id}/results`, "compare");
   if (saved?.key === key && saved.json) return JSON.parse(saved.json) as Awaited<ReturnType<typeof runCompare>>;
   const out = await computeComparison(doc);
-  await db.set(`${COL}/${doc.id}/results`, "compare", { key, json: JSON.stringify(out) }); // a string: Firestore cannot store nested arrays
+  await db.set(`${COL}/${id}/results`, "compare", { key, json: JSON.stringify(out) }); // a string: Firestore cannot store nested arrays
   return out;
 }
 
