@@ -4,19 +4,22 @@ import { esc, SEG_COLORS } from './core.js';
 
 const INK = '#171717', MUTED = '#737371', GRID = '#e4e4e1', MARK = '#171717';
 
-/** Place centroid labels without overlap: nudge down any label that collides with one already placed. */
-function placeLabels(cents, names, X, Y) {
-  const placed = [];
+/** Place centroid labels inside the chart and without overlap: centred on the segment, kept within the
+ *  plot area, and nudged down (or up, near the bottom) when they collide with one already placed. */
+function placeLabels(cents, names, X, Y, width, height) {
+  const placed = [], h = 20;
+  const inside = (x, y, w) => [Math.max(2, Math.min(width - w - 2, x)), Math.max(2, Math.min(height - h - 2, y))];
+  const hits = (x, y, w) => placed.some(p => x < p.x + p.w + 4 && p.x < x + w + 4 && y < p.y + p.h + 3 && p.y < y + h + 3);
   return cents.map((c, s) => {
     if (!c) return null;
-    const w = names[s].length * 6.6 + 14, h = 20;
-    let x = X(c.x) - 4, y = Y(c.y) - 13;
-    for (let tries = 0; tries < 12 && placed.some(p => x < p.x + p.w && p.x < x + w && y < p.y + p.h + 2 && p.y < y + h + 2); tries++) y += 22;
+    const w = names[s].length * 6.4 + 24; // 11px semibold text, dot and padding
+    let [x, y] = inside(X(c.x) - w / 2, Y(c.y) - h / 2, w);
+    for (let t = 1; t < 16 && hits(x, y, w); t++) [x, y] = inside(x, Y(c.y) - h / 2 + (t % 2 ? 1 : -1) * Math.ceil(t / 2) * (h + 4), w);
     placed.push({ x, y, w, h });
     return { x, y, w, s };
   });
 }
-const labelSvg = (L, names) => L.map(l => l ? `<g><rect x="${l.x}" y="${l.y}" rx="9" height="20" width="${l.w}" fill="#fff" fill-opacity=".92" stroke="${SEG_COLORS[l.s % SEG_COLORS.length]}" stroke-width="2"/><text x="${l.x + 7}" y="${l.y + 14}" font-size="11" font-weight="600" fill="${INK}">${esc(names[l.s])}</text></g>` : '').join('');
+const labelSvg = (L, names) => L.map(l => l ? `<g><rect x="${l.x}" y="${l.y}" rx="4" height="20" width="${l.w}" fill="#fff" fill-opacity=".9"/><circle cx="${l.x + 9}" cy="${l.y + 10}" r="4" fill="${SEG_COLORS[l.s % SEG_COLORS.length]}"/><text x="${l.x + 18}" y="${l.y + 14}" font-size="11" font-weight="600" fill="${INK}">${esc(names[l.s])}</text></g>` : '').join('');
 
 /** Horizontal estimate rows with CI whiskers on a fixed scale. */
 export function ciRows(rows, { min = 1, max = 5, fmt = v => v.toFixed(2), width = 520, ref = null } = {}) {
@@ -67,7 +70,7 @@ export function marketMap(points, names, { width = 560, height = 360, highlight 
   return `<svg class="chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Market map of consumers by segment">
     <line x1="${X(0)}" x2="${X(0)}" y1="0" y2="${height}" stroke="${GRID}"/><line x1="0" x2="${width}" y1="${Y(0)}" y2="${Y(0)}" stroke="${GRID}"/>
     ${points.map(p => `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${highlight === null || highlight === p.s ? 3.2 : 2.2}" fill="${SEG_COLORS[p.s % SEG_COLORS.length]}" opacity="${highlight === null || highlight === p.s ? .7 : .12}"/>`).join('')}
-    ${labelSvg(placeLabels(cents, names, X, Y), names)}
+    ${labelSvg(placeLabels(cents, names, X, Y, width, height), names)}
   </svg>`;
 }
 
@@ -83,7 +86,7 @@ export function intentMap(points, market, names, { width = 560, height = 360 } =
     <line x1="${X(0)}" x2="${X(0)}" y1="0" y2="${height}" stroke="${GRID}"/><line x1="0" x2="${width}" y1="${Y(0)}" y2="${Y(0)}" stroke="${GRID}"/>
     ${market.map(p => `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="1.8" fill="#d4d4d0" opacity=".6"/>`).join('')}
     ${points.map(p => `<circle data-tip="${esc(names[p.s] || '')}: purchase intent ${p.pi.toFixed(2)}" cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="4.5" fill="${col(p.pi)}" stroke="#fff" stroke-width="1.2"/>`).join('')}
-    ${labelSvg(placeLabels(cents, names, X, Y), names)}
+    ${labelSvg(placeLabels(cents, names, X, Y, width, height), names)}
     <g transform="translate(0 ${height + 10})"><text x="0" y="10" font-size="11" fill="${MUTED}">Purchase intent</text>
     ${ramp.map((c, i) => `<rect x="${96 + i * 34}" y="1" width="32" height="11" rx="3" fill="${c}"/><text x="${112 + i * 34}" y="24" font-size="10" text-anchor="middle" fill="${MUTED}">${i + 1}</text>`).join('')}</g>
   </svg>`;

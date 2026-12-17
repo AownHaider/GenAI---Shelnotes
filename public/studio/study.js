@@ -118,15 +118,19 @@ function summary(d, r) {
   const choice = r.choice ? `<div class="card"><h3 class="st-h3">Forced choice</h3><p class="note">After seeing their own design, every consumer chose between all of them.</p>
     ${ciRows(r.choice.overall.map((c, i) => ({ label: c.label, value: c.share.value, lo: c.share.lo, hi: c.share.hi, n: c.share.n, color: SEG_COLORS[i] })), { min: 0, max: 1, fmt: x => Math.round(x * 100) + '%', ref: 1 / r.choice.overall.length })}
     ${(r.comparison || []).map(c => `<p class="note">Purchase intent ${c.a} vs ${c.b}: difference ${fmt2(c.purchase.diff)} (permutation p = ${c.purchase.p}). ${c.purchase.p < 0.05 ? '<b>Significant.</b>' : 'Not significant at 5%.'}</p>`).join('')}</div>` : '';
-  return `<div class="verdict"><div class="card"><h2 class="st-h2">${esc(v.headline)}</h2>
+  // "How closely they looked" goes under whichever card is shorter, so neither card leaves a gap.
+  const depth = `<div class="label" style="margin-top:18px">How closely they looked</div><p class="note" style="margin-bottom:8px">Some shoppers only glance at a pack; others take a closer look, depending on how much the category and price matter to them.</p>${shareBar([{ label: 'Glanced', value: d.depth.glance / d.n, color: '#ff821b' }, { label: 'Looked closely', value: d.depth.considered / d.n, color: '#2588fb' }])}
+      ${d.by_depth.map(b => `<p class="note">${b.mode === 'glance' ? 'Glancers' : 'Close lookers'} (n=${b.n}): ${pct(b.message_hit ?? null)} got the message, clarity ${num(b.clarity, 2)}</p>`).join('')}`;
+  const depthLeft = v.actions.length <= 1 && (d.message_match.took_away || []).length >= 2;
+  return `<div class="verdict" style="align-items:start"><div class="card"><h2 class="st-h2">${esc(v.headline)}</h2>
       <p class="note">Strongest with <b>${esc(v.strongest_segment || '–')}</b>, weakest with <b>${esc(v.weakest_segment || '–')}</b>.</p>
-      <div style="margin-top:14px">${v.actions.length ? v.actions.map((a, i) => `<div class="action"><b class="n">${i + 1}</b><div><b>${esc(a.title)}</b><p class="note">${esc(a.detail)}</p></div></div>`).join('') : '<p class="note">No major issues flagged by the rules.</p>'}</div></div>
+      <div style="margin-top:14px">${v.actions.length ? v.actions.map((a, i) => `<div class="action"><b class="n">${i + 1}</b><div><b>${esc(a.title)}</b><p class="note">${esc(a.detail)}</p></div></div>`).join('') : '<p class="note">No major issues flagged by the rules.</p>'}</div>
+      ${depthLeft ? depth : ''}</div>
     <div class="card"><h3 class="st-h3">Did the message land?</h3><div class="kpi"><span class="big">${pct(d.message_match.matched.value)}</span>
       <span class="ci">took away your intended message (95% CI ${pct(d.message_match.matched.lo)}–${pct(d.message_match.matched.hi)})</span></div>
       <p class="note" style="margin-top:10px">Each consumer said in their own words what the pack is telling them, before seeing your message. A takeaway counts when it is closer in meaning to your intended message than to any other typical message in this category.</p>
       ${(d.message_match.took_away || []).length ? `<div class="label" style="margin-top:12px">What they took away</div>${d.message_match.took_away.slice(0, 5).map(t => `<div class="takeaway"><span>${esc(t.label)}<span class="bar"><span style="width:${Math.round(t.share * 100)}%"></span></span></span><b>${pct(t.share)}</b></div>`).join('')}` : ''}
-      <div class="label" style="margin-top:14px">Processing depth</div>${shareBar([{ label: 'Glanced', value: d.depth.glance / d.n, color: '#ff821b' }, { label: 'Looked closely', value: d.depth.considered / d.n, color: '#2588fb' }])}
-      ${d.by_depth.map(b => `<p class="note">${b.mode === 'glance' ? 'Glancers' : 'Close lookers'} (n=${b.n}): ${pct(b.message_hit ?? null)} got the message, clarity ${num(b.clarity, 2)}</p>`).join('')}</div></div>
+      ${depthLeft ? '' : depth}</div></div>
     ${r.designs.length > 1 ? `<h3 class="st-h3 section" style="margin-bottom:0">Scores for ${esc(d.label)}</h3><p class="note">Each design was seen by its own group of consumers. Switch designs with the buttons above.</p>` : ''}
     <div class="grid3" style="margin-top:14px">${CONSTRUCT_ORDER.map(k => kpiCard(d, k)).join('')}</div>
     <p class="note" style="margin-top:8px">Scores come from semantic similarity rating of free-text answers (1–5). Intervals are 1,000-resample bootstrap.</p>
@@ -146,7 +150,7 @@ function segments(d, r) {
   const names = segs.map(x => x.name);
   const ns = r.need_states;
   const pts = (r.respondent_map || []).filter(p => p.d === d.design_id);
-  return `<p class="lede">Two ways to cut the same consumers. <b>Value segments</b> describe who people are (built once per market from survey data, like a VALS or Nielsen segmentation). <b>Need-states</b> describe what they want from <i>this category</i>, and are computed fresh for every study from their answers.</p>
+  return `<p class="lede">Two ways to cut the same consumers. <b>Value segments</b> describe who people are: their values, money pressures and media habits, built from the country's World Values Survey answers. <b>Need-states</b> describe what they want from <i>this category</i>, and are computed fresh for every study from their answers.</p>
   ${pts.length ? `<div class="grid2 section" style="margin-top:18px;grid-template-columns:1.25fr .75fr"><div class="card"><h3 class="st-h3">Where this design wins in the market</h3>
     <p class="note">Each coloured dot is a consumer who saw this design, placed on the market map by their values; darker blue = higher purchase intent. Grey dots are the rest of the market.</p>${intentMap(pts, m.map, names)}</div>
     <div class="card"><h3 class="st-h3">How to read it</h3><p class="note">The map is the same one on the Markets page: the two axes are the main dimensions of difference in people's values (principal components). Clusters of dark dots show the kind of consumer the pack speaks to; pale areas are where it falls flat.</p>
