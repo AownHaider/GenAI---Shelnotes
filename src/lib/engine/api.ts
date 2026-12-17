@@ -4,6 +4,7 @@ import { LlmError } from "./llm";
 import { StudyError } from "./service";
 import { StepError } from "./pipeline";
 import { StoreError, devMode, store } from "./store";
+import { PLANS, isOwnerEmail, limitMessage, planId, type UserDoc } from "./plans";
 
 export const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
@@ -36,33 +37,34 @@ export async function body(request: Request, max = 4_000_000): Promise<Record<st
 // ---------------------------------------------------------------------------
 // Plans and usage limits
 // ---------------------------------------------------------------------------
-export const PLANS = {
-  free: { label: "Free", studies_per_30d: 20, max_per_design: 100, max_designs: 3, asks_per_study: 50, human_responses: 300 },
-  pro: { label: "Pro", studies_per_30d: 40, max_per_design: 200, max_designs: 3, asks_per_study: 100, human_responses: 300 },
-  owner: { label: "Owner", studies_per_30d: 1000, max_per_design: 200, max_designs: 3, asks_per_study: 1000, human_responses: 300 },
-} as const;
-export type PlanId = keyof typeof PLANS;
+export { PLANS, type PlanId } from "./plans";
 
 export function isOwner(u: AuthenticatedUser) {
-  const owners = (process.env.SHELFNOTES_OWNER_EMAILS ?? "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
-  return !!u.email && owners.includes(u.email.toLowerCase());
+  return isOwnerEmail(u.email);
 }
-
-interface UserDoc { plan?: PlanId; studies?: string[] } // ISO timestamps of study creations
 
 export async function planFor(u: AuthenticatedUser) {
   const db = await store();
   const d = (await db.get<UserDoc>("v2_users", u.uid)) ?? {};
-  const plan: PlanId = isOwner(u) ? "owner" : d.plan === "pro" ? "pro" : "free";
+  const plan = planId(d, u.email);
   const since = Date.now() - 30 * 864e5;
   const recent = (d.studies ?? []).filter(t => Date.parse(t) > since);
   return { plan, limits: PLANS[plan], used: { studies_30d: recent.length }, doc: d };
 }
 
+/** Test-mode upgrade or downgrade: changes the plan stored for this customer. No payment is taken. */
+export async function setPlan(u: AuthenticatedUser, plan: unknown) {
+  if (plan !== "free" && plan !== "pro") throw new StudyError("Choose the Free or Pro plan.", 400);
+  if (isOwner(u)) throw new StudyError("The owner account is not on a customer plan.", 400);
+  const db = await store();
+  await db.merge("v2_users", u.uid, { email: u.email, plan, plan_changed_at: new Date().toISOString() });
+  return planFor(u);
+}
+
 export async function chargeStudy(u: AuthenticatedUser, nPerDesign: number, designs: number) {
   const p = await planFor(u);
-  if (p.used.studies_30d >= p.limits.studies_per_30d) throw new StudyError(`Your ${p.limits.label} plan allows ${p.limits.studies_per_30d} studies per 30 days. Upgrade or wait for credits to renew.`, 402);
-  if (nPerDesign > p.limits.max_per_design) throw new StudyError(`Your ${p.limits.label} plan allows up to ${p.limits.max_per_design} consumers per design.`, 402);
+  if (p.used.studies_30d >= p.limits.studies_per_30d) throw new StudyError(`You have used all ${p.limits.studies_per_30d} studies for the last 30 days. ${limitMessage(p.plan, `${p.limits.studies_per_30d} studies every 30 days`)}`, 402);
+  if (nPerDesign > p.limits.max_per_design) throw new StudyError(limitMessage(p.plan, `up to ${p.limits.max_per_design} consumers per design`), 402);
   if (designs > p.limits.max_designs) throw new StudyError(`Up to ${p.limits.max_designs} designs per study.`, 402);
   const db = await store();
   const since = Date.now() - 30 * 864e5;

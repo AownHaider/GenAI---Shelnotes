@@ -39,6 +39,8 @@ const save = () => {
 
 export async function wizardView(main, from, draftId) {
   const meta = await getMeta();
+  // The plan sets the most consumers per design; load it before the slider is drawn.
+  if (!state.me) { try { state.me = await api('/api/v2/me'); } catch { /* fall back to the smallest plan */ } }
   // "New study" always starts empty; an unfinished one stays in Your studies as a draft.
   const draft = draftId && listDrafts().find(d => d.draft_id === draftId);
   if (draft) { if (W?.draft_id !== draftId) W = { ...fresh(), ...draft, designs: [] }; }
@@ -60,7 +62,7 @@ export async function wizardView(main, from, draftId) {
 
   async function draw() {
     const m = W.market ? await loadMarket(W.market) : null;
-    const limit = state.me?.limits?.max_per_design ?? 60;
+    const limit = state.me?.limits?.max_per_design ?? 50;
     W.n_per_design = Math.min(W.n_per_design, limit);
     const body = [stepMarket, stepProduct, stepObjective, stepDesigns, stepAudience, stepReview][W.step](meta, m, limit);
     main.innerHTML = `<section class="st-page">
@@ -126,7 +128,7 @@ export async function wizardView(main, from, draftId) {
       <div class="label" style="margin-top:14px">Education</div>${chips('education', [['lower', 'Lower'], ['middle', 'Middle'], ['higher', 'Higher']])}
       <div class="label" style="margin-top:14px">Household income</div>${chips('income', [['low', 'Low'], ['middle', 'Middle'], ['high', 'High']])}
       <div class="field" style="margin-top:18px"><label for="w-n">Consumers per design: <b id="w-nv">${W.n_per_design}</b></label><input id="w-n" type="range" min="20" max="${limit}" step="10" value="${W.n_per_design}">
-      <small>About ±<span id="w-moe">${moe(W.n_per_design)}</span> points of margin on a percentage, per design. Your plan allows up to ${limit}.</small></div>
+      <small>About ±<span id="w-moe">${moe(W.n_per_design)}</span> points of margin on a percentage, per design. Your plan allows up to ${limit}${limit < 200 ? ' (<a href="#/pricing">Pro allows 200</a>)' : ''}.</small></div>
     </div><div><div class="card aud-box" id="aud-box"><p class="note">Calculating audience…</p></div></div></div>`;
   }
 
@@ -232,7 +234,11 @@ export async function wizardView(main, from, draftId) {
         if (W.draft_id) removeDraft(W.draft_id);
         W = fresh();
         go('#/study/' + st.id + '/fieldwork');
-      } catch (e) { $('#wiz-err').textContent = e.message; t.disabled = false; t.textContent = 'Launch fieldwork'; }
+      } catch (e) {
+        $('#wiz-err').innerHTML = esc(e.message) + (e.status === 402 ? ' <a href="#/pricing">See pricing</a>' : '');
+        if (e.status === 402) state.me = null; // limits may have changed
+        t.disabled = false; t.textContent = 'Launch fieldwork';
+      }
     }
   };
   main.onchange = ev => { if (ev.target.id === 'w-noprice') { collect(); draw(); } };

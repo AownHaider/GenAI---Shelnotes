@@ -1,4 +1,5 @@
 import { handle } from "@/lib/engine/api";
+import { PLANS } from "@/lib/engine/plans";
 import { CATEGORIES, VALUES } from "@/lib/engine/categories";
 import { CHANNELS } from "@/lib/engine/persona";
 import { OBJECTIVES } from "@/lib/engine/service";
@@ -16,6 +17,7 @@ export function GET() {
     categories: Object.values(CATEGORIES).map(c => ({ id: c.id, label: c.label, examples: c.examples, involvement: c.involvement, benefits: c.benefits })),
     channels: Object.entries(CHANNELS).map(([id, c]) => ({ id, label: c.label })),
     objectives: Object.entries(OBJECTIVES).map(([id, label]) => ({ id, label })),
+    plans: { free: PLANS.free, pro: PLANS.pro },
     values: VALUES, constructs: Object.fromEntries(Object.entries(CONSTRUCTS).map(([k, v]) => [k, { label: v.label, question: v.question }])),
   }));
 }

@@ -1,8 +1,10 @@
-import { state, esc, pct, num, $, api, getMeta, route, render, go, startAuth, onAuth, signIn, signOut, blob, SEG_COLORS, toast } from './core.js';
+import { state, esc, pct, num, $, api, getMeta, route, render, go, startAuth, onAuth, signOut, blob, SEG_COLORS, toast } from './core.js';
 import { installTooltip, marketMap, traitBars, shareBar } from './charts.js';
 import { wizardView, listDrafts, removeDraft } from './wizard.js';
 import { studyView } from './study.js';
 import { methodView } from './method.js';
+import { pricingView } from './pricing.js';
+import { signinView } from './signin.js';
 
 const FEATURE_LABEL = {
   wellbeing: 'Wellbeing & health', financial_security: 'Financial security', economic_anxiety: 'Economic anxiety', scepticism: 'Institutional scepticism',
@@ -12,7 +14,7 @@ export { FEATURE_LABEL };
 
 function sessionBar() {
   const el = $('#session');
-  if (!state.user) { el.innerHTML = ''; return; }
+  if (!state.user) { el.innerHTML = state.authReady ? '<a class="button outline small" href="#/signin">Sign in</a><a class="button dark small" href="#/signin?create">Start free</a>' : ''; return; }
   el.innerHTML = `<a class="button dark small" href="#/new">+ New study</a><span>${esc(state.user.email || '')}</span>${state.devAuth ? '' : '<button class="button outline small" data-act="signout">Sign out</button>'}`;
 }
 
@@ -21,13 +23,6 @@ document.addEventListener('click', async e => {
   if (!b) return;
   const act = b.dataset.act;
   if (act === 'signout') { await signOut(); go('#/'); }
-  if (act === 'google' || act === 'signin' || act === 'create') {
-    const email = $('#auth-email')?.value, pw = $('#auth-pw')?.value;
-    b.disabled = true;
-    try { await signIn(act === 'google' ? 'google' : act === 'create' ? 'create' : 'email', email, pw); go('#/studies'); }
-    catch { const er = $('#auth-err'); if (er) er.textContent = state.authError; }
-    finally { b.disabled = false; }
-  }
 });
 
 // ---------------------------------------------------------------- landing + workspace
@@ -58,8 +53,9 @@ function drawStudies(main, meta, studies, me) {
     <div class="spread"><div><h1 class="st-h1">Your studies</h1>
       <p class="lede">Each study fields a synthetic population grounded in real survey answers through a standard packaging test, then lets you question the market and check it against real shoppers.</p></div>
       <div class="card" style="min-width:260px"><div class="label">${esc(me.limits.label)} plan</div>
-        <div class="usage" style="margin-top:10px"><div class="meter"><span style="width:${Math.min(100, used / lim * 100)}%"></span></div>${used} of ${lim} studies in 30 days</div>
-        <p class="note" style="margin-top:8px">Up to ${me.limits.max_per_design} consumers per design · ${me.limits.asks_per_study} follow-up questions per study</p>
+        <div class="usage" style="margin-top:10px"><div class="meter"><span style="width:${Math.min(100, used / lim * 100)}%"></span></div>${used >= lim ? `Limit reached: ${lim} of ${lim}` : `${used} of ${lim}`} studies in 30 days</div>
+        <p class="note" style="margin-top:8px">Up to ${me.limits.max_per_design} consumers per design · ${me.limits.asks_per_study} follow-up questions per study · ${me.limits.human_responses} real shoppers per study</p>
+        ${me.plan === 'free' ? '<p style="margin-top:8px"><a href="#/pricing">Upgrade to Pro</a> <span class="note">for 50 studies and up to 200 consumers per design</span></p>' : me.plan === 'pro' ? '<p style="margin-top:8px"><a href="#/pricing">Manage plan</a></p>' : ''}
         <p style="margin-top:8px">${modeTag(me.llm_mode)}</p></div></div>
     <div class="study-list">
       <a class="card study-card" href="#/new" style="border-style:dashed;align-items:center;justify-content:center;text-align:center">${blob(0, 46)}<b>New study</b><span class="note">Set up a packaging test in six short steps</span></a>
@@ -89,11 +85,11 @@ function landing(main, meta) {
   const pak = meta.markets.find(m => m.code === 'PAK') || meta.markets[0];
   const signedIn = !!state.user;
   const cta = signedIn ? '<a class="button dark" href="#/new">Start a study</a><a class="button outline" href="#/studies">Your studies</a>'
-    : '<a class="button dark" href="#auth">Start a study</a><a class="button outline" href="#/method">How it works</a>';
+    : '<a class="button dark" href="#/signin?create">Start free</a><a class="button outline" href="#/signin">Sign in</a><a class="button quiet" href="#/method">How it works</a>';
   main.innerHTML = `<section class="st-page">
     <div class="st-hero">
       <h1>Test a package on a whole market<br><span>before you print it.</span></h1>
-      <p class="lede">ShelfNotes fields your packaging designs to hundreds of synthetic shoppers built from real survey data in ${meta.markets.length} countries. You see what they notice, what they take away, what they believe and whether they would buy, with the uncertainty shown.</p>
+      <p class="lede"><b>For brand and marketing teams at packaged-goods companies.</b> ShelfNotes fields your packaging designs to hundreds of synthetic shoppers built from real survey data in ${meta.markets.length} countries. You see what they notice, what they take away, what they believe and whether they would buy, with the uncertainty shown.</p>
       <div class="row">${cta}</div>
       <div class="seg-cast">${pak.segments.map((s, i) => `<figure style="--i:${i}">${blob(i, 70 + s.share * 160)}<figcaption><b>${esc(s.name)}</b>${pct(s.share)} of adults</figcaption></figure>`).join('')}</div>
       <p class="note">${esc(pak.name)}'s ${pak.segments.length} value segments, sized by their share of the adult population.</p>
@@ -108,6 +104,14 @@ function landing(main, meta) {
         <div><h3>Read and ask</h3><p>Scores with confidence intervals, a claim funnel, what drives purchase, results by segment, and follow-up questions to the same shoppers.</p></div>
       </div></div>
 
+    <div class="landing-sec"><h2>Pricing</h2>
+      <p>Start free, upgrade when you need larger samples. Test mode: no payment is taken.</p>
+      <div class="grid2" style="margin-top:20px">
+        <div class="card"><h3 class="st-h3">Free: Rs 0 a month</h3><p class="note">${meta.plans.free.studies_per_30d} studies every 30 days, up to ${meta.plans.free.max_per_design} consumers per design, ${meta.plans.free.asks_per_study} follow-up questions per study.</p></div>
+        <div class="card"><h3 class="st-h3">Pro: Rs ${meta.plans.pro.price_pkr.toLocaleString('en-US')} a month</h3><p class="note">${meta.plans.pro.studies_per_30d} studies every 30 days, up to ${meta.plans.pro.max_per_design} consumers per design, ${meta.plans.pro.asks_per_study} follow-up questions per study.</p></div>
+      </div>
+      <p style="margin-top:12px"><a href="#/pricing">See full pricing</a></p></div>
+
     <div class="landing-sec"><h2>Two kinds of segments</h2>
       <p>Shoppers differ in who they are and in what they want from a product. ShelfNotes measures both.</p>
       <div class="grid2" style="margin-top:20px">
@@ -117,18 +121,12 @@ function landing(main, meta) {
 
     <div class="landing-sec"><h2>Built on real people</h2>
       <p>Every synthetic shopper is grounded in survey answers, not in a made-up persona.</p>
-      <table class="tbl" style="margin-top:20px"><tr><th>Market</th><th class="num">Respondents</th><th>Weighting</th><th class="num">Value segments</th><th style="width:34%">Segment sizes</th></tr>
-        ${meta.markets.map(m => `<tr><td><a href="#/markets/${m.code}">${esc(m.name)}</a></td><td class="num">${m.n.toLocaleString()}</td><td>${m.census ? 'Census age, sex, area and region' : 'Survey weights'}</td><td class="num">${m.segments.length}</td>
+      <table class="tbl mkt-tbl" style="margin-top:20px"><colgroup><col style="width:18%"><col class="hide-sm" style="width:13%"><col class="hide-sm" style="width:24%"><col style="width:11%"><col></colgroup>
+        <tr><th>Market</th><th class="num hide-sm">Respondents</th><th class="hide-sm">Weighting</th><th class="num">Segments</th><th>Segment sizes</th></tr>
+        ${meta.markets.map(m => `<tr><td><a href="#/markets/${m.code}">${esc(m.name)}</a></td><td class="num hide-sm">${m.n.toLocaleString()}</td><td class="hide-sm">${m.census ? 'Census age, sex, area and region' : 'Survey weights'}</td><td class="num">${m.segments.length}</td>
         <td>${shareBar(m.segments.map((s, i) => ({ label: s.name, value: s.share, color: SEG_COLORS[i] })), { compact: true })}</td></tr>`).join('')}</table>
       <p class="note" style="margin-top:14px">You can also send a link to real shoppers. They answer the same questions, are placed in the same segments, and their answers are used to check and correct the synthetic results.</p></div>
 
-    ${signedIn ? '' : `<div class="card auth-card landing-sec" id="auth" style="border-top:0"><h2 class="st-h2">Sign in to start</h2><p class="note" style="margin-bottom:16px">Use Google or an email and password. The free plan includes 20 studies a month.</p>
-      ${state.setupError ? `<p class="err">${esc(state.setupError)}</p>` : `
-      <button class="button outline" style="width:100%" data-act="google">Continue with Google</button>
-      <div class="field" style="margin-top:16px"><label for="auth-email">Email</label><input id="auth-email" type="email" autocomplete="email"></div>
-      <div class="field"><label for="auth-pw">Password</label><input id="auth-pw" type="password" autocomplete="current-password"></div>
-      <div class="row"><button class="button dark" data-act="signin">Sign in</button><button class="button outline" data-act="create">Create account</button></div>
-      <p class="err" id="auth-err" style="margin-top:10px">${esc(state.authError)}</p>`}</div>`}
   </section>`;
 }
 
@@ -186,7 +184,9 @@ const gated = view => (main, ...a) => (!state.authReady ? (main.innerHTML = '<se
 route(/^\/new(?:\?from=([\w-]+)|\?draft=(\w+))?$/, gated(wizardView));
 route(/^\/study\/([\w-]+)(?:\/(\w+))?$/, gated(studyView));
 route(/^\/method$/, main => methodView(main));
-route(/^auth$/, () => { go('#/'); setTimeout(() => $('#auth')?.scrollIntoView({ behavior: 'smooth' }), 50); });
+route(/^\/pricing$/, main => pricingView(main));
+route(/^\/signin(?:\?(create))?$/, (main, mode) => signinView(main, mode));
+route(/^auth$/, () => go('#/signin'));
 
 installTooltip();
 onAuth(() => { sessionBar(); render(); });

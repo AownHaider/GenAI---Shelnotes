@@ -7,6 +7,7 @@ import { locale } from "./locale";
 import { getAgents, getMarket, computeIndices, type MarketCode } from "./markets";
 import { COL, StudyError, getStudy, type StudyDoc } from "./service";
 import { store } from "./store";
+import { PLANS, planId, type UserDoc } from "./plans";
 import { CONSTRUCTS } from "./ssr";
 import { CATEGORIES } from "./categories";
 import { runCompare, runShopper } from "./runner";
@@ -42,8 +43,9 @@ export async function submitHuman(id: string, body: Record<string, unknown>) {
   const db = await store();
   const doc = await db.get<StudyDoc>(COL, id);
   if (!doc || doc.status !== "complete") throw new StudyError("This test link is not active.", 404);
-  const existing = await db.list(`${COL}/${id}/humans`, undefined, 1000);
-  if (existing.length >= 300) throw new StudyError("This study has reached its response limit.", 429);
+  // The study owner's plan sets how many real shoppers one study can take.
+  const [existing, owner] = await Promise.all([db.list(`${COL}/${id}/humans`, undefined, 1000, ["created_at"]), db.get<UserDoc>("v2_users", doc.owner_uid)]);
+  if (existing.length >= PLANS[planId(owner, doc.owner_email)].human_responses) throw new StudyError("This study is not taking more responses. Thank you for your time.", 429);
   const agents = new Map(getAgents(doc.config.market).map(a => [a.id, a]));
   const ns = (await db.get<{ results: { need_states?: { benefits?: string[]; states: { id: number; name: string; centre?: number[] }[] } | null } }>(`${COL}/${id}/results`, "latest"))?.results.need_states;
   const { record, reply } = await runShopper({

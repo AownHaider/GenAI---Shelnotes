@@ -307,7 +307,8 @@ async function shoppers(d, r, st) {
   const link = location.origin + '/s/' + st.id;
   const metrics = ['purchase_intent', 'appeal', 'clarity', 'value', 'believability'];
   return `<div class="grid2"><div class="card"><h3 class="st-h3">Recruit real shoppers</h3><p class="note">Share this link. Shoppers answer 12 quick background questions (the survey items that best place someone in a segment), see the packaging for 5 seconds, then answer six short open questions, two ratings, what matters to them in the category and the claims. It takes about five minutes.</p>
-    <div class="row" style="margin-top:12px"><input type="text" readonly value="${esc(link)}"><button class="button dark small" data-act2="copylink">Copy link</button></div></div>
+    <div class="row" style="margin-top:12px"><input type="text" readonly value="${esc(link)}"><button class="button dark small" data-act2="copylink">Copy link</button></div>
+    ${state.me?.limits ? `<p class="note" style="margin-top:10px">Your ${esc(state.me.limits.label)} plan takes up to ${state.me.limits.human_responses} real shoppers per study${state.me.plan === 'free' ? '. <a href="#/pricing">Pro takes 300</a>' : ''}.</p>` : ''}</div>
     <div class="card"><h3 class="st-h3">${h.n} real shopper${h.n === 1 ? '' : 's'} so far</h3>${h.coverage.map((c, i) => `<p class="note">${blob(i, 18)} ${esc(c.name)}: <b>${c.humans}</b> (market share ${pct(c.market_share)})</p>`).join('')}
     ${h.warnings.length ? `<div class="banner" style="margin-top:10px">${h.warnings.map(esc).join('<br>')}</div>` : ''}</div></div>
   ${h.n ? `<h2 class="st-h2 section">Synthetic versus real, by segment</h2><p class="note">Empirical-Bayes calibration: each segment's synthetic score is shifted by the gap between real and synthetic answers, shrunk toward the pooled gap when the segment has few humans. The weight shows how much the segment's own humans count.</p>
