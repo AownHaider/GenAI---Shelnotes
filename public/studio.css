@@ -126,7 +126,7 @@ input[type=range]{width:100%}
 .quote small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
 .theme{padding:12px 0;border-top:1px solid #efefec}
 .theme .count{font:600 13px var(--sans);color:var(--muted)}
-.chart{width:100%;height:auto;display:block;overflow:visible;margin:0 auto}
+.chart{width:100%;height:auto;display:block;overflow:visible}
 .st-tip{position:fixed;z-index:20;background:#171717;color:#fff;font-size:12px;padding:7px 10px;border-radius:8px;max-width:320px;pointer-events:none}
 .ask-box{display:flex;gap:10px}
 .ask-box input{flex:1}

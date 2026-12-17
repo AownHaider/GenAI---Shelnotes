@@ -122,7 +122,8 @@ function summary(d, r) {
       ${(d.message_match.took_away || []).length ? `<div class="label" style="margin-top:12px">What they took away</div>${d.message_match.took_away.slice(0, 5).map(t => `<div class="takeaway"><span>${esc(t.label)}<span class="bar"><span style="width:${Math.round(t.share * 100)}%"></span></span></span><b>${pct(t.share)}</b></div>`).join('')}` : ''}
       <div class="label" style="margin-top:14px">Processing depth</div>${shareBar([{ label: 'Glanced', value: d.depth.glance / d.n, color: '#ff821b' }, { label: 'Looked closely', value: d.depth.considered / d.n, color: '#2588fb' }])}
       ${d.by_depth.map(b => `<p class="note">${b.mode === 'glance' ? 'Glancers' : 'Close lookers'} (n=${b.n}): ${pct(b.message_hit ?? null)} got the message, clarity ${num(b.clarity, 2)}</p>`).join('')}</div></div>
-    <div class="grid3 section" style="margin-top:18px">${CONSTRUCT_ORDER.map(k => kpiCard(d, k)).join('')}</div>
+    ${r.designs.length > 1 ? `<h3 class="st-h3 section" style="margin-bottom:0">Scores for ${esc(d.label)}</h3><p class="note">Each design was seen by its own group of consumers. Switch designs with the buttons above.</p>` : ''}
+    <div class="grid3" style="margin-top:14px">${CONSTRUCT_ORDER.map(k => kpiCard(d, k)).join('')}</div>
     <p class="note" style="margin-top:8px">Scores come from semantic similarity rating of free-text answers (1–5). Intervals are 1,000-resample bootstrap.</p>
     ${choice ? `<div class="section">${choice}</div>` : ''}`;
 }
