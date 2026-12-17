@@ -183,6 +183,19 @@
 3. Optional: in n8n, attach the 2 credentials to "ShelfNotes v2 - LLM batch executor" and activate it.
 4. ~~Homepage~~ DONE: "/" opens the studio (also at /studio); the old v1 landing is at /index.html.
 5. Live smoke test: one small study (2 designs × 30), one ask, 2-3 real-shopper submissions.
+- 17 Dec (afternoon), user feedback round 1 (user ran it locally):
+  - **Need-states per study:** k-means on within-person-centred benefit ratings, k = 2..4 chosen by silhouette, each state at least 10%; named from each state's top 2 benefits, cross-tabbed with value segments. Shown in the Segments tab.
+  - **Message takeaway is now a relative test:** the takeaway must be closer to the intended message than to any category benefit message (floor 0.3). The summary card shows "what they took away" shares. This replaced the fixed 0.45 cosine cut-off, which gave 0% in mock mode.
+  - **Respondent map:** the Segments tab plots respondents on the market PCA map, coloured by purchase intent. Segment cards show trait bars.
+  - **Saliency:** spectral residual on the 3 CIELAB channels, border fade and centre bias. The Pack tab shows it next to the "first noticed" themes from consumers, with the model's limits stated.
+  - **Wizard:** the audience step shows value segments as cards with their descriptions.
+- 17 Dec (afternoon), feedback round 2:
+  - "/" is now a real landing page; the workspace moved to #/studies (nav "Studies"); sign-in goes to #/studies.
+  - Wording is now consistently "value segments" vs "need-states".
+  - **Design rules (user preference, keep):** no em dashes, no pills or tags, no mono uppercase eyebrows, no 01/02 numbering, no uppercase table headers, plain sentence-case text.
+  - Method page rewritten to be market-neutral, with a plain-language psychographics table (index, items, why it matters). The markets table comes from data.
+- **Markets:** the full WVS-7 file (66 countries) is at /home/user/wvs_data/wvs7.csv (symlink to the upload). No new download is needed to add countries.
+- **How the user runs it locally:** `SHELFNOTES_MOCK_LLM=1 SHELFNOTES_DEV_STORE=1 SHELFNOTES_DEV_AUTH=1 npx next dev`, then `git pull` and a browser refresh.
 - **Env vars for v2:**
   - OPENROUTER_API_KEY
   - SHELFNOTES_AGENT_MODEL (default = OPENROUTER_MODEL or gpt-5-nano)
