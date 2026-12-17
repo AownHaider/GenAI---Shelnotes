@@ -1,0 +1,124 @@
+# ShelfNotes rebuild — living project state
+
+**Read this first after any context reset.** Update it at every milestone. Never put secrets here.
+
+## 1. Situation
+- **Course:** DISC 472 (Generative AI and Business), Group 9: Murtaza Ihsan, Aown Haider, Mujtaba Ihsan.
+- **Presentation (16 Dec 2026) went badly:**
+  - The feedback called the project trivial, with hard-coded personas.
+  - The technical feedback "expected more; you stayed at the base idea".
+- **Final submission:** 18 Dec 2026, 11:55 pm. Target: tool done by early Friday 18 Dec.
+- **Base idea can't change:** packaging perception, i.e. the gap between the message a brand intends and the one shoppers take away.
+- **The fix:** turn it into a synthetic consumer research engine. Data-grounded population → theory-based segments → standard pack-test protocol on hundreds of agents → weighted, uncertainty-aware KPIs → human respondents mapped into segments for calibration.
+- **What the feedback asked for:**
+  - grounding in consumer-behaviour theory
+  - demographics and psychographics, region-specific
+  - a proper onboarding wizard
+  - well-thought-out branches
+  - real-world usefulness
+  - a "how could this replace Nielsen analysts" framing
+  - human data used to map people to personas rather than only to compare averages
+- **No primary data collection** beyond the tool's own human test link.
+
+## 2. Product flow (agreed)
+1. **Landing:** sample study, method page, pricing.
+2. **Sign in:** Firebase, Google or email.
+3. **Workspace home:** studies, audience library, usage meter.
+4. **Wizard:**
+   1. Product: category, price, channel.
+   2. Market: country, region, city, with a census snapshot and data tier.
+   3. Objective, which sets the method: communication test / which design (sequential monadic + forced choice) / redesign vs current / shelf vs competitors / claim test.
+   4. Designs (1–3) + intended claims ranked + competitors (Open Food Facts).
+   5. Target audience: plain words → filters → % of market.
+   6. Study plan review → Launch.
+5. **Build market:** about 300 consumers sampled from WVS respondents raked to census, with a representativeness check and consumer cards.
+6. **Segments:** 4–6 data-derived segments (PCA + GMM), each with size, trait bars, evidence, and a review quote. The founder can include or exclude segments and define custom segments by filters only.
+7. **Fieldwork (live):** glance vs full processing depth (ELM) → unaided recall → hierarchy-of-effects measures via SSR → means-end ladder → forced choice.
+8. **Results tabs:**
+   - Summary: verdict, top 3 actions
+   - Funnel with confidence intervals
+   - Claims scorecard: noticed / understood / believed, plus misreadings
+   - Segment heatmap
+   - Pack analysis: computed saliency, legibility, contrast
+   - Shelf
+   - Why: drivers + ladders
+   - Verbatims
+   - Method and confidence
+9. **Ask your market (core):** ask a segment or one consumer. A multi-agent moderated focus group is a stretch goal.
+10. **Recruit real shoppers:** link and QR → screener (short-form real scales) → 5-second test → mapped to segment → twin vs human → shrinkage calibration and fidelity per segment → coverage warnings.
+11. **Iterate:** v2 on the same seeded population, with a change report.
+12. **Export** an agency-style report.
+
+**Supporting screens:** study library, audience library, method & validation page (includes the chat-personas baseline), plans with enforced usage limits (required by the brief), and a protected owner dashboard.
+
+## 3. Key decisions
+- **Keep the current visual theme:** warm off-white, near-black, pill buttons, colour blobs. Blobs now represent segments. Add only new components: stepper, population dot view, charts.
+- **Markets:** Pakistan (national, provinces, major cities) and US (national + census regions), both fully data-backed. Other WVS countries are optional "summary-table" markets. Everything else is "coming soon". Data tiers A/B/C are shown in the UI.
+- **Categories:** 2–3 category packs (protein bars, packaged beverages, skincare or personal care) defined as config + benefit items.
+- **Data is built in.** It is processed offline into market packs, not fetched live. Exception: Open Food Facts is fetched live for competitors.
+- **WVS licence:** non-commercial, no redistribution. **The repo is public, so never commit WVS microdata.** It stays server-side only (Firestore or private storage).
+- **Models:**
+  - GPT-5 Nano via OpenRouter for agents (existing key).
+  - Embeddings: `openai/text-embedding-3-small` via OpenRouter, same key, $0.02/M tokens. Same model as the SSR paper.
+  - The old Gemini path is a legacy fallback.
+- **PCA is kept** and also drives the 2D "market map".
+- **Interpretability:** every stat gets a plain-language line. Method detail sits behind "How we know".
+
+## 4. Research-driven corrections (from docs/research/)
+1. WVS has **no validated consumer scales**. Agent traits are labelled "**WVS proxy indices**". Real short-form scales (SKEP, NFC, price/value consciousness, health consciousness, RPII) are used **only in the human screener**.
+2. Add **category benefit-importance items** (Haley's benefit segmentation). Agents answer them conditioned on their real WVS profile. Cluster on values + benefits.
+3. **Pakistan is the weakest market for LLM fidelity** (WEIRD bias). Report validation per country and lean on calibration.
+4. **Validate on held-out WVS items** (k-fold item hold-out) to avoid circularity.
+5. Condition agents on **first-person survey answers, not identity labels** (to avoid flattening).
+6. Attention = **computed saliency** (spectral residual + clutter + % attention per area of interest). The "glance" is described as ELM processing depth, not attention.
+7. **SSR:** pin model, temperature and seed; average over several anchor sets.
+8. **Calibration** = empirical-Bayes shrinkage with intervals, not point corrections.
+9. "Dexter" = probably Andy Dexter (Signoi / C+R Research), who builds persona simulations from segmentation data.
+
+## 5. Techniques (lean core)
+- **Population:** raking (IPF) of WVS respondents to census marginals; WVS proxy indices with Cronbach's alpha.
+- **Segmentation:** PCA + GMM, with the number of segments chosen by BIC and silhouette.
+- **Agents:** RAG-grounded (review snippets + category knowledge), seeded.
+- **Scoring:** SSR via embeddings.
+- **Statistics:** bootstrap CIs, two-proportion and permutation tests, regression-based driver analysis.
+- **Verbatims:** embedding clustering + LLM labels.
+- **Humans:** classified into segments by GMM posterior on the screener; shrinkage calibration.
+- **Validation:** JS or Wasserstein distance vs held-out WVS answers, test-retest, segment separation, and a chat-persona baseline comparison.
+- **Pack analysis:** saliency map, legibility (downscale + read), CIEDE2000 contrast.
+- **n8n:** sub-workflows, batched agent runs, retries, scheduled validation.
+- **Dropped:** SHAP, BERTopic.
+
+## 6. Infrastructure and access
+- **Live site:** https://gen-ai-shelnotes.vercel.app. It deploys from `main` of AownHaider/GenAI---Shelnotes, which is **public**.
+- **Working branch:** `claude/zealous-goodall-jelst2`. **Pushing is blocked**: Claude has no GitHub access to Aown's repo. Plan: a private copy in Murtaza's account (see section 7).
+- **Cloud environment** "GenAI---Shelnotes" (personal). Allowed hosts: gen-ai-shelnotes.vercel.app, www.gstatic.com. To request: openrouter.ai, the n8n host, api.census.gov, www.pbs.gov.pk, world.openfoodfacts.org.
+- **Test account on the live site:** shelfnotes.review.1797465191402@example.com (throwaway; password is in the scratchpad scripts only).
+- **Existing stack:**
+  - Next.js 16 (webpack), Firebase Admin + Auth, Firestore.
+  - Frontend is static `public/app.js` + `findings.js`.
+  - `src/lib/ai-pipeline.ts`, `study-store.ts`, `n8n-client.ts`.
+  - Three n8n workflows in `n8n/`.
+- **Known bugs:**
+  - Some persona notes are saved truncated ("The bold").
+  - The participant page heading uses a serif font that doesn't match the brand.
+  - `/api/owner/metrics` is public and exposes creator emails.
+  - No usage limits or plans exist.
+  - `analysis/vehicle-year-medians.R` is a stray file.
+
+## 7. Status log
+- 16 Dec: context reviewed; live site reviewed (screenshots in the scratchpad); research briefs written (`docs/research/`); commit made locally (push blocked).
+- 17 Dec (early):
+  - User downloaded WVS wave 7 (standard CSV v6.0 + codebook + questionnaire) and created an n8n API key (Custom scopes: workflows/executions, optionally credentials, 7-day expiry).
+  - Waiting on: file upload, n8n URL, GitHub copy repo.
+
+## 8. Next build steps (in order)
+1. Repo copy + push; Vercel project for preview.
+2. Hosts + credentials: OpenRouter, n8n, census.
+3. Market pack pipeline (Python, offline): WVS Pakistan + US → proxy indices → raking to census → PCA/GMM segments → JSON stored server-side (not in git).
+4. Engine: population sampling, agent protocol, SSR, saliency, stats.
+5. UI: wizard, market and segment screens, results tabs, screener + calibration.
+6. n8n workflows updated.
+7. Validation runs + chat baseline.
+8. Usage limits, owner dashboard auth.
+9. Deploy.
+10. Docs for the report.
