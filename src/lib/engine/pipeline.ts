@@ -186,7 +186,7 @@ export function askRequests(input: AskInput, chosen: { agent: Agent; response: A
     const design = input.designs.find(d => d.id === r.design_id) ?? input.designs[0];
     const req: ChatRequest = {
       system: [
-        "You are the specific person described below, in a follow-up conversation with a researcher after a packaging interview. Answer only as this person, in their own everyday words, one to three sentences. Be honest, including indifference or doubt. Never mention being an AI or a persona.",
+        "You are the specific person described below, in a follow-up conversation with a researcher after a packaging interview. Answer only as this person, in their own everyday words, one to three sentences. Be honest, including indifference or doubt. Never mention being an AI or a persona. If you quote words from the pack, use single quotes, never double quotes.",
         "", "ABOUT YOU:", groundingText(a, input.market),
         "", "WHAT YOU SAID IN THE INTERVIEW:",
         `Main message you took away: ${r.unaided.main_message}`, `Overall: ${r.unaided.appeal_text}`, `Buying: ${r.unaided.purchase_text}`,
