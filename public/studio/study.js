@@ -18,7 +18,7 @@ export async function studyView(main, id, tab = 'summary') {
   const meta = await getMeta();
   const r = data.results;
   const d = r.designs[Math.min(cache.design, r.designs.length - 1)];
-  const header = `<div class="spread"><div><a class="note" href="#/">← Workspace</a><h1 class="st-h1" style="font-size:46px">${esc(st.title)}</h1>
+  const header = `<div class="spread"><div><a class="note" href="#/studies">Back to your studies</a><h1 class="st-h1" style="font-size:46px">${esc(st.title)}</h1>
       <p class="note">${esc(cache.market.name)} · ${esc(st.audience_label)} · ${st.plan_summary.total} consumers · ${esc(meta.objectives.find(o => o.id === st.objective)?.label || '')} ${st.version > 1 ? `· version ${st.version}` : ''}</p>
       <p style="margin-top:8px">${modeTag(st.llm_mode)}</p></div>
     <div class="row"><a class="button outline small" href="#/new?from=${esc(id)}">Iterate (v${st.version + 1})</a><button class="button outline small" data-act2="export">Export report</button></div></div>
@@ -44,7 +44,7 @@ export async function studyView(main, id, tab = 'summary') {
 async function fieldwork(main, data) {
   const st = data.study;
   const segs = cache.market.segments;
-  main.innerHTML = `<section class="st-page"><a class="note" href="#/">← Workspace</a><h1 class="st-h1" style="font-size:46px">${esc(st.title)}</h1>
+  main.innerHTML = `<section class="st-page"><a class="note" href="#/studies">Back to your studies</a><h1 class="st-h1" style="font-size:46px">${esc(st.title)}</h1>
     <p class="lede">Fieldwork in ${esc(cache.market.name)}: ${st.plan_summary.total} synthetic consumers, ${st.plan_summary.glance} of whom will only glance at the pack.</p>
     <div class="field-stage"><div class="card"><div class="spread"><b id="fw-status">Starting…</b><span class="note" id="fw-count"></span></div>
       <div class="progress" style="margin:12px 0 18px"><span id="fw-bar" style="width:0"></span></div>
@@ -113,9 +113,9 @@ function summary(d, r) {
   const choice = r.choice ? `<div class="card"><h3 class="st-h3">Forced choice</h3><p class="note">After seeing their own design, every consumer chose between all of them.</p>
     ${ciRows(r.choice.overall.map((c, i) => ({ label: c.label, value: c.share.value, lo: c.share.lo, hi: c.share.hi, n: c.share.n, color: SEG_COLORS[i] })), { min: 0, max: 1, fmt: x => Math.round(x * 100) + '%', ref: 1 / r.choice.overall.length })}
     ${(r.comparison || []).map(c => `<p class="note">Purchase intent ${c.a} vs ${c.b}: difference ${fmt2(c.purchase.diff)} (permutation p = ${c.purchase.p}). ${c.purchase.p < 0.05 ? '<b>Significant.</b>' : 'Not significant at 5%.'}</p>`).join('')}</div>` : '';
-  return `<div class="verdict"><div class="card"><p class="eyebrow"><i></i>Verdict</p><h2 class="st-h2" style="margin-top:10px">${esc(v.headline)}</h2>
+  return `<div class="verdict"><div class="card"><h2 class="st-h2">${esc(v.headline)}</h2>
       <p class="note">Strongest with <b>${esc(v.strongest_segment || '–')}</b>, weakest with <b>${esc(v.weakest_segment || '–')}</b>.</p>
-      <div style="margin-top:14px">${v.actions.length ? v.actions.map((a, i) => `<div class="action"><b class="n">0${i + 1}</b><div><b>${esc(a.title)}</b><p class="note">${esc(a.detail)}</p></div></div>`).join('') : '<p class="note">No major issues flagged by the rules.</p>'}</div></div>
+      <div style="margin-top:14px">${v.actions.length ? v.actions.map((a, i) => `<div class="action"><b class="n">${i + 1}</b><div><b>${esc(a.title)}</b><p class="note">${esc(a.detail)}</p></div></div>`).join('') : '<p class="note">No major issues flagged by the rules.</p>'}</div></div>
     <div class="card"><h3 class="st-h3">Did the message land?</h3><div class="kpi"><span class="big">${pct(d.message_match.matched.value)}</span>
       <span class="ci">took away your intended message (95% CI ${pct(d.message_match.matched.lo)}–${pct(d.message_match.matched.hi)})</span></div>
       <p class="note" style="margin-top:10px">Each consumer said in their own words what the pack is telling them, before seeing your message. A takeaway counts when it is closer in meaning to your intended message than to any other typical message in this category.</p>
@@ -169,7 +169,7 @@ function why(d) {
   return `<div class="grid2"><div class="card"><h3 class="st-h3">What drives purchase intent</h3>
     ${dr ? `<p class="note">Standardised regression of purchase intent on the other ratings (R² = ${dr.r2}, n = ${dr.n}). Importance is Pratt's share of explained variance; whiskers are bootstrap 95% intervals on the coefficient.</p>
     ${ciRows(dr.drivers.map(x => ({ label: `${LABEL[x.name]} (${pct(x.importance)})`, value: x.beta, lo: x.lo, hi: x.hi })), { min: -0.4, max: 1, fmt: v => v.toFixed(2), ref: 0 })}` : '<p class="note">Not enough responses for driver analysis.</p>'}</div>
-    <div class="card"><h3 class="st-h3">Means-end ladders</h3><p class="note">Feature → what it does for me → why it matters (laddering, Reynolds & Gutman). Terminal values that came up most:</p>
+    <div class="card"><h3 class="st-h3">Means-end ladders</h3><p class="note">Feature, what it does for me, and why it matters (laddering, Reynolds & Gutman). Terminal values that came up most:</p>
     ${ciRows(d.ladders.values.slice(0, 6).map(v => ({ label: v.label, value: v.count / d.n })), { min: 0, max: Math.max(0.3, ...d.ladders.values.map(v => v.count / d.n)), fmt: v => Math.round(v * 100) + '%' })}
     <div class="label" style="margin-top:14px">Most common chains</div>${d.ladders.chains.map(c => `<div class="theme"><span class="count">${c.count}×</span> ${esc(c.label)}</div>`).join('')}</div></div>`;
 }
@@ -237,7 +237,7 @@ async function shoppers(d, r, st) {
     <div class="card"><h3 class="st-h3">${h.n} real shopper${h.n === 1 ? '' : 's'} so far</h3>${h.coverage.map((c, i) => `<p class="note">${blob(i, 18)} ${esc(c.name)}: <b>${c.humans}</b> (market share ${pct(c.market_share)})</p>`).join('')}
     ${h.warnings.length ? `<div class="banner" style="margin-top:10px">${h.warnings.map(esc).join('<br>')}</div>` : ''}</div></div>
   ${h.n ? `<h2 class="st-h2 section">Synthetic versus real, by segment</h2><p class="note">Empirical-Bayes calibration: each segment's synthetic score is shifted by the human–synthetic gap, shrunk toward the pooled gap when the segment has few humans. The weight shows how much the segment's own humans count.</p>
-  ${metrics.map(k => `<div class="card" style="margin-top:12px"><h3 class="st-h3">${LABEL[k]} — market: synthetic ${num(h.raw_market[k], 2)} → calibrated ${num(h.calibrated_market[k], 2)}</h3>
+  ${metrics.map(k => `<div class="card" style="margin-top:12px"><h3 class="st-h3">${LABEL[k]}: synthetic ${num(h.raw_market[k], 2)}, calibrated ${num(h.calibrated_market[k], 2)}</h3>
     <table class="tbl"><tr><th>Segment</th><th class="num">Synthetic</th><th class="num">Humans</th><th class="num">n</th><th class="num">Weight</th><th class="num">Calibrated</th><th class="num">95% interval</th></tr>
     ${h.calibration[k].map(c => `<tr><td>${esc(c.name)}</td><td class="num">${num(c.agent, 2)}</td><td class="num">${num(c.human, 2)}</td><td class="num">${c.n}</td><td class="num">${num(c.weight, 2)}</td><td class="num"><b>${num(c.calibrated, 2)}</b></td><td class="num">${c.lo != null ? num(c.lo, 2) + '–' + num(c.hi, 2) : '–'}</td></tr>`).join('')}</table></div>`).join('')}
   <div class="grid2 section"><div class="card"><h3 class="st-h3">Fidelity</h3><p>Distribution distance on purchase intent (Jensen–Shannon, 0 = identical): <b>${h.fidelity.purchase_intent_jsd ?? 'needs 5+ shoppers'}</b></p>

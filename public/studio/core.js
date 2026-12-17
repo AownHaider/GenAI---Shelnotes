@@ -92,7 +92,7 @@ export async function render() {
     if (m) {
       const main = $('#main');
       try { await r.view(main, ...m.slice(1)); }
-      catch (e) { main.innerHTML = `<section class="st-page"><div class="st-empty"><h2>Something went wrong</h2><p>${esc(e.message)}</p><a class="button outline" href="#/">Back to workspace</a></div></section>`; }
+      catch (e) { main.innerHTML = `<section class="st-page"><div class="st-empty"><h2>Something went wrong</h2><p>${esc(e.message)}</p><a class="button outline" href="#/studies">Back to your studies</a></div></section>`; }
       window.scrollTo({ top: 0 });
       updateNav(h);
       return;
@@ -101,7 +101,7 @@ export async function render() {
   go('#/');
 }
 function updateNav(h) {
-  $$('.site-nav a').forEach(a => a.toggleAttribute('aria-current', h.startsWith(a.dataset.nav)));
+  $$('.site-nav a').forEach(a => a.toggleAttribute('aria-current', a.dataset.nav.split(' ').some(p => h.startsWith(p))));
 }
 
 // --- images: compress main + make a low-resolution "glance" version ---

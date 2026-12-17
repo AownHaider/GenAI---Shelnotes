@@ -4,7 +4,7 @@ export async function methodView(main) {
   const v = await (await fetch('/api/v2/method', { cache: 'no-store' })).json().catch(() => ({}));
   const val = v.validation;
   main.innerHTML = `<section class="st-page method">
-  <p class="eyebrow"><i></i>Method & validation</p><h1 class="st-h1">How ShelfNotes works</h1>
+  <h1 class="st-h1">How ShelfNotes works</h1>
   <p class="lede">A synthetic consumer research engine for packaging. Every step below is a standard technique from survey research, consumer behaviour or machine learning, and each can be inspected in the product.</p>
 
   <h2 class="st-h2">1. A real population, calibrated to the census</h2>
