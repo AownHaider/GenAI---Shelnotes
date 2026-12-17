@@ -61,6 +61,8 @@ export async function wizardView(main, from, draftId) {
   const cur = () => meta.markets.find(x => x.code === W.market)?.currency || '';
 
   async function draw() {
+    if (W.objective === 'redesign') W.objective = 'pick_winner'; // older drafts and iterations
+    if (W.objective === 'claims') W.objective = 'communication';
     const m = W.market ? await loadMarket(W.market) : null;
     const limit = state.me?.limits?.max_per_design ?? 50;
     W.n_per_design = Math.min(W.n_per_design, limit);
@@ -95,14 +97,15 @@ export async function wizardView(main, from, draftId) {
   }
 
   function stepObjective(meta) {
-    const help = { communication: 'One design. Does the packaging say what you intend, to whom, and is it believed?', pick_winner: 'Two or three designs. Each consumer sees one (monadic), then picks between all of them.',
-      redesign: 'Current packaging versus new packaging, same population. Upload the current packaging first.', claims: 'Rank and test up to six claims: noticed, understood and believed by segment.' };
-    return `<div class="choice-grid">${meta.objectives.map(o => `<button class="choice" data-obj="${o.id}" aria-pressed="${W.objective === o.id}"><b>${esc(o.label)}</b>${esc(help[o.id])}</button>`).join('')}</div>`;
+    const help = { communication: 'Upload one design. See whether it gets your message across, which claims are noticed, understood and believed, and how each segment reacts.',
+      pick_winner: 'Upload two or three designs, for example your current packaging and a new one. Each consumer sees one design in full, then picks their favourite from all of them.' };
+    return `<div class="choice-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">${meta.objectives.map(o => `<button class="choice" data-obj="${o.id}" aria-pressed="${W.objective === o.id}"><b>${esc(o.label)}</b>${esc(help[o.id] || '')}</button>`).join('')}</div>
+    <p class="note" style="margin-top:12px">Both run the same full test: message, claims, segments, need-states and the design analysis. Comparing designs adds a head-to-head result.</p>`;
   }
 
   function stepDesigns() {
-    const max = W.objective === 'redesign' ? 2 : W.objective === 'pick_winner' ? 3 : 1;
-    const names = W.objective === 'redesign' ? ['Current packaging', 'New packaging'] : ['Design A', 'Design B', 'Design C'];
+    const max = W.objective === 'pick_winner' ? 3 : 1;
+    const names = ['Design A', 'Design B', 'Design C'];
     return `<div class="label" style="margin-bottom:8px">Packaging design${max > 1 ? 's' : ''} ${W.parent_id ? '<span class="note">(upload again: images are not copied between versions)</span>' : ''}</div>
     <div class="designs">${Array.from({ length: max }, (_, i) => { const d = W.designs[i]; return `<div class="design-slot">${d ? `<img src="${d.image}" alt="Design ${i + 1}"><input type="text" data-dlabel="${i}" value="${esc(d.label)}"><button class="button quiet small" data-drm="${i}">Remove</button>` : `${blob(i, 40)}<button class="button outline small" data-dadd="${i}">Upload ${esc(names[i])}</button><span class="note">PNG, JPEG or WebP, front of the package</span>`}</div>`; }).join('')}</div>
     <div class="field" style="margin-top:20px"><label for="w-msg">The one message the packaging should land</label><textarea id="w-msg" placeholder="${esc(ex().message)}">${esc(W.intended_message)}</textarea><small>Withheld from consumers. We measure how close their own takeaway comes to this.</small></div>
@@ -191,8 +194,8 @@ export async function wizardView(main, from, draftId) {
     if (W.step === 0 && !W.market) e.push('Choose a market.');
     if (W.step === 1) { if (!W.product_name?.trim()) e.push('Enter the product name.'); if (W.price_shown && !(Number(W.price) > 0)) e.push('Enter a shelf price, or tick "Judge the packaging without a price".'); }
     if (W.step === 3) {
-      const need = W.objective === 'pick_winner' || W.objective === 'redesign' ? 2 : 1;
-      if (W.designs.length < need) e.push(`Upload ${need} design${need > 1 ? 's' : ''} for this objective.`);
+      const need = W.objective === 'pick_winner' ? 2 : 1;
+      if (W.designs.length < need) e.push(need > 1 ? 'Upload at least two designs to compare.' : 'Upload your design.');
       if (!W.intended_message?.trim()) e.push('Write the intended message.');
       if (!W.claims.some(c => c.trim())) e.push('Add at least one claim.');
     }
@@ -254,7 +257,7 @@ export async function wizardView(main, from, draftId) {
       try {
         collect();
         const img = await loadImage(f);
-        const names = W.objective === 'redesign' ? ['Current packaging', 'New packaging'] : ['Design A', 'Design B', 'Design C'];
+        const names = ['Design A', 'Design B', 'Design C'];
         W.designs[i] = { label: W.designs[i]?.label || names[i], image: toDataUrl(img, 1024, 0.82), glance_image: toDataUrl(img, 220, 0.7, 1.2) };
         W.designs = W.designs.filter(Boolean);
         draw();

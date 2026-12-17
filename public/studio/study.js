@@ -24,7 +24,7 @@ export async function studyView(main, id, tab = 'summary') {
   const r = data.results;
   const d = r.designs[Math.min(cache.design, r.designs.length - 1)];
   const header = `<div class="spread"><div><a class="note" href="#/studies">Back to your studies</a><h1 class="st-h1" style="font-size:46px">${esc(st.title)}</h1>
-      <p class="note">${esc(cache.market.name)} · ${esc(st.audience_label)} · ${st.plan_summary.total} consumers · ${esc(meta.objectives.find(o => o.id === st.objective)?.label || '')} ${st.version > 1 ? `· version ${st.version}` : ''}</p>
+      <p class="note">${esc(cache.market.name)} · ${esc(st.audience_label)} · ${st.plan_summary.total} consumers · ${esc(meta.objective_labels?.[st.objective] || meta.objectives.find(o => o.id === st.objective)?.label || '')} ${st.version > 1 ? `· version ${st.version}` : ''}</p>
       <p style="margin-top:8px">${modeTag(st.llm_mode)}</p></div>
     <div class="row"><a class="button outline small" href="#/new?from=${esc(id)}">Iterate (v${st.version + 1})</a><button class="button outline small" data-act2="export">Export report</button></div></div>
     ${r.designs.length > 1 ? `<div class="chips" style="margin-top:14px">${r.designs.map((x, i) => `<button class="chip" data-design="${i}" aria-pressed="${i === cache.design}">${esc(x.label)}</button>`).join('')}</div>` : ''}

@@ -76,7 +76,7 @@ function drawStudies(main, meta, studies, me) {
   </section>`;
 }
 
-function objLabel(meta, id) { return meta.objectives.find(o => o.id === id)?.label ?? id; }
+function objLabel(meta, id) { return meta.objective_labels?.[id] ?? meta.objectives.find(o => o.id === id)?.label ?? id; }
 export function modeTag(mode) {
   return mode === 'live' ? '<span class="tag live">Live AI</span>' : mode === 'mock' ? '<span class="tag mock">Demo mode. Answers are simulated, not from the AI model.</span>' : '<span class="tag warn">The AI model is not configured yet.</span>';
 }

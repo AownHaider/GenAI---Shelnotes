@@ -16,12 +16,16 @@ import { store, StoreError } from "./store";
 
 export const COL = "v2_studies";
 export const BATCH_SIZE = 6;
+// Every study runs the same interviews and analysis (claims, message, segments, need-states);
+// the type only sets how many designs are tested. "redesign" and "claims" are kept so older
+// studies still show a label, but new studies choose between the first two.
 export const OBJECTIVES = {
-  communication: "Communication check: does the pack say what we intend?",
-  pick_winner: "Which design wins? (monadic + forced choice)",
-  redesign: "Redesign vs current pack",
-  claims: "Claim test: which claims land and are believed?",
+  communication: "Test one design",
+  pick_winner: "Compare designs",
+  redesign: "Compare designs (current vs new)",
+  claims: "Test one design",
 } as const;
+export const WIZARD_OBJECTIVES = ["communication", "pick_winner"] as const;
 export type Objective = keyof typeof OBJECTIVES;
 
 export interface PlanItem { agent_id: string; design_id: string; depth: Depth; segment: number }
