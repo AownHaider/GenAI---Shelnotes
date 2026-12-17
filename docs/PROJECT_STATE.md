@@ -91,7 +91,10 @@
 ## 6. Infrastructure and access
 - **Live site:** https://gen-ai-shelnotes.vercel.app. It deploys from `main` of AownHaider/GenAI---Shelnotes, which is **public**.
 - **Code home: private repo `murtazaihsan2718-oss/shelfnotes-v2`, branch `main`.** The working copy /home/user/GenAI---Shelnotes has a remote `v2`, and the local branch tracks v2/main. Push with `git -c push.negotiate=true push v2 HEAD:main`. Aown's public repo (origin) is not writable from here; Murtaza can push the final code there later as a collaborator.
-- **Cloud environment** "GenAI---Shelnotes" (personal). Allowed hosts: gen-ai-shelnotes.vercel.app, www.gstatic.com, openrouter.ai, api.census.gov, www.pbs.gov.pk, world.openfoodfacts.org. Still to request: the n8n host. **The user declined storing the OpenRouter key in this environment: do not ask again.** Live LLM tests run on the Vercel preview using Vercel's env vars.
+- **Cloud environment** "GenAI---Shelnotes" (personal). Allowed hosts: gen-ai-shelnotes.vercel.app, www.gstatic.com, openrouter.ai, api.census.gov, www.pbs.gov.pk, world.openfoodfacts.org.
+- **n8n:** user's instance https://n8n.devplusops.com (course instance; it holds their other labs, which must not be touched). API key saved as an environment network secret (header X-N8N-API-KEY, injected by the proxy); verified 17 Dec 00:35 with a list of workflows. Create new ShelfNotes workflows alongside, never edit others.
+- **OpenRouter:** the old key is on Aown's account and isn't retrievable. The user will create their own key + credits in the morning of 17 Dec. Do not ask for the credential again unless the user asks.
+- **US Census API** needs a key (redirects to missing_key.html), so it isn't used. The US uses the WVS W_WEIGHT + raking to 2020 Census regions. **The user declined storing the OpenRouter key in this environment: do not ask again.** Live LLM tests run on the Vercel preview using Vercel's env vars.
 - **Test account on the live site:** shelfnotes.review.1797465191402@example.com (throwaway; password is in the scratchpad scripts only).
 - **Existing stack:**
   - Next.js 16 (webpack), Firebase Admin + Auth, Firestore.
@@ -112,10 +115,47 @@
   - Waiting on: file upload, n8n URL.
 - 17 Dec: private repo shelfnotes-v2 created by user; full history pushed to its main. Hosts for OpenRouter/census/OFF allowed.
 
+- 17 Dec ~00:50: **Market pack pipeline done** (`scripts/market_pipeline/`). Outputs `src/data/markets/{pak,usa}.json` (meta, segments, classifier) + `{pak,usa}.agents.json` (1,500 synthetic agents each).
+  - Pakistan: n=1,986, raked to Census 2023 age×sex×urban + province (deff 1.18), k=3, ARI 0.72.
+  - US: n=2,589, W_WEIGHT + raked to regions (deff 1.56), k=5, ARI 0.75.
+  - Silhouettes are low (0.08 / 0.01), which is normal for continuous attitudes, so agents carry soft posteriors.
+  - Synthetic agents: k-NN item-wise donor mixing within segment × age × sex × urban. Checked: 0 exact copies of any WVS respondent; median best overlap ~70%.
+  - The Q47/Q48 error in the theory brief is fixed.
+
+## 8a. Market pack facts (for UI and report)
+- **Indices (0–1):**
+  - wellbeing (Q46, Q47, Q49)
+  - financial_security (Q50, Q286, Q287, Q288)
+  - economic_anxiety (Q142, Q143)
+  - scepticism (Q57, Q66, Q67, Q77, reversed)
+  - religiosity (Q6, Q164, Q171)
+  - postmaterialism (Y001)
+  - agency (Q48)
+  - science_optimism (Q158, Q159, Q163)
+  - digital (Q206, Q207)
+  - leisure (Q3, Q2)
+  - Traits only, not in the GMM: eco_priority (Q111), thrift (Q13), independence (Q8, Q11).
+  - Alphas are stored in the pack. Pakistan's religiosity alpha is 0.10 because of a ceiling effect (almost everyone answers 10); say so honestly.
+- **Why binary items aren't GMM features:** the first run made degenerate clusters (thrift yes/no, posterior 1.0).
+- **Choosing k:** BIC keeps decreasing on ordinal data, so k = the largest value in 3..6 with bootstrap ARI ≥ 0.70 and every segment ≥ 8%.
+- **Pakistan segments:**
+  - S1 Connected Devout Strivers, 40.8%
+  - S2 Settled Pragmatists, 35.7%
+  - S3 Hopeful Offline Households, 23.5%
+- **US segments:**
+  - S1 Digital Mainstream, 41.2%
+  - S2 Offline Contented Believers, 16.7%
+  - S3 Strained Sceptics, 16.2%
+  - S4 Secure Traditionalists, 15.7%
+  - S5 Affluent Secular Progressives, 10.1%
+- **Segment names** live in `scripts/market_pipeline/segment_labels.json`.
+- **Human classification** must use the same items (screener = the WVS items in the pack's `items` + `indices`). Steps: compute indices → z using `standardisation` → subtract `pca.mean`, multiply by components → GMM posterior using `segmentation.gmm`.
+- **Rebuild:** `python3 scripts/market_pipeline/build_market_pack.py` (needs /home/user/wvs_data/{pak,usa}.csv, which are extracted from the WVS CSV and are never in git).
+
 ## 8. Next build steps (in order)
 1. Repo copy + push; Vercel project for preview.
 2. Hosts + credentials: OpenRouter, n8n, census.
-3. Market pack pipeline (Python, offline): WVS Pakistan + US → proxy indices → raking to census → PCA/GMM segments → JSON stored server-side (not in git).
+3. ~~Market pack pipeline~~ DONE (synthetic agents, so committing derived JSON is fine).
 4. Engine: population sampling, agent protocol, SSR, saliency, stats.
 5. UI: wizard, market and segment screens, results tabs, screener + calibration.
 6. n8n workflows updated.

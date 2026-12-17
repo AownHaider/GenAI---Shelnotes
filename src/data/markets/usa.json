@@ -1,0 +1,1697 @@
+{
+ "market": "USA",
+ "name": "United States",
+ "currency": "USD",
+ "built": "2026-12-17",
+ "source": {
+  "survey": "World Values Survey Wave 7 (2017-2022), v6.0. Haerpfer et al. (2022). Microdata not redistributed; this pack holds derived aggregates and synthetic agents only.",
+  "fieldwork_n": 2596,
+  "used_n": 2589,
+  "census": "US Census Bureau, 2020 Census apportionment/resident population by region; age, sex and education calibration inherited from the WVS-7 US weight (W_WEIGHT)."
+ },
+ "calibration": {
+  "method": "Raking (IPF), weights trimmed to [0.2, 5] x mean",
+  "iterations": 5,
+  "design_effect": 1.562,
+  "effective_n": 1656,
+  "margins": {
+   "region": {
+    "Northeast": {
+     "target": 0.1738,
+     "sample": 0.1448,
+     "weighted": 0.1738
+    },
+    "Midwest": {
+     "target": 0.2081,
+     "sample": 0.265,
+     "weighted": 0.2081
+    },
+    "South": {
+     "target": 0.381,
+     "sample": 0.3457,
+     "weighted": 0.381
+    },
+    "West": {
+     "target": 0.2371,
+     "sample": 0.2445,
+     "weighted": 0.2371
+    }
+   }
+  }
+ },
+ "items": {
+  "Q1": {
+   "text": "How important is family in your life?",
+   "options": [
+    "Very important",
+    "Rather important",
+    "Not very important",
+    "Not at all important"
+   ],
+   "scale": [
+    1,
+    4
+   ],
+   "reverse": true
+  },
+  "Q2": {
+   "text": "How important are friends in your life?",
+   "options": [
+    "Very important",
+    "Rather important",
+    "Not very important",
+    "Not at all important"
+   ],
+   "scale": [
+    1,
+    4
+   ],
+   "reverse": true
+  },
+  "Q3": {
+   "text": "How important is leisure time in your life?",
+   "options": [
+    "Very important",
+    "Rather important",
+    "Not very important",
+    "Not at all important"
+   ],
+   "scale": [
+    1,
+    4
+   ],
+   "reverse": true
+  },
+  "Q5": {
+   "text": "How important is work in your life?",
+   "options": [
+    "Very important",
+    "Rather important",
+    "Not very important",
+    "Not at all important"
+   ],
+   "scale": [
+    1,
+    4
+   ],
+   "reverse": true
+  },
+  "Q6": {
+   "text": "How important is religion in your life?",
+   "options": [
+    "Very important",
+    "Rather important",
+    "Not very important",
+    "Not at all important"
+   ],
+   "scale": [
+    1,
+    4
+   ],
+   "reverse": true
+  },
+  "Q8": {
+   "text": "Is independence an important quality for children to learn?",
+   "options": [
+    "Mentioned",
+    "Not mentioned"
+   ],
+   "scale": [
+    1,
+    2
+   ],
+   "reverse": true
+  },
+  "Q11": {
+   "text": "Is imagination an important quality for children to learn?",
+   "options": [
+    "Mentioned",
+    "Not mentioned"
+   ],
+   "scale": [
+    1,
+    2
+   ],
+   "reverse": true
+  },
+  "Q13": {
+   "text": "Is thrift, saving money and things, an important quality for children to learn?",
+   "options": [
+    "Mentioned",
+    "Not mentioned"
+   ],
+   "scale": [
+    1,
+    2
+   ],
+   "reverse": true
+  },
+  "Q46": {
+   "text": "Taking all things together, how happy are you?",
+   "options": [
+    "Very happy",
+    "Rather happy",
+    "Not very happy",
+    "Not at all happy"
+   ],
+   "scale": [
+    1,
+    4
+   ],
+   "reverse": true
+  },
+  "Q47": {
+   "text": "All in all, how would you describe your state of health these days?",
+   "options": [
+    "Very good",
+    "Good",
+    "Fair",
+    "Poor",
+    "Very poor"
+   ],
+   "scale": [
+    1,
+    5
+   ],
+   "reverse": true
+  },
+  "Q48": {
+   "text": "How much freedom of choice and control do you feel you have over the way your life turns out? (1 none at all - 10 a great deal)",
+   "options": null,
+   "scale": [
+    1,
+    10
+   ],
+   "reverse": false
+  },
+  "Q49": {
+   "text": "All things considered, how satisfied are you with your life as a whole these days? (1 completely dissatisfied - 10 completely satisfied)",
+   "options": null,
+   "scale": [
+    1,
+    10
+   ],
+   "reverse": false
+  },
+  "Q50": {
+   "text": "How satisfied are you with the financial situation of your household? (1 completely dissatisfied - 10 completely satisfied)",
+   "options": null,
+   "scale": [
+    1,
+    10
+   ],
+   "reverse": false
+  },
+  "Q57": {
+   "text": "Generally speaking, would you say that most people can be trusted or that you need to be very careful in dealing with people?",
+   "options": [
+    "Most people can be trusted",
+    "Need to be very careful"
+   ],
+   "scale": [
+    1,
+    2
+   ],
+   "reverse": true
+  },
+  "Q66": {
+   "text": "How much confidence do you have in the press?",
+   "options": [
+    "A great deal",
+    "Quite a lot",
+    "Not very much",
+    "None at all"
+   ],
+   "scale": [
+    1,
+    4
+   ],
+   "reverse": true
+  },
+  "Q67": {
+   "text": "How much confidence do you have in television?",
+   "options": [
+    "A great deal",
+    "Quite a lot",
+    "Not very much",
+    "None at all"
+   ],
+   "scale": [
+    1,
+    4
+   ],
+   "reverse": true
+  },
+  "Q77": {
+   "text": "How much confidence do you have in major companies?",
+   "options": [
+    "A great deal",
+    "Quite a lot",
+    "Not very much",
+    "None at all"
+   ],
+   "scale": [
+    1,
+    4
+   ],
+   "reverse": true
+  },
+  "Q111": {
+   "text": "Which comes closer to your view: protecting the environment should be given priority, or economic growth and jobs should be the top priority?",
+   "options": [
+    "Protecting the environment",
+    "Economic growth and jobs"
+   ],
+   "scale": [
+    1,
+    2
+   ],
+   "reverse": true
+  },
+  "Q142": {
+   "text": "How much do you worry about losing your job or not finding a job?",
+   "options": [
+    "Very much",
+    "A good deal",
+    "Not much",
+    "Not at all"
+   ],
+   "scale": [
+    1,
+    4
+   ],
+   "reverse": true
+  },
+  "Q143": {
+   "text": "How much do you worry about not being able to give your children a good education?",
+   "options": [
+    "Very much",
+    "A good deal",
+    "Not much",
+    "Not at all"
+   ],
+   "scale": [
+    1,
+    4
+   ],
+   "reverse": true
+  },
+  "Q158": {
+   "text": "Science and technology are making our lives healthier, easier, and more comfortable. (1 completely disagree - 10 completely agree)",
+   "options": null,
+   "scale": [
+    1,
+    10
+   ],
+   "reverse": false
+  },
+  "Q159": {
+   "text": "Because of science and technology, there will be more opportunities for the next generation. (1 completely disagree - 10 completely agree)",
+   "options": null,
+   "scale": [
+    1,
+    10
+   ],
+   "reverse": false
+  },
+  "Q163": {
+   "text": "All things considered, is the world better off or worse off because of science and technology? (1 a lot worse off - 10 a lot better off)",
+   "options": null,
+   "scale": [
+    1,
+    10
+   ],
+   "reverse": false
+  },
+  "Q164": {
+   "text": "How important is God in your life? (1 not at all important - 10 very important)",
+   "options": null,
+   "scale": [
+    1,
+    10
+   ],
+   "reverse": false
+  },
+  "Q171": {
+   "text": "Apart from weddings and funerals, how often do you attend religious services?",
+   "options": [
+    "More than once a week",
+    "Once a week",
+    "Once a month",
+    "Only on special holy days",
+    "Once a year",
+    "Less often",
+    "Never"
+   ],
+   "scale": [
+    1,
+    7
+   ],
+   "reverse": true
+  },
+  "Q201": {
+   "text": "How often do you use a daily newspaper to learn what is going on?",
+   "options": [
+    "Daily",
+    "Weekly",
+    "Monthly",
+    "Less than monthly",
+    "Never"
+   ],
+   "scale": [
+    1,
+    5
+   ],
+   "reverse": true
+  },
+  "Q202": {
+   "text": "How often do you use TV news to learn what is going on?",
+   "options": [
+    "Daily",
+    "Weekly",
+    "Monthly",
+    "Less than monthly",
+    "Never"
+   ],
+   "scale": [
+    1,
+    5
+   ],
+   "reverse": true
+  },
+  "Q206": {
+   "text": "How often do you use the internet to learn what is going on?",
+   "options": [
+    "Daily",
+    "Weekly",
+    "Monthly",
+    "Less than monthly",
+    "Never"
+   ],
+   "scale": [
+    1,
+    5
+   ],
+   "reverse": true
+  },
+  "Q207": {
+   "text": "How often do you use social media (Facebook, Twitter, etc.) to learn what is going on?",
+   "options": [
+    "Daily",
+    "Weekly",
+    "Monthly",
+    "Less than monthly",
+    "Never"
+   ],
+   "scale": [
+    1,
+    5
+   ],
+   "reverse": true
+  },
+  "Q286": {
+   "text": "During the past year, did your family save money, just get by, spend some savings, or spend savings and borrow money?",
+   "options": [
+    "Saved money",
+    "Just got by",
+    "Spent some savings",
+    "Spent savings and borrowed money"
+   ],
+   "scale": [
+    1,
+    4
+   ],
+   "reverse": true
+  },
+  "Q287": {
+   "text": "Would you describe yourself as belonging to the upper, upper middle, lower middle, working or lower class?",
+   "options": [
+    "Upper class",
+    "Upper middle class",
+    "Lower middle class",
+    "Working class",
+    "Lower class"
+   ],
+   "scale": [
+    1,
+    5
+   ],
+   "reverse": true
+  },
+  "Q288": {
+   "text": "On a scale of incomes where 1 is the lowest group and 10 the highest in your country, which group is your household in?",
+   "options": null,
+   "scale": [
+    1,
+    10
+   ],
+   "reverse": false
+  }
+ },
+ "indices": {
+  "wellbeing": {
+   "label": "Wellbeing and health",
+   "items": [
+    "Q46",
+    "Q47",
+    "Q49"
+   ],
+   "note": "Self-rated happiness, health and life satisfaction",
+   "alpha": 0.724,
+   "flip": []
+  },
+  "financial_security": {
+   "label": "Financial security",
+   "items": [
+    "Q50",
+    "Q286",
+    "Q287",
+    "Q288"
+   ],
+   "note": "Household financial satisfaction, saving, class and income",
+   "alpha": 0.716,
+   "flip": []
+  },
+  "economic_anxiety": {
+   "label": "Economic anxiety",
+   "items": [
+    "Q142",
+    "Q143"
+   ],
+   "note": "Worry about jobs and children's education",
+   "alpha": 0.622,
+   "flip": []
+  },
+  "scepticism": {
+   "label": "Institutional scepticism",
+   "items": [
+    "Q57",
+    "Q66",
+    "Q67",
+    "Q77"
+   ],
+   "note": "Low interpersonal trust and low confidence in press, TV and major companies (proxy for ad/claim scepticism)",
+   "alpha": 0.515,
+   "flip": [
+    "Q57",
+    "Q66",
+    "Q67",
+    "Q77"
+   ]
+  },
+  "religiosity": {
+   "label": "Religiosity",
+   "items": [
+    "Q6",
+    "Q164",
+    "Q171"
+   ],
+   "note": "Importance of religion and God, attendance",
+   "alpha": 0.856,
+   "flip": []
+  },
+  "postmaterialism": {
+   "label": "Post-materialism",
+   "items": [
+    "Y001"
+   ],
+   "note": "Inglehart 12-item post-materialism index (0-5)",
+   "alpha": null,
+   "flip": []
+  },
+  "agency": {
+   "label": "Felt control",
+   "items": [
+    "Q48"
+   ],
+   "note": "Freedom of choice and control over one's life",
+   "alpha": null,
+   "flip": []
+  },
+  "science_optimism": {
+   "label": "Science optimism",
+   "items": [
+    "Q158",
+    "Q159",
+    "Q163"
+   ],
+   "note": "Belief that science and technology improve life",
+   "alpha": 0.784,
+   "flip": []
+  },
+  "digital": {
+   "label": "Digital media reliance",
+   "items": [
+    "Q206",
+    "Q207"
+   ],
+   "note": "Internet and social media as information sources",
+   "alpha": 0.517,
+   "flip": []
+  },
+  "leisure": {
+   "label": "Leisure orientation",
+   "items": [
+    "Q3",
+    "Q2"
+   ],
+   "note": "Importance of leisure and friends",
+   "alpha": 0.413,
+   "flip": []
+  },
+  "eco_priority": {
+   "label": "Environmental priority",
+   "items": [
+    "Q111"
+   ],
+   "note": "Environment over growth (binary)",
+   "alpha": null,
+   "flip": []
+  },
+  "thrift": {
+   "label": "Thrift",
+   "items": [
+    "Q13"
+   ],
+   "note": "Names thrift as a key value (binary)",
+   "alpha": null,
+   "flip": []
+  },
+  "independence": {
+   "label": "Values independence",
+   "items": [
+    "Q8",
+    "Q11"
+   ],
+   "note": "Names independence / imagination as key values",
+   "alpha": 0.039,
+   "flip": []
+  }
+ },
+ "features": [
+  "wellbeing",
+  "financial_security",
+  "economic_anxiety",
+  "scepticism",
+  "religiosity",
+  "postmaterialism",
+  "agency",
+  "science_optimism",
+  "digital",
+  "leisure"
+ ],
+ "traits": [
+  "eco_priority",
+  "thrift",
+  "independence"
+ ],
+ "standardisation": {
+  "wellbeing": {
+   "mean": 0.71158,
+   "sd": 0.17319
+  },
+  "financial_security": {
+   "mean": 0.55455,
+   "sd": 0.18907
+  },
+  "economic_anxiety": {
+   "mean": 0.36627,
+   "sd": 0.30407
+  },
+  "scepticism": {
+   "mean": 0.62569,
+   "sd": 0.20892
+  },
+  "religiosity": {
+   "mean": 0.56079,
+   "sd": 0.32496
+  },
+  "postmaterialism": {
+   "mean": 0.44308,
+   "sd": 0.26002
+  },
+  "agency": {
+   "mean": 0.748,
+   "sd": 0.22358
+  },
+  "science_optimism": {
+   "mean": 0.68959,
+   "sd": 0.21558
+  },
+  "digital": {
+   "mean": 0.72918,
+   "sd": 0.30399
+  },
+  "leisure": {
+   "mean": 0.77806,
+   "sd": 0.18219
+  }
+ },
+ "pca": {
+  "mean": [
+   1e-05,
+   -0.0,
+   -1e-05,
+   -1e-05,
+   -1e-05,
+   -0.0,
+   -2e-05,
+   1e-05,
+   0.0,
+   0.0
+  ],
+  "components": [
+   [
+    0.48842,
+    0.46908,
+    -0.31758,
+    -0.30774,
+    0.10365,
+    -0.03767,
+    0.4307,
+    0.27785,
+    -0.02105,
+    0.2656
+   ],
+   [
+    0.20683,
+    -0.02507,
+    0.06773,
+    0.34526,
+    0.55794,
+    -0.53458,
+    0.2204,
+    -0.40884,
+    -0.11141,
+    -0.08716
+   ],
+   [
+    0.11128,
+    -0.11285,
+    0.53328,
+    0.03774,
+    0.07377,
+    0.0028,
+    0.15481,
+    0.09034,
+    0.72272,
+    0.35941
+   ],
+   [
+    -0.19887,
+    -0.31684,
+    0.12901,
+    -0.05436,
+    -0.01169,
+    -0.3813,
+    -0.02815,
+    0.35465,
+    -0.44828,
+    0.60615
+   ],
+   [
+    0.0798,
+    -0.10099,
+    -0.01938,
+    0.52437,
+    -0.50047,
+    -0.21336,
+    0.42849,
+    0.3712,
+    0.02197,
+    -0.30037
+   ],
+   [
+    0.27552,
+    -0.01695,
+    0.1622,
+    0.36403,
+    -0.19032,
+    0.53454,
+    0.16877,
+    -0.38074,
+    -0.34703,
+    0.3862
+   ],
+   [
+    0.1366,
+    -0.15838,
+    0.58362,
+    -0.38181,
+    0.16415,
+    0.18274,
+    0.28283,
+    0.17511,
+    -0.34584,
+    -0.42339
+   ]
+  ],
+  "eigenvalues": [
+   2.2836,
+   1.4809,
+   1.1286,
+   0.9171,
+   0.8845,
+   0.8354,
+   0.7668
+  ],
+  "explained": [
+   0.2284,
+   0.1481,
+   0.1129,
+   0.0917,
+   0.0885,
+   0.0835,
+   0.0767,
+   0.0676,
+   0.0581,
+   0.0446
+  ],
+  "loadings": {
+   "wellbeing": [
+    0.738,
+    0.252,
+    0.118,
+    -0.19,
+    0.075,
+    0.252,
+    0.12
+   ],
+   "financial_security": [
+    0.709,
+    -0.031,
+    -0.12,
+    -0.303,
+    -0.095,
+    -0.015,
+    -0.139
+   ],
+   "economic_anxiety": [
+    -0.48,
+    0.082,
+    0.567,
+    0.124,
+    -0.018,
+    0.148,
+    0.511
+   ],
+   "scepticism": [
+    -0.465,
+    0.42,
+    0.04,
+    -0.052,
+    0.493,
+    0.333,
+    -0.334
+   ],
+   "religiosity": [
+    0.157,
+    0.679,
+    0.078,
+    -0.011,
+    -0.471,
+    -0.174,
+    0.144
+   ],
+   "postmaterialism": [
+    -0.057,
+    -0.651,
+    0.003,
+    -0.365,
+    -0.201,
+    0.489,
+    0.16
+   ],
+   "agency": [
+    0.651,
+    0.268,
+    0.164,
+    -0.027,
+    0.403,
+    0.154,
+    0.248
+   ],
+   "science_optimism": [
+    0.42,
+    -0.498,
+    0.096,
+    0.34,
+    0.349,
+    -0.348,
+    0.153
+   ],
+   "digital": [
+    -0.032,
+    -0.136,
+    0.768,
+    -0.429,
+    0.021,
+    -0.317,
+    -0.303
+   ],
+   "leisure": [
+    0.401,
+    -0.106,
+    0.382,
+    0.58,
+    -0.282,
+    0.353,
+    -0.371
+   ]
+  }
+ },
+ "segmentation": {
+  "method": "Gaussian mixture (full covariance) on weighted PCA scores; k = largest of 3-6 that is bootstrap-stable (ARI >= 0.70 over 5 resamples) with every segment >= 8% of the weighted market",
+  "k": 5,
+  "silhouette": 0.007,
+  "stability_ari": 0.746,
+  "trials": [
+   {
+    "k": 2,
+    "bic": 158510.9,
+    "min_share": 0.499,
+    "silhouette": 0.145,
+    "stability_ari": 0.821
+   },
+   {
+    "k": 3,
+    "bic": 153676.5,
+    "min_share": 0.233,
+    "silhouette": 0.041,
+    "stability_ari": 0.821
+   },
+   {
+    "k": 4,
+    "bic": 152906.4,
+    "min_share": 0.148,
+    "silhouette": 0.032,
+    "stability_ari": 0.792
+   },
+   {
+    "k": 5,
+    "bic": 152664.2,
+    "min_share": 0.101,
+    "silhouette": 0.007,
+    "stability_ari": 0.746
+   },
+   {
+    "k": 6,
+    "bic": 152445.4,
+    "min_share": 0.1,
+    "silhouette": -0.007,
+    "stability_ari": 0.688
+   },
+   {
+    "k": 7,
+    "bic": 152303.9,
+    "min_share": 0.042,
+    "silhouette": -0.02,
+    "stability_ari": 0.518
+   }
+  ],
+  "gmm": {
+   "weights": [
+    0.36704,
+    0.1839,
+    0.16782,
+    0.16995,
+    0.11129
+   ],
+   "means": [
+    [
+     -0.02825,
+     -0.07886,
+     0.71126,
+     -0.35066,
+     0.02313,
+     -0.28964,
+     -0.22791
+    ],
+    [
+     0.23788,
+     0.41625,
+     -0.48189,
+     0.55631,
+     -0.06358,
+     0.34092,
+     0.69636
+    ],
+    [
+     -1.3983,
+     0.00607,
+     -0.84723,
+     0.0541,
+     -0.15336,
+     0.27683,
+     0.06822
+    ],
+    [
+     0.72246,
+     0.57736,
+     0.05436,
+     0.33626,
+     -0.0764,
+     -0.26122,
+     -0.23556
+    ],
+    [
+     1.07735,
+     -1.45429,
+     -0.50745,
+     -0.2234,
+     0.34389,
+     0.39327,
+     -0.13933
+    ]
+   ],
+   "covariances": [
+    [
+     [
+      1.970247,
+      -0.014266,
+      0.004848,
+      -0.043654,
+      -0.042326,
+      0.006237,
+      -0.089015
+     ],
+     [
+      -0.014266,
+      1.311168,
+      0.090991,
+      -0.095934,
+      0.023869,
+      -0.046694,
+      -0.075039
+     ],
+     [
+      0.004848,
+      0.090991,
+      0.433242,
+      0.288934,
+      -0.012784,
+      0.237487,
+      0.217677
+     ],
+     [
+      -0.043654,
+      -0.095934,
+      0.288934,
+      0.608662,
+      -0.040526,
+      -0.076552,
+      -0.07734
+     ],
+     [
+      -0.042326,
+      0.023869,
+      -0.012784,
+      -0.040526,
+      0.86741,
+      0.052448,
+      0.041768
+     ],
+     [
+      0.006237,
+      -0.046694,
+      0.237487,
+      -0.076552,
+      0.052448,
+      0.704599,
+      -0.068917
+     ],
+     [
+      -0.089015,
+      -0.075039,
+      0.217677,
+      -0.07734,
+      0.041768,
+      -0.068917,
+      0.675286
+     ]
+    ],
+    [
+     [
+      1.921308,
+      0.209822,
+      -0.452152,
+      0.341068,
+      -0.191913,
+      -0.028684,
+      -0.019282
+     ],
+     [
+      0.209822,
+      1.18452,
+      -0.139569,
+      -0.063299,
+      -0.048905,
+      0.085708,
+      -0.330242
+     ],
+     [
+      -0.452152,
+      -0.139569,
+      1.505262,
+      -0.081828,
+      0.135131,
+      0.026535,
+      0.342715
+     ],
+     [
+      0.341068,
+      -0.063299,
+      -0.081828,
+      0.796096,
+      0.057015,
+      0.05754,
+      -0.037784
+     ],
+     [
+      -0.191913,
+      -0.048905,
+      0.135131,
+      0.057015,
+      0.597402,
+      0.007241,
+      -0.029682
+     ],
+     [
+      -0.028684,
+      0.085708,
+      0.026535,
+      0.05754,
+      0.007241,
+      0.668567,
+      -0.139223
+     ],
+     [
+      -0.019282,
+      -0.330242,
+      0.342715,
+      -0.037784,
+      -0.029682,
+      -0.139223,
+      0.544526
+     ]
+    ],
+    [
+     [
+      1.866954,
+      0.360522,
+      -0.064838,
+      -0.333631,
+      0.12792,
+      0.418306,
+      0.257988
+     ],
+     [
+      0.360522,
+      1.521732,
+      -0.154788,
+      -0.217125,
+      -0.019056,
+      0.247605,
+      0.374731
+     ],
+     [
+      -0.064838,
+      -0.154788,
+      1.061264,
+      0.160797,
+      -0.232244,
+      0.177532,
+      -0.077073
+     ],
+     [
+      -0.333631,
+      -0.217125,
+      0.160797,
+      1.470087,
+      -0.012054,
+      -0.032996,
+      -0.04814
+     ],
+     [
+      0.12792,
+      -0.019056,
+      -0.232244,
+      -0.012054,
+      1.219074,
+      -0.207561,
+      0.149933
+     ],
+     [
+      0.418306,
+      0.247605,
+      0.177532,
+      -0.032996,
+      -0.207561,
+      1.210171,
+      0.073413
+     ],
+     [
+      0.257988,
+      0.374731,
+      -0.077073,
+      -0.04814,
+      0.149933,
+      0.073413,
+      0.867439
+     ]
+    ],
+    [
+     [
+      1.434643,
+      -0.096492,
+      -0.198169,
+      -0.159158,
+      -0.288221,
+      -0.191966,
+      0.094955
+     ],
+     [
+      -0.096492,
+      0.52508,
+      -0.031518,
+      -0.162746,
+      0.147953,
+      0.075103,
+      -0.108134
+     ],
+     [
+      -0.198169,
+      -0.031518,
+      0.529093,
+      0.037714,
+      0.061988,
+      0.1361,
+      -0.068175
+     ],
+     [
+      -0.159158,
+      -0.162746,
+      0.037714,
+      0.591088,
+      0.142694,
+      -0.040576,
+      -0.073067
+     ],
+     [
+      -0.288221,
+      0.147953,
+      0.061988,
+      0.142694,
+      0.742399,
+      0.049763,
+      -0.101603
+     ],
+     [
+      -0.191966,
+      0.075103,
+      0.1361,
+      -0.040576,
+      0.049763,
+      0.433588,
+      -0.146273
+     ],
+     [
+      0.094955,
+      -0.108134,
+      -0.068175,
+      -0.073067,
+      -0.101603,
+      -0.146273,
+      0.500506
+     ]
+    ],
+    [
+     [
+      0.89214,
+      0.115726,
+      -0.103515,
+      0.093989,
+      -0.098818,
+      -0.029871,
+      0.097716
+     ],
+     [
+      0.115726,
+      0.965116,
+      -0.120649,
+      -0.0129,
+      0.301601,
+      0.00748,
+      -0.345429
+     ],
+     [
+      -0.103515,
+      -0.120649,
+      0.415979,
+      -0.011476,
+      -0.020278,
+      0.102042,
+      -0.138051
+     ],
+     [
+      0.093989,
+      -0.0129,
+      -0.011476,
+      0.44778,
+      0.040113,
+      -0.033114,
+      -0.192881
+     ],
+     [
+      -0.098818,
+      0.301601,
+      -0.020278,
+      0.040113,
+      0.867247,
+      0.024886,
+      -0.175218
+     ],
+     [
+      -0.029871,
+      0.00748,
+      0.102042,
+      -0.033114,
+      0.024886,
+      0.706771,
+      -0.218506
+     ],
+     [
+      0.097716,
+      -0.345429,
+      -0.138051,
+      -0.192881,
+      -0.175218,
+      -0.218506,
+      0.774635
+     ]
+    ]
+   ]
+  }
+ },
+ "segments": [
+  {
+   "id": "USA-S1",
+   "share": 0.4122,
+   "n_respondents": 1135,
+   "descriptor": "high digital media reliance",
+   "index_z": {
+    "wellbeing": 0.013,
+    "financial_security": 0.007,
+    "economic_anxiety": 0.16,
+    "scepticism": 0.021,
+    "religiosity": 0.021,
+    "postmaterialism": -0.008,
+    "agency": 0.024,
+    "science_optimism": 0.034,
+    "digital": 0.873,
+    "leisure": 0.031
+   },
+   "index_mean": {
+    "wellbeing": 0.714,
+    "financial_security": 0.556,
+    "economic_anxiety": 0.415,
+    "scepticism": 0.63,
+    "religiosity": 0.568,
+    "postmaterialism": 0.441,
+    "agency": 0.753,
+    "science_optimism": 0.697,
+    "digital": 0.994,
+    "leisure": 0.784
+   },
+   "traits": {
+    "eco_priority": 0.585,
+    "thrift": 0.267,
+    "independence": 0.449
+   },
+   "demographics": {
+    "age_band": {
+     "18-29": 0.236,
+     "30-44": 0.313,
+     "45-59": 0.255,
+     "60+": 0.196
+    },
+    "sex": {
+     "female": 0.565,
+     "male": 0.435
+    },
+    "urban": {
+     "rural": 0.137,
+     "urban": 0.863
+    },
+    "education": {
+     "higher": 0.43,
+     "lower": 0.026,
+     "middle": 0.543
+    },
+    "income": {
+     "high": 0.219,
+     "low": 0.19,
+     "middle": 0.591
+    },
+    "region": {
+     "Midwest": 0.235,
+     "Northeast": 0.164,
+     "South": 0.371,
+     "West": 0.23
+    },
+    "employment": {
+     "full-time": 0.472,
+     "homemaker": 0.085,
+     "other": 0.041,
+     "part-time": 0.11,
+     "retired": 0.143,
+     "self-employed": 0.051,
+     "student": 0.014,
+     "unemployed": 0.085
+    }
+   },
+   "mean_posterior": 0.88,
+   "name": "Digital Mainstream",
+   "summary": "The largest group: average on most values but heavily reliant on the internet and social media for information; slightly more female and younger."
+  },
+  {
+   "id": "USA-S2",
+   "share": 0.1671,
+   "n_respondents": 402,
+   "descriptor": "low digital media reliance, high felt control, high religiosity",
+   "index_z": {
+    "wellbeing": 0.276,
+    "financial_security": -0.134,
+    "economic_anxiety": 0.263,
+    "scepticism": -0.181,
+    "religiosity": 0.327,
+    "postmaterialism": -0.182,
+    "agency": 0.367,
+    "science_optimism": 0.032,
+    "digital": -1.075,
+    "leisure": 0.104
+   },
+   "index_mean": {
+    "wellbeing": 0.759,
+    "financial_security": 0.529,
+    "economic_anxiety": 0.446,
+    "scepticism": 0.588,
+    "religiosity": 0.667,
+    "postmaterialism": 0.396,
+    "agency": 0.83,
+    "science_optimism": 0.696,
+    "digital": 0.403,
+    "leisure": 0.797
+   },
+   "traits": {
+    "eco_priority": 0.53,
+    "thrift": 0.291,
+    "independence": 0.391
+   },
+   "demographics": {
+    "age_band": {
+     "18-29": 0.142,
+     "30-44": 0.208,
+     "45-59": 0.268,
+     "60+": 0.382
+    },
+    "sex": {
+     "female": 0.516,
+     "male": 0.484
+    },
+    "urban": {
+     "rural": 0.126,
+     "urban": 0.874
+    },
+    "education": {
+     "higher": 0.407,
+     "lower": 0.033,
+     "middle": 0.56
+    },
+    "income": {
+     "high": 0.195,
+     "low": 0.223,
+     "middle": 0.583
+    },
+    "region": {
+     "Midwest": 0.148,
+     "Northeast": 0.218,
+     "South": 0.382,
+     "West": 0.253
+    },
+    "employment": {
+     "full-time": 0.406,
+     "homemaker": 0.076,
+     "other": 0.021,
+     "part-time": 0.111,
+     "retired": 0.261,
+     "self-employed": 0.044,
+     "student": 0.005,
+     "unemployed": 0.077
+    }
+   },
+   "mean_posterior": 0.752,
+   "name": "Offline Contented Believers",
+   "summary": "Older, religious and satisfied, feel in control of their lives, and get very little of their information online."
+  },
+  {
+   "id": "USA-S3",
+   "share": 0.1625,
+   "n_respondents": 397,
+   "descriptor": "low felt control, low digital media reliance, low wellbeing and health",
+   "index_z": {
+    "wellbeing": -0.788,
+    "financial_security": -0.515,
+    "economic_anxiety": 0.156,
+    "scepticism": 0.461,
+    "religiosity": -0.189,
+    "postmaterialism": 0.283,
+    "agency": -0.85,
+    "science_optimism": -0.691,
+    "digital": -0.833,
+    "leisure": -0.609
+   },
+   "index_mean": {
+    "wellbeing": 0.575,
+    "financial_security": 0.457,
+    "economic_anxiety": 0.414,
+    "scepticism": 0.722,
+    "religiosity": 0.5,
+    "postmaterialism": 0.517,
+    "agency": 0.558,
+    "science_optimism": 0.541,
+    "digital": 0.476,
+    "leisure": 0.667
+   },
+   "traits": {
+    "eco_priority": 0.557,
+    "thrift": 0.227,
+    "independence": 0.409
+   },
+   "demographics": {
+    "age_band": {
+     "18-29": 0.295,
+     "30-44": 0.215,
+     "45-59": 0.291,
+     "60+": 0.199
+    },
+    "sex": {
+     "female": 0.49,
+     "male": 0.51
+    },
+    "urban": {
+     "rural": 0.089,
+     "urban": 0.911
+    },
+    "education": {
+     "higher": 0.301,
+     "lower": 0.065,
+     "middle": 0.634
+    },
+    "income": {
+     "high": 0.12,
+     "low": 0.392,
+     "middle": 0.488
+    },
+    "region": {
+     "Midwest": 0.191,
+     "Northeast": 0.169,
+     "South": 0.427,
+     "West": 0.212
+    },
+    "employment": {
+     "full-time": 0.416,
+     "homemaker": 0.058,
+     "other": 0.072,
+     "part-time": 0.126,
+     "retired": 0.12,
+     "self-employed": 0.076,
+     "student": 0.005,
+     "unemployed": 0.126
+    }
+   },
+   "mean_posterior": 0.784,
+   "name": "Strained Sceptics",
+   "summary": "Low wellbeing, low financial security and low felt control; the most distrustful of companies and media, and pessimistic about science."
+  },
+  {
+   "id": "USA-S4",
+   "share": 0.157,
+   "n_respondents": 378,
+   "descriptor": "low post-materialism, high religiosity, low economic anxiety",
+   "index_z": {
+    "wellbeing": 0.271,
+    "financial_security": 0.2,
+    "economic_anxiety": -0.374,
+    "scepticism": -0.073,
+    "religiosity": 0.477,
+    "postmaterialism": -0.652,
+    "agency": 0.283,
+    "science_optimism": 0.145,
+    "digital": -0.104,
+    "leisure": 0.326
+   },
+   "index_mean": {
+    "wellbeing": 0.759,
+    "financial_security": 0.592,
+    "economic_anxiety": 0.253,
+    "scepticism": 0.611,
+    "religiosity": 0.716,
+    "postmaterialism": 0.274,
+    "agency": 0.811,
+    "science_optimism": 0.721,
+    "digital": 0.698,
+    "leisure": 0.838
+   },
+   "traits": {
+    "eco_priority": 0.431,
+    "thrift": 0.308,
+    "independence": 0.349
+   },
+   "demographics": {
+    "age_band": {
+     "18-29": 0.158,
+     "30-44": 0.178,
+     "45-59": 0.31,
+     "60+": 0.355
+    },
+    "sex": {
+     "female": 0.528,
+     "male": 0.472
+    },
+    "urban": {
+     "rural": 0.077,
+     "urban": 0.923
+    },
+    "education": {
+     "higher": 0.454,
+     "lower": 0.019,
+     "middle": 0.527
+    },
+    "income": {
+     "high": 0.244,
+     "low": 0.14,
+     "middle": 0.616
+    },
+    "region": {
+     "Midwest": 0.228,
+     "Northeast": 0.137,
+     "South": 0.399,
+     "West": 0.236
+    },
+    "employment": {
+     "full-time": 0.456,
+     "homemaker": 0.078,
+     "other": 0.043,
+     "part-time": 0.089,
+     "retired": 0.246,
+     "self-employed": 0.048,
+     "unemployed": 0.04
+    }
+   },
+   "mean_posterior": 0.772,
+   "name": "Secure Traditionalists",
+   "summary": "Older, religious, financially comfortable and unworried; materialist priorities and a strong leisure and family orientation."
+  },
+  {
+   "id": "USA-S5",
+   "share": 0.1013,
+   "n_respondents": 277,
+   "descriptor": "low religiosity, high post-materialism, low economic anxiety",
+   "index_z": {
+    "wellbeing": 0.336,
+    "financial_security": 0.708,
+    "economic_anxiety": -0.754,
+    "scepticism": -0.417,
+    "religiosity": -1.06,
+    "postmaterialism": 0.888,
+    "agency": 0.221,
+    "science_optimism": 0.692,
+    "digital": -0.28,
+    "leisure": 0.173
+   },
+   "index_mean": {
+    "wellbeing": 0.77,
+    "financial_security": 0.688,
+    "economic_anxiety": 0.137,
+    "scepticism": 0.539,
+    "religiosity": 0.216,
+    "postmaterialism": 0.674,
+    "agency": 0.797,
+    "science_optimism": 0.839,
+    "digital": 0.644,
+    "leisure": 0.81
+   },
+   "traits": {
+    "eco_priority": 0.789,
+    "thrift": 0.276,
+    "independence": 0.553
+   },
+   "demographics": {
+    "age_band": {
+     "18-29": 0.194,
+     "30-44": 0.18,
+     "45-59": 0.259,
+     "60+": 0.366
+    },
+    "sex": {
+     "female": 0.304,
+     "male": 0.696
+    },
+    "urban": {
+     "rural": 0.109,
+     "urban": 0.891
+    },
+    "education": {
+     "higher": 0.671,
+     "lower": 0.008,
+     "middle": 0.321
+    },
+    "income": {
+     "high": 0.451,
+     "low": 0.078,
+     "middle": 0.471
+    },
+    "region": {
+     "Midwest": 0.195,
+     "Northeast": 0.206,
+     "South": 0.316,
+     "West": 0.282
+    },
+    "employment": {
+     "full-time": 0.401,
+     "homemaker": 0.068,
+     "other": 0.027,
+     "part-time": 0.069,
+     "retired": 0.302,
+     "self-employed": 0.077,
+     "student": 0.015,
+     "unemployed": 0.042
+    }
+   },
+   "mean_posterior": 0.844,
+   "name": "Affluent Secular Progressives",
+   "summary": "Highest income and education, mostly male; secular, post-materialist, pro-science and the most pro-environment."
+  }
+ ]
+}

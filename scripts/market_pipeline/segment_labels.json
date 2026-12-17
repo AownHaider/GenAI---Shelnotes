@@ -1,0 +1,11 @@
+{
+  "_note": "Human-readable names for data-derived segments. Segments are ordered by weighted size with a fixed seed, so ids are stable across rebuilds; re-check these names if the pipeline or data change.",
+  "PAK-S1": {"name": "Connected Devout Strivers", "summary": "Younger, more male and more urban than average; the most online segment, highly religious, and worried about jobs and children's schooling while feeling less in control."},
+  "PAK-S2": {"name": "Settled Pragmatists", "summary": "More female and Sindh-heavy; the least economically anxious and least religious-practising segment, leaning post-materialist, wary of institutions and unimpressed by science claims."},
+  "PAK-S3": {"name": "Hopeful Offline Households", "summary": "Rural, lower-income and lower-education; rarely online, yet the happiest and most in control, strongly optimistic about science, but anxious about jobs and education costs."},
+  "USA-S1": {"name": "Digital Mainstream", "summary": "The largest group: average on most values but heavily reliant on the internet and social media for information; slightly more female and younger."},
+  "USA-S2": {"name": "Offline Contented Believers", "summary": "Older, religious and satisfied, feel in control of their lives, and get very little of their information online."},
+  "USA-S3": {"name": "Strained Sceptics", "summary": "Low wellbeing, low financial security and low felt control; the most distrustful of companies and media, and pessimistic about science."},
+  "USA-S4": {"name": "Secure Traditionalists", "summary": "Older, religious, financially comfortable and unworried; materialist priorities and a strong leisure and family orientation."},
+  "USA-S5": {"name": "Affluent Secular Progressives", "summary": "Highest income and education, mostly male; secular, post-materialist, pro-science and the most pro-environment."}
+}

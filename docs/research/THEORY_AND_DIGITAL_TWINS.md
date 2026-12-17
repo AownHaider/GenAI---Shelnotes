@@ -75,7 +75,7 @@ Maier et al. 2025, arXiv 2510.08338 ([code](https://github.com/pymc-labs/semanti
   - N_REGION_ISO region, H_URBRURAL urban/rural
   - W_WEIGHT design weight
 - **Psychographic proxies (all weak; none is the validated scale):**
-  - Q48 subjective health
+  - Q47 subjective health (Q48 is freedom of choice and control, used as "felt control")
   - Q50 financial satisfaction, thrift
   - Q57 generalised trust, confidence in companies, press and TV
   - Y001/Y002 post-materialism
