@@ -8,6 +8,7 @@ import { getAgents, getMarket, computeIndices, type MarketCode } from "./markets
 import { COL, StudyError, type StudyDoc } from "./service";
 import { store } from "./store";
 import { CONSTRUCTS } from "./ssr";
+import { CATEGORIES } from "./categories";
 import { runCompare, runShopper } from "./runner";
 import { SCREENER_ITEMS, type CompactScored, type HumanRec } from "./pipeline";
 
@@ -30,6 +31,7 @@ export async function publicStudyInfo(id: string) {
     regions: [...new Set(getAgents(doc.config.market).map(a => a.region).filter(Boolean))].sort(),
     region_label: locale(doc.config.market).region_label, education_labels: locale(doc.config.market).edu_short,
     screener: SCREENER_ITEMS.map(code => ({ code, ...m.items[code] })),
+    benefits: { category: CATEGORIES[doc.config.category as keyof typeof CATEGORIES]?.label ?? doc.config.category, items: CATEGORIES[doc.config.category as keyof typeof CATEGORIES]?.benefits ?? [] },
     constructs: { purchase_intent: CONSTRUCTS.purchase_intent.question, appeal: CONSTRUCTS.appeal.question },
   };
 }
@@ -43,7 +45,9 @@ export async function submitHuman(id: string, body: Record<string, unknown>) {
   const existing = await db.list(`${COL}/${id}/humans`, undefined, 1000);
   if (existing.length >= 300) throw new StudyError("This study has reached its response limit.", 429);
   const agents = new Map(getAgents(doc.config.market).map(a => [a.id, a]));
+  const ns = (await db.get<{ results: { need_states?: { benefits?: string[]; states: { id: number; name: string; centre?: number[] }[] } | null } }>(`${COL}/${id}/results`, "latest"))?.results.need_states;
   const { record, reply } = await runShopper({
+    need_states: ns?.benefits && ns.states.every(s => s.centre) ? { benefits: ns.benefits, states: ns.states.map(s => ({ id: s.id, name: s.name, centre: s.centre! })) } : null,
     market: getMarket(doc.config.market), intended_message: doc.config.intended_message, claims: doc.config.claims,
     design_ids: doc.config.designs.map(d => d.id),
     plan: doc.plan.filter(p => agents.has(p.agent_id)).map(p => ({ agent: agents.get(p.agent_id)!, design_id: p.design_id })),
@@ -64,8 +68,10 @@ async function readHumans(id: string) {
 export async function humanComparison(doc: StudyDoc) {
   const db = await store();
   const humans = await readHumans(doc.id);
-  const res = await db.get<{ scored: CompactScored[] }>(`${COL}/${doc.id}/results`, "latest");
-  return runCompare({ market: getMarket(doc.config.market as MarketCode), humans: humans as HumanRec[], scored: res?.scored ?? [] });
+  const res = await db.get<{ scored: CompactScored[]; results: { need_states?: { states: { id: number; name: string; share: number; agent_ids?: string[] }[] } | null } }>(`${COL}/${doc.id}/results`, "latest");
+  const ns = res?.results?.need_states;
+  return runCompare({ market: getMarket(doc.config.market as MarketCode), humans: humans as HumanRec[], scored: res?.scored ?? [],
+    need_states: ns ? { states: ns.states.map(s => ({ id: s.id, name: s.name, share: s.share, agent_ids: s.agent_ids })) } : null });
 }
 
 

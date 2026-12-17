@@ -135,7 +135,7 @@ Bootstrap 95% confidence intervals (1,000 resamples), Wilson intervals for propo
 ### 7.6 After the study
 
 - **Ask your market:** follow-up questions to the same consumers, who remember their own interview; answers come with stances and a summary.
-- **Real shoppers:** a public link where real people answer 12 background survey questions (the ones that best place someone in a segment; each has a Not applicable choice), then a shorter set of the same questions after a timed 5-second look at the pack. They are placed into value segments, paired with their nearest synthetic twin, and per-segment gaps are calibrated with empirical-Bayes shrinkage. The report shows coverage by segment, calibrated market estimates and how closely synthetic answers match real ones.
+- **Real shoppers:** a public link where real people answer 12 background survey questions (the ones that best place someone in a segment; each has a Not applicable choice), then a shorter set of the same questions after a timed 5-second look at the pack. They also rate what matters to them in the category (the same benefit list the synthetic consumers rate), which places them in the study's need-states as well. They are placed into value segments, paired with their nearest synthetic twin, and per-segment gaps are calibrated with empirical-Bayes shrinkage. The report shows coverage by segment, calibrated market estimates and how closely synthetic answers match real ones.
 
 ## 8. Validation
 

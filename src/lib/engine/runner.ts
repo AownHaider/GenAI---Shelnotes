@@ -123,7 +123,7 @@ export async function runShopper(input: ShopperInput): Promise<ShopperOut> {
   return { ...(await scoreShopper(input, usage)), usage };
 }
 
-export async function runCompare(input: { market: MarketPack; humans: HumanRec[]; scored: CompactScored[] }): Promise<ReturnType<typeof compareHumans>> {
+export async function runCompare(input: Parameters<typeof compareHumans>[0]): Promise<ReturnType<typeof compareHumans>> {
   if (n8nBase()) return viaN8n("compare", input, 60_000);
   return compareHumans(input);
 }

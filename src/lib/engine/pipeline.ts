@@ -244,6 +244,19 @@ export interface ShopperInput {
   market: MarketPack; intended_message: string; claims: { id: string; text: string }[]; design_ids: string[];
   plan: { agent: Agent; design_id: string }[];
   body: Record<string, unknown>;
+  /** The study's need-states, when it has them: real shoppers are matched to the nearest one. */
+  need_states?: { benefits: string[]; states: { id: number; name: string; centre: number[] }[] } | null;
+}
+
+/** Same rescaling as the study's need-states: each person relative to their own average rating. */
+export function matchNeedState(ns: ShopperInput["need_states"], ratings: Record<string, unknown>) {
+  if (!ns?.states?.length) return null;
+  const v = ns.benefits.map(b => clamp5(ratings[b]));
+  if (v.some(x => x === null)) return null;
+  const m = mean(v as number[]), s = Math.sqrt(mean((v as number[]).map(x => (x - m) ** 2)));
+  if (!s) return null; // every benefit rated the same: no priorities to match on
+  const z = (v as number[]).map(x => (x - m) / s);
+  return ns.states.map(st => ({ id: st.id, name: st.name, d: Math.hypot(...st.centre.map((c, i) => c - z[i])) })).sort((a, b) => a.d - b.d)[0];
 }
 
 const txt = (v: unknown, max = 500) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -264,7 +277,9 @@ export async function scoreShopper(input: ShopperInput, usage: Usage) {
   // "Not applicable" answers arrive as null; at least half must be real answers to place the shopper.
   if (answered < askable.length * 0.5) throw new StepError("Please answer the background questions.");
   const design_id = typeof body.design_id === "string" && input.design_ids.includes(body.design_id) ? body.design_id : input.design_ids[0];
-  const demo = obj(body.demographics), unaided = obj(body.unaided), stated = obj(body.stated);
+  const demo = obj(body.demographics), unaided = obj(body.unaided), stated = obj(body.stated), benefitsIn = obj(body.benefits);
+  const benefit_importance = Object.fromEntries(Object.entries(benefitsIn).map(([k, v]) => [k.slice(0, 40), clamp5(v)]).filter(([, v]) => v !== null).slice(0, 20));
+  const ns = matchNeedState(input.need_states, benefit_importance);
   const claimsIn = Array.isArray(body.claims) ? body.claims as Record<string, unknown>[] : [];
   const cls = classifyPack(m, answers);
   const texts: Record<string, string> = {
@@ -294,10 +309,11 @@ export async function scoreShopper(input: ShopperInput, usage: Usage) {
       unaided: { first_noticed: txt(unaided.first_noticed), recall: txt(unaided.recall), main_message: main, ...texts, likes: txt(unaided.likes), dislikes: txt(unaided.dislikes) },
       claims: input.claims.map(c => { const x = claimsIn.find(y => y.claim_id === c.id) ?? {}; return { claim_id: c.id, noticed: ["yes", "no", "unsure"].includes(String(x.noticed)) ? x.noticed : "unsure", understood_as: txt(x.understood_as), belief_text: txt(x.belief_text) }; }),
       stated: { purchase_intent: clamp5(stated.purchase_intent), appeal: clamp5(stated.appeal) },
+      benefit_importance, need_state: ns?.id ?? null,
       ssr, message_match: Math.round(cosine(mv, iv) * 1000) / 1000,
       twin_id: twin?.id ?? null, exposure_ms: Number(body.exposure_ms) || null,
     },
-    reply: { thanks: true, segment: { name: seg?.name, summary: seg?.summary, probability: Math.round(cls.posterior[cls.segment] * 100) } },
+    reply: { thanks: true, segment: { name: seg?.name, summary: seg?.summary, probability: Math.round(cls.posterior[cls.segment] * 100) }, need_state: ns ? { name: ns.name } : null },
   };
 }
 
@@ -307,6 +323,7 @@ export async function scoreShopper(input: ShopperInput, usage: Usage) {
 export interface HumanRec {
   design_id: string; segment: number; posterior: number[]; ssr: Record<string, { mean: number; top2: number }>; message_match: number;
   stated: { purchase_intent: number | null; appeal: number | null }; twin_id: string | null; unaided: Record<string, string>;
+  need_state?: number | null;
 }
 export interface CompactScored { a: string; d: string; s: number; mm: number; k: Record<string, [number, number]> }
 
@@ -317,7 +334,7 @@ function pearson(a: number[], b: number[]) {
   return sa && sb ? Math.round((s / Math.sqrt(sa * sb)) * 1000) / 1000 : null;
 }
 
-export function compareHumans(input: { market: MarketPack; humans: HumanRec[]; scored: CompactScored[] }) {
+export function compareHumans(input: { market: MarketPack; humans: HumanRec[]; scored: CompactScored[]; need_states?: { states: { id: number; name: string; share: number; agent_ids?: string[] }[] } | null }) {
   const { market: m, humans } = input;
   const scored = input.scored ?? [];
   const metrics = ["purchase_intent", "appeal", "clarity", "value", "believability"] as const;
@@ -350,6 +367,26 @@ export function compareHumans(input: { market: MarketPack; humans: HumanRec[]; s
     fidelity: { purchase_intent_jsd: humanPI.length >= 5 ? jsd(bins(humanPI), bins(agentPI)) : null, human_n: humanPI.length },
     ssr_validity: { pearson_r: corr, n: pairs.length },
     twins,
+    need_states: needStateCompare(input.need_states, humans, scored),
+  };
+}
+
+/** Real shoppers against synthetic consumers, need-state by need-state. */
+function needStateCompare(ns: { states: { id: number; name: string; share: number; agent_ids?: string[] }[] } | null | undefined, humans: HumanRec[], scored: CompactScored[]) {
+  if (!ns?.states?.length || !ns.states.some(s => s.agent_ids?.length)) return null;
+  const placed = humans.filter(h => h.need_state !== null && h.need_state !== undefined);
+  const r2 = (x: number) => (Number.isFinite(x) ? Math.round(x * 100) / 100 : null);
+  return {
+    placed: placed.length, unplaced: humans.length - placed.length,
+    states: ns.states.map(s => {
+      const ids = new Set(s.agent_ids ?? []);
+      const hs = placed.filter(h => h.need_state === s.id);
+      return {
+        id: s.id, name: s.name, synthetic_share: s.share, humans: hs.length, human_share: placed.length ? Math.round((hs.length / placed.length) * 1000) / 1000 : null,
+        synthetic_pi: r2(mean(scored.filter(r => ids.has(r.a) && r.k.purchase_intent).map(r => r.k.purchase_intent[0]))),
+        human_pi: hs.length ? r2(mean(hs.filter(h => h.ssr.purchase_intent).map(h => h.ssr.purchase_intent.mean))) : null,
+      };
+    }),
   };
 }
 

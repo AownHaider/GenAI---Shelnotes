@@ -114,6 +114,7 @@ function needStates(cfg: StudyConfig, market: MarketPack, agents: Map<string, Ag
     return {
       id: j, name: `${top[0]} & ${top[1].toLowerCase()} seekers`, share: Math.round((idx.length / rows.length) * 1000) / 1000, n: idx.length,
       agent_ids: [...new Set(idx.map(i => rows[i].agent_id))], // lets "Ask your market" question one need-state
+      centre: c.map(v => Math.round(v * 1000) / 1000), // in rescaled (ipsatized) units: real shoppers are matched to the nearest
       cares_most: top, cares_least: low,
       profile: ben.map((b, bi) => ({ id: b.id, label: b.label, mean: Math.round(mean(idx.map(i => raw[i][bi])) * 100) / 100 })),
       purchase_intent: sc.length ? Math.round(mean(sc.map(s => s.ssr.purchase_intent.mean)) * 100) / 100 : null,
@@ -123,7 +124,7 @@ function needStates(cfg: StudyConfig, market: MarketPack, agents: Map<string, Ag
       value_segments: market.segments.map((_, si) => Math.round((idx.filter(i => agents.get(rows[i].agent_id)?.segment === si).length / (idx.length || 1)) * 1000) / 1000),
     };
   }).sort((a, b) => b.share - a.share);
-  return { k: pick.k, silhouette: Math.round(pick.sil * 1000) / 1000, n: rows.length, states };
+  return { k: pick.k, silhouette: Math.round(pick.sil * 1000) / 1000, n: rows.length, benefits: ben.map(b => b.id), states };
 }
 
 function kpis(rows: ScoredResponse[], seed: number) {

@@ -3,7 +3,7 @@ import { esc, $, $$, blob } from './core.js';
 
 const id = location.pathname.split('/').filter(Boolean).pop();
 const main = $('#main');
-const A = { demographics: {}, screener: {}, unaided: {}, claims: [], stated: {} };
+const A = { demographics: {}, screener: {}, unaided: {}, claims: [], stated: {}, benefits: {} };
 let info, step = 0;
 const page = html => { main.innerHTML = `<section class="st-page" style="max-width:680px">${html}</section>`; window.scrollTo(0, 0); };
 
@@ -12,7 +12,7 @@ async function start() {
   catch (e) { return page(`<div class="st-empty"><h2>This survey isn't available</h2><p>${esc(e.message)}</p></div>`); }
   next();
 }
-const steps = [intro, demographics, screener, ready, unaided, stated, claims, submit];
+const steps = [intro, demographics, screener, ready, unaided, stated, benefits, claims, submit];
 function next() { steps[step++](); }
 
 function intro() {
@@ -91,6 +91,21 @@ function stated() {
   $('#go').onclick = () => { main.onclick = null; next(); };
 }
 
+function benefits() {
+  const b = info.benefits?.items || [];
+  if (!b.length) return next();
+  page(`<h2 class="st-h2" style="margin:12px 0 6px">What matters to you</h2><p class="note" style="margin-bottom:16px">When you buy ${esc((info.benefits.category || 'this kind of product').toLowerCase())}, how important is each of these? 1 = not at all, 5 = extremely.</p>
+    ${b.map(x => `<div class="card" style="margin-bottom:10px;padding:14px 16px"><div style="font-size:14px;font-weight:500;margin-bottom:8px">${esc(x.label)}</div>
+      <div class="chips">${[1, 2, 3, 4, 5].map(v => `<button class="chip" data-bn="${x.id}" data-v="${v}">${v}</button>`).join('')}</div></div>`).join('')}
+    <p class="err" id="err"></p><button class="button dark" id="go">Continue</button>`);
+  main.onclick = e => { const c = e.target.closest('[data-bn]'); if (!c) return; A.benefits[c.dataset.bn] = Number(c.dataset.v); $$(`[data-bn="${c.dataset.bn}"]`).forEach(x => x.setAttribute('aria-pressed', String(x === c))); };
+  $('#go').onclick = () => {
+    const n = Object.keys(A.benefits).length;
+    if (n < b.length) { $('#err').textContent = `Please rate every item (${n} of ${b.length} so far).`; return; }
+    main.onclick = null; next();
+  };
+}
+
 function claims() {
   page(`<h2 class="st-h2" style="margin:12px 0 6px">The brand's claims</h2><p class="note" style="margin-bottom:16px">The brand says the pack communicates these. Be honest: it's fine if you didn't notice them.</p>
     ${info.claims.map(c => `<div class="card" style="margin-bottom:12px;padding:16px"><b>“${esc(c.text)}”</b>
@@ -111,7 +126,7 @@ async function submit() {
     const out = await r.json();
     if (!r.ok) throw new Error(out.error || 'Could not submit.');
     page(`<div class="st-hero" style="text-align:left">${blob(0, 70)}<h1 class="st-h1" style="font-size:40px">Thank you!</h1>
-      <p class="lede">Based on your answers, the group of shoppers you're closest to is <b>${esc(out.segment.name)}</b> (${out.segment.probability}% match).</p><p class="note" style="margin-top:10px">${esc(out.segment.summary || '')}</p></div>`);
+      <p class="lede">Based on your answers, the group of shoppers you're closest to is <b>${esc(out.segment.name)}</b> (${out.segment.probability}% match).</p><p class="note" style="margin-top:10px">${esc(out.segment.summary || '')}</p>${out.need_state ? `<p class="lede" style="margin-top:14px">For this kind of product, you shop most like the <b>${esc(out.need_state.name)}</b>.</p>` : ''}</div>`);
   } catch (e) { page(`<div class="st-empty"><h2>Something went wrong</h2><p>${esc(e.message)}</p></div>`); }
 }
 

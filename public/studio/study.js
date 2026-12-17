@@ -244,6 +244,15 @@ async function bindAsk(st) {
   };
 }
 
+function needStateCard(h) {
+  const ns = h.need_states;
+  if (!ns) return `<div class="card section"><h3 class="st-h3">Real shoppers by need-state</h3><p class="note">This study was run before real shoppers could be matched to need-states. Run it again to see this comparison.</p></div>`;
+  return `<div class="card section"><h3 class="st-h3">Real shoppers by need-state</h3>
+    <p class="note">Each shopper rates what matters to them in the category, the same list the synthetic consumers rated, and is matched to the closest need-state. ${ns.unplaced ? `${ns.unplaced} shopper${ns.unplaced === 1 ? ' was' : 's were'} not matched (answered before this was added, or rated everything the same).` : ''}</p>
+    <table class="tbl" style="margin-top:10px"><tr><th>Need-state</th><th class="num">Share of synthetic consumers</th><th class="num">Real shoppers</th><th class="num">Share of real shoppers</th><th class="num">Purchase intent, synthetic</th><th class="num">Purchase intent, real</th></tr>
+    ${ns.states.map(s => `<tr><td>${esc(s.name)}</td><td class="num">${pct(s.synthetic_share)}</td><td class="num">${s.humans}</td><td class="num">${s.human_share == null ? '–' : pct(s.human_share)}</td><td class="num">${num(s.synthetic_pi, 2)}</td><td class="num">${s.human_pi == null ? '–' : num(s.human_pi, 2)}</td></tr>`).join('')}</table></div>`;
+}
+
 async function shoppers(d, r, st) {
   let h;
   // Real shoppers keep arriving, so this is refetched, but at most every 20 seconds.
@@ -253,7 +262,7 @@ async function shoppers(d, r, st) {
   h = cache.humans.h;
   const link = location.origin + '/s/' + st.id;
   const metrics = ['purchase_intent', 'appeal', 'clarity', 'value', 'believability'];
-  return `<div class="grid2"><div class="card"><h3 class="st-h3">Recruit real shoppers</h3><p class="note">Share this link. Shoppers answer 12 quick background questions (the survey items that best place someone in a segment), see the pack for 5 seconds, then answer six short open questions, two ratings and the claims. It takes about five minutes.</p>
+  return `<div class="grid2"><div class="card"><h3 class="st-h3">Recruit real shoppers</h3><p class="note">Share this link. Shoppers answer 12 quick background questions (the survey items that best place someone in a segment), see the pack for 5 seconds, then answer six short open questions, two ratings, what matters to them in the category and the claims. It takes about five minutes.</p>
     <div class="row" style="margin-top:12px"><input type="text" readonly value="${esc(link)}"><button class="button dark small" data-act2="copylink">Copy link</button></div></div>
     <div class="card"><h3 class="st-h3">${h.n} real shopper${h.n === 1 ? '' : 's'} so far</h3>${h.coverage.map((c, i) => `<p class="note">${blob(i, 18)} ${esc(c.name)}: <b>${c.humans}</b> (market share ${pct(c.market_share)})</p>`).join('')}
     ${h.warnings.length ? `<div class="banner" style="margin-top:10px">${h.warnings.map(esc).join('<br>')}</div>` : ''}</div></div>
@@ -261,6 +270,7 @@ async function shoppers(d, r, st) {
   ${metrics.map(k => `<div class="card" style="margin-top:12px"><h3 class="st-h3">${LABEL[k]}: synthetic ${num(h.raw_market[k], 2)}, calibrated ${num(h.calibrated_market[k], 2)}</h3>
     <table class="tbl"><tr><th>Segment</th><th class="num">Synthetic</th><th class="num">Humans</th><th class="num">n</th><th class="num">Weight</th><th class="num">Calibrated</th><th class="num">95% interval</th></tr>
     ${h.calibration[k].map(c => `<tr><td>${esc(c.name)}</td><td class="num">${num(c.agent, 2)}</td><td class="num">${num(c.human, 2)}</td><td class="num">${c.n}</td><td class="num">${num(c.weight, 2)}</td><td class="num"><b>${num(c.calibrated, 2)}</b></td><td class="num">${c.lo != null ? num(c.lo, 2) + '–' + num(c.hi, 2) : '–'}</td></tr>`).join('')}</table></div>`).join('')}
+  ${needStateCard(h)}
   <div class="grid2 section"><div class="card"><h3 class="st-h3">How close synthetic answers are to real ones</h3>
     <p>Purchase intent match: <b>${h.fidelity.purchase_intent_jsd == null ? 'needs 5 or more shoppers' : Math.round((1 - h.fidelity.purchase_intent_jsd) * 100) + '%'}</b></p>
     <p class="note">How similar the spread of buying answers is between real shoppers and synthetic consumers, where 100% means identical (1 minus the Jensen-Shannon distance).</p>
