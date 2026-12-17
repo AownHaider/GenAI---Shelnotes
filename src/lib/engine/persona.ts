@@ -4,6 +4,7 @@
 import type { Agent, MarketCode } from "./markets";
 import type { CategoryPack } from "./categories";
 import { Rng } from "./rng";
+import { locale } from "./locale";
 
 const IMPORTANCE = ["very important", "rather important", "not very important", "not at all important"];
 const CONF = ["a great deal of", "quite a lot of", "not very much", "no"];
@@ -19,23 +20,18 @@ const EMPLOY: Record<string, string> = {
   "full-time": "I work full-time", "part-time": "I work part-time", "self-employed": "I am self-employed",
   retired: "I am retired", homemaker: "I look after the home", student: "I am a student", unemployed: "I am currently unemployed", other: "",
 };
-const EDU: Record<MarketCode, Record<string, string>> = {
-  PAK: { lower: "I studied up to primary or middle school, or not at all", middle: "I studied up to matric or intermediate", higher: "I have a university degree" },
-  USA: { lower: "I did not finish high school", middle: "I finished high school and maybe some college", higher: "I have a college degree" },
-};
-
 const at = (arr: string[], v: number | null | undefined) => (v == null || v < 1 || v > arr.length ? null : arr[v - 1]);
 
 export function groundingText(a: Agent, market: MarketCode): string {
   const x = a.answers;
   const lines: string[] = [];
   const place = a.region ? `${a.urban === "rural" ? "a rural area" : "a town or city"} in ${a.region.replace(" (incl. ICT)", "")}` : (a.urban === "rural" ? "a rural area" : "a town or city");
-  lines.push(`I am a ${a.age}-year-old ${a.sex === "female" ? "woman" : "man"} living in ${place}${market === "PAK" ? ", Pakistan" : ", United States"}.`);
+  lines.push(`I am a ${a.age}-year-old ${a.sex === "female" ? "woman" : "man"} living in ${place}${locale(market).in_country}.`);
   const fam: string[] = [];
   if (a.married) fam.push(a.married === "married/partnered" ? "I am married" : "I am not married");
   if (a.household_size) fam.push(`there are ${a.household_size} people in my household`);
   if (fam.length) lines.push(cap(fam.join(" and ")) + ".");
-  if (a.education) lines.push(EDU[market][a.education] + ".");
+  if (a.education) lines.push(locale(market).edu_first_person[a.education] + ".");
   if (a.employment && EMPLOY[a.employment]) lines.push(EMPLOY[a.employment] + ".");
   const money: string[] = [];
   if (x.Q288) money.push(`on a 1-10 income ladder for my country my household is at step ${x.Q288}`);
@@ -87,7 +83,7 @@ function cap(s: string) { return s.charAt(0).toUpperCase() + s.slice(1); }
 // ---------------------------------------------------------------------------
 export type Channel = "corner_store" | "supermarket" | "online" | "convenience";
 export const CHANNELS: Record<Channel, { label: string; time: number; scene: string }> = {
-  corner_store: { label: "Corner store / kiryana", time: 0.2, scene: "You are at a small neighbourhood shop. Packs are displayed behind the counter and in hanging strips; you see this pack from about a metre away while asking for other things." },
+  corner_store: { label: "Corner store or local shop", time: 0.2, scene: "You are at a small neighbourhood shop. Packs are displayed behind the counter and in hanging strips; you see this pack from about a metre away while asking for other things." },
   convenience: { label: "Convenience store / petrol station", time: 0.25, scene: "You are in a convenience store on the way somewhere, in a hurry, scanning a crowded shelf." },
   supermarket: { label: "Supermarket aisle", time: 0.55, scene: "You are walking down a supermarket aisle with several brands on the shelf in front of you." },
   online: { label: "Online / quick commerce", time: 0.8, scene: "You are scrolling a shopping app; this pack appears as a product image in a list." },

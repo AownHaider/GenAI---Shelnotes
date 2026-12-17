@@ -4,6 +4,7 @@
 // Call 2 (aided): the brand's intended claims -> noticed / understood / believed,
 // a means-end ladder, category benefit importance, and forced choice if >1 design.
 import type { Agent, MarketCode } from "./markets";
+import { locale } from "./locale";
 import { CATEGORIES, VALUES, type CategoryId } from "./categories";
 import { CHANNELS, groundingText, type Channel, type Depth } from "./persona";
 import { chatBatch, type ChatRequest, type Usage } from "./llm";
@@ -84,7 +85,7 @@ function aidedSchema(cfg: StudyConfig) {
 
 function systemPrompt(agent: Agent, cfg: StudyConfig) {
   const cat = CATEGORIES[cfg.category];
-  const ctx = cat.context[cfg.market] ?? [];
+  const ctx = cat.context[cfg.market] ?? locale(cfg.market).context;
   return [
     "You are taking part in a consumer research interview as the specific person described below. Answer only as this person would, in their own everyday words.",
     "Stay consistent with their circumstances, values, budget and media habits. Do not be agreeable for the sake of it: real shoppers are often indifferent, distracted, sceptical or put off by price. Never mention being an AI, a persona or a survey respondent.",
@@ -93,7 +94,7 @@ function systemPrompt(agent: Agent, cfg: StudyConfig) {
     "ABOUT YOU (your own survey answers):",
     groundingText(agent, cfg.market),
     "",
-    `SHOPPING CONTEXT (${cat.label}, ${cfg.market === "PAK" ? "Pakistan" : "United States"}):`,
+    `SHOPPING CONTEXT (${cat.label}, ${locale(cfg.market).name}):`,
     ...ctx.map(c => "- " + c),
   ].join("\n");
 }
@@ -205,7 +206,7 @@ function mockScores(agent: Agent, cfg: StudyConfig, design: StudyDesign, depth: 
   const q = (hashSeed(design.label + design.id) % 100) / 100; // hidden design quality 0-1
   const ix = agent.indices;
   const sec = ix.financial_security ?? 0.5, scep = ix.scepticism ?? 0.5;
-  const premium = cfg.market === "PAK" ? Math.min(1, cfg.price / 600) : Math.min(1, cfg.price / 4);
+  const premium = Math.min(1, cfg.price / locale(cfg.market).price_ref);
   const glance = depth.mode === "glance" ? -0.4 : 0.2;
   return {
     appeal: level(1.6 + 1.6 * q + glance, rng),

@@ -3,6 +3,7 @@
 // batches (client- or n8n-driven, each well under the serverless time limit) ->
 // analyse (SSR scoring, statistics) -> results; plus ask, human test, iterate.
 import { randomUUID } from "node:crypto";
+import { locale } from "./locale";
 import { getAgents, getMarket, isMarket, sampleAgents, type Agent, type AudienceFilter, type MarketCode } from "./markets";
 import { CATEGORIES, isCategory } from "./categories";
 import { CHANNELS, processingDepth, type Channel, type Depth } from "./persona";
@@ -102,7 +103,7 @@ export async function createStudy(input: CreateInput, owner: { uid: string; emai
   const agents = sampleAgents(input.market, total, input.audience ?? {}, seed);
   if (agents.length < 20) throw new StudyError("That audience is too narrow: fewer than 20 matching consumers. Loosen the filters.");
   const rng = new Rng(seed ^ 0x5bd1e995);
-  const priceStakes = input.market === "PAK" ? Math.min(1, input.price / 500) : Math.min(1, input.price / 5);
+  const priceStakes = Math.min(1, input.price / locale(input.market).price_ref);
   const bySeg = new Map<number, Agent[]>();
   for (const a of agents) bySeg.set(a.segment, [...(bySeg.get(a.segment) ?? []), a]);
   const plan: PlanItem[] = [];

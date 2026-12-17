@@ -58,7 +58,7 @@ async function fieldwork(main, data) {
   const dots = $$('#fw-dots i');
   let filled = 0;
   const paint = (n, fails = 0) => {
-    for (let k = 0; k < n && filled < dots.length; k++, filled++) { dots[filled].className = 'done'; dots[filled].style.background = SEG_COLORS[(st.plan_summary.segments?.[filled] ?? 0) % 5]; }
+    for (let k = 0; k < n && filled < dots.length; k++, filled++) { dots[filled].className = 'done'; dots[filled].style.background = SEG_COLORS[(st.plan_summary.segments?.[filled] ?? 0) % SEG_COLORS.length]; }
     for (let k = 0; k < fails && filled > 0; k++) dots[filled - 1 - k].classList.add('fail');
     $('#fw-bar').style.width = (done.size / total * 100) + '%';
     $('#fw-count').textContent = `${done.size} of ${total} batches`;
@@ -259,7 +259,7 @@ function method(d, r, st) {
     <tr><td>Statistics</td><td>Bootstrap 95% CIs (1,000 resamples), Wilson intervals for proportions, permutation tests for design differences, standardised OLS drivers with Pratt importance.</td></tr></table></div>
     <div class="card"><h3 class="st-h3">Read with care</h3><ul class="note" style="padding-left:18px">
     <li>These are simulated consumers grounded in real survey answers, not real people. Use them to screen and iterate, then confirm with real shoppers (Real shoppers tab).</li>
-    <li>Language models are known to be less faithful for non-Western populations. Pakistan results should lean more on calibration with real shoppers.</li>
+    <li>Language models are known to be less faithful for non-Western populations, so results for those markets should lean more on calibration with real shoppers.</li>
     <li>Psychographic traits are WVS proxy indices, not validated consumer scales.</li>
     <li>Segment cells with small n have wide intervals.</li></ul><a class="button outline small" href="#/method" style="margin-top:10px">Full method & validation</a></div></div>`;
 }

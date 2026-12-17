@@ -213,6 +213,14 @@
   | MYS | 1313 | 2018 | 3 | 0.86 | strong |
   - Rule used: strong at ARI >= 0.70; usable with soft boundaries at 0.55-0.70; excluded below 0.55. All have n >= 1,200 and full item coverage (except GBR Q287).
   - Chosen to add: IND, BGD, IDN, EGY, TUR, MYS, GBR (9 markets in total). New markets use the WVS calibration weight W_WEIGHT; census raking stays PAK + USA only until census tables are added.
+- 17 Dec (night), **9 markets built and the app made market-generic:**
+  - Pipeline: `build_market_pack.py --only IND,...` reads wvs7.csv by B_COUNTRY_ALPHA (cached), weights = W_WEIGHT trimmed to [0.2, 5]. Regions come from `scripts/market_pipeline/regions.json`, made by `make_regions.py <codebook.txt>` from the codebook annex and grouped: EGY 4 CAPMAS groups, MYS 5 regional groups, TUR 12 NUTS-1 (from N_REGION_WVS), GBR London / rest of England / Scotland / Wales, IND, BGD and IDN as listed. A full 7-market build takes about 7 minutes.
+  - Final builds: IND k=3 ARI 0.535 (borderline, flagged on the Method page), BGD k=4 0.62, IDN k=6 0.75, EGY k=3 0.80, TUR k=3 0.87, MYS k=3 0.86, GBR k=3 0.57. Low religiosity alphas in very religious countries are reported (ceiling effect).
+  - Segment names (segment_labels.json), e.g. IND Connected Optimists / Struggling Doubters / Rooted Traditionalists; EGY Connected Urban Young / Offline Homemakers / Devout Sceptical Men; GBR Connected Worriers / Secular Settled / Offline Believers. Names were patched into the packs directly; a rebuild re-applies them.
+  - Classifier parity: 300/300 in every market (BGD 299/300, one tie).
+  - App: `src/lib/engine/locale.ts` holds per-market name, currency, price_ref (scale only), region label, education wording and general shopping context. MarketCode is now a string. categories.ts context is optional per market and falls back to the locale context. The wizard asks for the market first (so the price shows the right currency). The market page has a dropdown; the landing and studies pages show a markets table. A 6th segment colour #008a17 (validated) was added; blobs take their colour from SEG_COLORS.
+  - validate.ts runs every market (or VALIDATE_MARKETS=GBR,IDN). Raw per-country CSVs with only the needed columns are in /home/user/wvs_data (never commit). A live run is about 240 calls per market.
+  - Browser check (demo mode): landing, studies, IDN and GBR market pages, method, a full GBR study, and the shopper form (GBR education and region labels). No errors.
 - **Env vars for v2:**
   - OPENROUTER_API_KEY
   - SHELFNOTES_AGENT_MODEL (default = OPENROUTER_MODEL or gpt-5-nano)

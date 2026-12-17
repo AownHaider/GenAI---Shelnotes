@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export function GET() {
   return handle(async () => ({
     llm_mode: llmMode(), model: llmConfig().model, embed_model: llmConfig().embedModel,
-    markets: MARKET_CODES.map(c => { const m = getMarket(c); return { code: c, name: m.name, currency: m.currency, n: m.source.used_n, segments: m.segments.map(s => ({ name: s.name, share: s.share })) }; }),
+    markets: MARKET_CODES.map(c => { const m = getMarket(c); return { code: c, name: m.name, currency: m.currency, n: m.source.used_n, k: m.segmentation.k, census: Object.keys(m.calibration.margins).length > 0, segments: m.segments.map(s => ({ name: s.name, share: s.share })) }; }),
     categories: Object.values(CATEGORIES).map(c => ({ id: c.id, label: c.label, examples: c.examples, involvement: c.involvement, benefits: c.benefits })),
     channels: Object.entries(CHANNELS).map(([id, c]) => ({ id, label: c.label })),
     objectives: Object.entries(OBJECTIVES).map(([id, label]) => ({ id, label })),

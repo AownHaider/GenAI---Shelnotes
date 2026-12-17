@@ -42,7 +42,7 @@ route(/^\/studies$/, async main => {
   const used = me.used.studies_30d, lim = me.limits.studies_per_30d;
   main.innerHTML = `<section class="st-page">
     <div class="spread"><div><h1 class="st-h1">Your studies</h1>
-      <p class="lede">Each study fields a census-calibrated synthetic population through a standard pack test, then lets you question the market and check it against real shoppers.</p></div>
+      <p class="lede">Each study fields a synthetic population grounded in real survey answers through a standard pack test, then lets you question the market and check it against real shoppers.</p></div>
       <div class="card" style="min-width:260px"><div class="label">${esc(me.limits.label)} plan</div>
         <div class="usage" style="margin-top:10px"><div class="meter"><span style="width:${Math.min(100, used / lim * 100)}%"></span></div>${used} of ${lim} studies in 30 days</div>
         <p class="note" style="margin-top:8px">Up to ${me.limits.max_per_design} consumers per design · ${me.limits.asks_per_study} follow-up questions per study</p>
@@ -52,11 +52,13 @@ route(/^\/studies$/, async main => {
       ${studies.map(s => `<a class="card study-card" href="#/study/${esc(s.id)}">
         <h3 class="st-h3">${esc(s.title)}${s.version > 1 ? ` <span class="note">v${s.version}</span>` : ''}</h3>
         <span class="note">${esc(objLabel(meta, s.objective))}</span>
-        <span class="note">${s.market === 'PAK' ? 'Pakistan' : 'United States'} · ${s.designs} design${s.designs > 1 ? 's' : ''} · ${s.n} consumers · ${new Date(s.created_at).toLocaleDateString()}</span>
+        <span class="note">${esc(meta.markets.find(x => x.code === s.market)?.name || s.market)} · ${s.designs} design${s.designs > 1 ? 's' : ''} · ${s.n} consumers · ${new Date(s.created_at).toLocaleDateString()}</span>
         <span class="tag ${s.status === 'complete' ? 'live' : ''}">${s.status === 'complete' ? 'Complete' : 'In progress'}</span></a>`).join('')}
     </div>
-    <div class="section grid2">${meta.markets.map(m => `<a class="card" href="#/markets/${m.code}" style="text-decoration:none"><div class="spread"><h3 class="st-h3">${esc(m.name)}: value segments</h3><span class="note">${m.n.toLocaleString()} survey respondents</span></div>
-      ${shareBar(m.segments.map((s, i) => ({ label: s.name, value: s.share, color: SEG_COLORS[i] })))}</a>`).join('')}</div>
+    <h2 class="st-h2 section">Markets</h2>
+    <table class="tbl" style="margin-top:12px"><tr><th>Market</th><th class="num">Respondents</th><th class="num">Value segments</th><th style="width:40%">Segment sizes</th></tr>
+    ${meta.markets.map(m => `<tr><td><a href="#/markets/${m.code}">${esc(m.name)}</a></td><td class="num">${m.n.toLocaleString()}</td><td class="num">${m.segments.length}</td>
+      <td>${shareBar(m.segments.map((s, i) => ({ label: s.name, value: s.share, color: SEG_COLORS[i] })), { compact: true })}</td></tr>`).join('')}</table>
   </section>`;
 });
 
@@ -66,24 +68,24 @@ export function modeTag(mode) {
 }
 
 function landing(main, meta) {
-  const pak = meta.markets.find(m => m.code === 'PAK'), usa = meta.markets.find(m => m.code === 'USA');
+  const pak = meta.markets.find(m => m.code === 'PAK') || meta.markets[0];
   const signedIn = !!state.user;
   const cta = signedIn ? '<a class="button dark" href="#/new">Start a study</a><a class="button outline" href="#/studies">Your studies</a>'
     : '<a class="button dark" href="#auth">Start a study</a><a class="button outline" href="#/method">How it works</a>';
   main.innerHTML = `<section class="st-page">
     <div class="st-hero">
       <h1>Test a pack on a whole market<br><span>before you print it.</span></h1>
-      <p class="lede">ShelfNotes fields your packaging designs to hundreds of synthetic shoppers built from real survey data and weighted to the census. You see what they notice, what they take away, what they believe and whether they would buy, with the uncertainty shown.</p>
+      <p class="lede">ShelfNotes fields your packaging designs to hundreds of synthetic shoppers built from real survey data in ${meta.markets.length} countries. You see what they notice, what they take away, what they believe and whether they would buy, with the uncertainty shown.</p>
       <div class="row">${cta}</div>
       <div class="seg-cast">${pak.segments.map((s, i) => `<figure style="--i:${i}">${blob(i, 70 + s.share * 160)}<figcaption><b>${esc(s.name)}</b>${pct(s.share)} of adults</figcaption></figure>`).join('')}</div>
-      <p class="note">Pakistan's four value segments, sized by their share of the adult population.</p>
+      <p class="note">${esc(pak.name)}'s ${pak.segments.length} value segments, sized by their share of the adult population.</p>
     </div>
 
     <div class="landing-sec"><h2>How a study works</h2>
       <p>The same steps a research agency follows for a pack test, done in minutes instead of weeks.</p>
       <div class="how">
         <div><h3>Describe the product</h3><p>Upload one or more pack designs, list the claims, and write the message you want shoppers to take away. That message is kept from the shoppers.</p></div>
-        <div><h3>Choose the market</h3><p>Pick Pakistan or the United States and narrow the audience by segment, age, sex, area, region, education or income.</p></div>
+        <div><h3>Choose the market</h3><p>Pick one of ${meta.markets.length} countries and narrow the audience by segment, age, sex, area, region, education or income.</p></div>
         <div><h3>Run the test</h3><p>Each synthetic shopper sees one design, either at a glance or up close depending on who they are and where they shop, then answers in their own words.</p></div>
         <div><h3>Read and ask</h3><p>Scores with confidence intervals, a claim funnel, what drives purchase, results by segment, and follow-up questions to the same shoppers.</p></div>
       </div></div>
@@ -97,9 +99,9 @@ function landing(main, meta) {
 
     <div class="landing-sec"><h2>Built on real people</h2>
       <p>Every synthetic shopper is grounded in survey answers, not in a made-up persona.</p>
-      <div class="grid2" style="margin-top:20px">${[pak, usa].map(m => `<a class="card" href="#/markets/${m.code}" style="text-decoration:none">
-        <h3 class="st-h3">${esc(m.name)}</h3><p class="note">${m.n.toLocaleString()} World Values Survey respondents, weighted to census age, sex, area and region. ${m.segments.length} value segments.</p>
-        ${shareBar(m.segments.map((s, i) => ({ label: s.name, value: s.share, color: SEG_COLORS[i] })))}</a>`).join('')}</div>
+      <table class="tbl" style="margin-top:20px"><tr><th>Market</th><th class="num">Respondents</th><th>Weighting</th><th class="num">Value segments</th><th style="width:34%">Segment sizes</th></tr>
+        ${meta.markets.map(m => `<tr><td><a href="#/markets/${m.code}">${esc(m.name)}</a></td><td class="num">${m.n.toLocaleString()}</td><td>${m.census ? 'Census age, sex, area and region' : 'Survey weights'}</td><td class="num">${m.segments.length}</td>
+        <td>${shareBar(m.segments.map((s, i) => ({ label: s.name, value: s.share, color: SEG_COLORS[i] })), { compact: true })}</td></tr>`).join('')}</table>
       <p class="note" style="margin-top:14px">You can also send a link to real shoppers. They answer the same questions, are placed in the same segments, and their answers are used to check and correct the synthetic results.</p></div>
 
     ${signedIn ? '' : `<div class="card auth-card landing-sec" id="auth" style="border-top:0"><h2 class="st-h2">Sign in to start</h2><p class="note" style="margin-bottom:16px">Use Google or an email and password. The free plan includes 5 studies a month.</p>
@@ -113,14 +115,17 @@ function landing(main, meta) {
 }
 
 // ---------------------------------------------------------------- market explorer
-route(/^\/markets\/(PAK|USA)$/, async (main, code) => {
-  const m = await (await fetch('/api/v2/markets/' + code)).json();
+route(/^\/markets\/([A-Z]{3})$/, async (main, code) => {
+  const meta = await getMeta();
+  const res = await fetch('/api/v2/markets/' + code);
+  if (!res.ok) { main.innerHTML = `<section class="st-page"><h1 class="st-h1">Market not found</h1><p class="lede"><a href="#/markets/PAK">See the markets</a></p></section>`; return; }
+  const m = await res.json();
   let focus = null;
   const draw = () => {
     main.innerHTML = `<section class="st-page">
     <div class="spread"><div><h1 class="st-h1">${esc(m.name)}</h1>
-      <p class="lede">${m.segments.length} value segments found in ${m.source.used_n.toLocaleString()} World Values Survey respondents, weighted to the census. Each dot on the map is a synthetic consumer you can field a study on.</p></div>
-      <div class="row">${['PAK', 'USA'].map(c => `<a class="button ${c === code ? 'dark' : 'outline'} small" href="#/markets/${c}">${c === 'PAK' ? 'Pakistan' : 'United States'}</a>`).join('')}</div></div>
+      <p class="lede">${m.segments.length} value segments found in ${m.source.used_n.toLocaleString()} World Values Survey respondents, ${Object.keys(m.calibration.margins).length ? 'weighted to the census' : 'using the survey\'s own weights'}. Each dot on the map is a synthetic consumer you can field a study on.</p></div>
+      <div class="field" style="min-width:220px"><label for="mkt-pick">Market</label><select id="mkt-pick">${meta.markets.map(x => `<option value="${x.code}" ${x.code === code ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div></div>
     <div class="grid2 section" style="margin-top:24px">
       <div class="card"><h3 class="st-h3">Market map</h3><p class="note">Consumers placed on the first two principal components of their values (PC1 explains ${pct(m.pca.explained[0])}, PC2 ${pct(m.pca.explained[1])}). Select a segment to highlight it.</p>
         ${marketMap(m.map, m.segments.map(s => s.name), { highlight: focus })}
@@ -128,11 +133,11 @@ route(/^\/markets\/(PAK|USA)$/, async (main, code) => {
       <div class="card"><h3 class="st-h3">How this population was built</h3>
         <table class="tbl"><tr><td>Source</td><td>${esc(m.source.survey)}</td></tr>
         <tr><td>Calibration</td><td>${esc(m.calibration.method)}; design effect ${m.calibration.design_effect}, effective n ${m.calibration.effective_n.toLocaleString()}</td></tr>
-        <tr><td>Census targets</td><td>${esc(m.source.census)}</td></tr>
+        ${Object.keys(m.calibration.margins).length ? `<tr><td>Census targets</td><td>${esc(m.source.census)}</td></tr>` : ''}
         <tr><td>Segmentation</td><td>${esc(m.segmentation.method)}. k = ${m.segmentation.k}; bootstrap stability (ARI) ${m.segmentation.stability_ari}; silhouette ${m.segmentation.silhouette}.</td></tr></table>
-        <details style="margin-top:12px"><summary class="note">Census fit: sample, weighted and census shares</summary>
+        ${Object.keys(m.calibration.margins).length ? `<details style="margin-top:12px"><summary class="note">Census fit: sample, weighted and census shares</summary>
         <table class="tbl"><tr><th>Group</th><th class="num">Sample</th><th class="num">Weighted</th><th class="num">Census</th></tr>
-        ${Object.entries(m.calibration.margins).flatMap(([dim, cats]) => Object.entries(cats).map(([c, v]) => `<tr><td>${esc(dim.replace('_', ' '))}: ${esc(c)}</td><td class="num">${pct(v.sample, 1)}</td><td class="num">${pct(v.weighted, 1)}</td><td class="num">${pct(v.target, 1)}</td></tr>`)).join('')}</table></details>
+        ${Object.entries(m.calibration.margins).flatMap(([dim, cats]) => Object.entries(cats).map(([c, v]) => `<tr><td>${esc(dim.replace('_', ' '))}: ${esc(c)}</td><td class="num">${pct(v.sample, 1)}</td><td class="num">${pct(v.weighted, 1)}</td><td class="num">${pct(v.target, 1)}</td></tr>`)).join('')}</table></details>` : ''}
       </div></div>
     <h2 class="st-h2 section">Value segments</h2>
     <p class="note" style="max-width:760px">These describe who people are: their values, worries and circumstances. They are the same for every study in this market. What people want from a particular category (taste, price, health and so on) is found separately in each study as need-states, shown in the study's Segments tab.</p>
@@ -145,11 +150,12 @@ route(/^\/markets\/(PAK|USA)$/, async (main, code) => {
     <h2 class="st-h2 section">Indices</h2>
     <table class="tbl" style="margin-top:12px"><tr><th>Index</th><th>WVS items</th><th>What it captures</th><th class="num">Cronbach α</th></tr>
     ${Object.entries(m.indices).map(([k, v]) => `<tr><td>${esc(v.label)}${m.features.includes(k) ? '' : ' <span class="note">(trait)</span>'}</td><td>${esc(v.items.join(', '))}</td><td>${esc(v.note)}</td><td class="num">${v.alpha ?? '1 item'}</td></tr>`).join('')}</table>
-    <p class="note" style="margin-top:8px">These are proxy indices built from WVS items, not validated consumer scales. Low alphas (for example religiosity in Pakistan, where almost everyone answers at the top of the scale) are reported, not hidden. Validated short scales are used in the real-shopper screener.</p>
+    <p class="note" style="margin-top:8px">These are proxy indices built from WVS items, not validated consumer scales. Low alphas are reported, not hidden. They are common for religiosity in very religious countries, where almost everyone answers at the top of the scale, so the items barely vary. Validated short scales are used in the real-shopper screener.</p>
     </section>`;
   };
   draw();
   main.onclick = e => { const c = e.target.closest('[data-seg]'); if (c) { const v = Number(c.dataset.seg); focus = focus === v ? null : v; draw(); } };
+  main.onchange = e => { if (e.target.id === 'mkt-pick') go('#/markets/' + e.target.value); };
 });
 
 function demoTable(d) {

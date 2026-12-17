@@ -3,6 +3,7 @@
 // classified into a segment (GMM posterior), paired with the nearest synthetic
 // twin, and per-segment twin-vs-human gaps are calibrated with EB shrinkage.
 import { randomUUID } from "node:crypto";
+import { locale } from "./locale";
 import { classify, getAgents, getMarket, computeIndices, type MarketCode } from "./markets";
 import { CONSTRUCTS, scoreTexts, type Construct } from "./ssr";
 import { cosine, embed, emptyUsage, type Usage } from "./llm";
@@ -28,6 +29,7 @@ export async function publicStudyInfo(id: string) {
     id, market: doc.config.market, product_name: doc.config.product_name, price: doc.config.price, currency: doc.config.currency,
     claims: doc.config.claims, design: { id: design.id, image: img?.image ?? null },
     regions: [...new Set(getAgents(doc.config.market).map(a => a.region).filter(Boolean))].sort(),
+    region_label: locale(doc.config.market).region_label, education_labels: locale(doc.config.market).edu_short,
     screener: SCREENER_ITEMS.map(code => ({ code, ...m.items[code] })),
     constructs: { purchase_intent: CONSTRUCTS.purchase_intent.question, appeal: CONSTRUCTS.appeal.question },
   };

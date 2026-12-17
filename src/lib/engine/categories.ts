@@ -11,7 +11,7 @@ export interface CategoryPack {
   examples: string;
   involvement: number; // 0-1, typical purchase involvement
   benefits: { id: string; label: string }[];
-  context: Record<MarketCode, string[]>;
+  context: Partial<Record<MarketCode, string[]>>; // falls back to the market's general context
 }
 
 export const CATEGORIES: Record<CategoryId, CategoryPack> = {

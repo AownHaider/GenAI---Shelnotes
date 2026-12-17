@@ -1,12 +1,26 @@
 // Market packs: built offline by scripts/market_pipeline/build_market_pack.py.
 // Holds aggregates, the segment classifier and synthetic agents (no WVS microdata).
 import pakMeta from "@/data/markets/pak.json";
-import usaMeta from "@/data/markets/usa.json";
 import pakAgents from "@/data/markets/pak.agents.json";
+import usaMeta from "@/data/markets/usa.json";
 import usaAgents from "@/data/markets/usa.agents.json";
+import indMeta from "@/data/markets/ind.json";
+import indAgents from "@/data/markets/ind.agents.json";
+import bgdMeta from "@/data/markets/bgd.json";
+import bgdAgents from "@/data/markets/bgd.agents.json";
+import idnMeta from "@/data/markets/idn.json";
+import idnAgents from "@/data/markets/idn.agents.json";
+import egyMeta from "@/data/markets/egy.json";
+import egyAgents from "@/data/markets/egy.agents.json";
+import turMeta from "@/data/markets/tur.json";
+import turAgents from "@/data/markets/tur.agents.json";
+import mysMeta from "@/data/markets/mys.json";
+import mysAgents from "@/data/markets/mys.agents.json";
+import gbrMeta from "@/data/markets/gbr.json";
+import gbrAgents from "@/data/markets/gbr.agents.json";
 import { Rng } from "./rng";
 
-export type MarketCode = "PAK" | "USA";
+export type MarketCode = string;
 
 export interface ItemSpec { text: string; options: string[] | null; scale: [number, number]; reverse: boolean; nominal?: boolean }
 export interface IndexSpec { label: string; items: string[]; note: string; alpha: number | null; flip: string[] }
@@ -43,12 +57,19 @@ export interface Agent {
 const PACKS: Record<MarketCode, { meta: MarketPack; agents: Agent[] }> = {
   PAK: { meta: pakMeta as unknown as MarketPack, agents: pakAgents as unknown as Agent[] },
   USA: { meta: usaMeta as unknown as MarketPack, agents: usaAgents as unknown as Agent[] },
+  IND: { meta: indMeta as unknown as MarketPack, agents: indAgents as unknown as Agent[] },
+  BGD: { meta: bgdMeta as unknown as MarketPack, agents: bgdAgents as unknown as Agent[] },
+  IDN: { meta: idnMeta as unknown as MarketPack, agents: idnAgents as unknown as Agent[] },
+  EGY: { meta: egyMeta as unknown as MarketPack, agents: egyAgents as unknown as Agent[] },
+  TUR: { meta: turMeta as unknown as MarketPack, agents: turAgents as unknown as Agent[] },
+  MYS: { meta: mysMeta as unknown as MarketPack, agents: mysAgents as unknown as Agent[] },
+  GBR: { meta: gbrMeta as unknown as MarketPack, agents: gbrAgents as unknown as Agent[] },
 };
 
 export const MARKET_CODES = Object.keys(PACKS) as MarketCode[];
 
 export function isMarket(code: unknown): code is MarketCode {
-  return typeof code === "string" && code in PACKS;
+  return typeof code === "string" && Object.prototype.hasOwnProperty.call(PACKS, code);
 }
 
 export function getMarket(code: MarketCode): MarketPack {

@@ -1,13 +1,13 @@
 // End-to-end engine test with mock LLM + file store:
 //   SHELFNOTES_MOCK_LLM=1 SHELFNOTES_DEV_STORE=1 npx tsx scripts/dev/e2e-mock.ts
 import { createStudy, runBatch, finalize, getResults, parseCreate } from "../../src/lib/engine/service";
-import { classify, getAgents, getMarket } from "../../src/lib/engine/markets";
+import { MARKET_CODES, classify, getAgents, getMarket } from "../../src/lib/engine/markets";
 
 const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
 async function main() {
   // classifier parity with sklearn posteriors stored on agents
-  for (const m of ["PAK", "USA"] as const) {
+  for (const m of MARKET_CODES) {
     const ag = getAgents(m).slice(0, 300);
     let agree = 0, maxdiff = 0;
     for (const a of ag) {

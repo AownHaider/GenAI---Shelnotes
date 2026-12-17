@@ -1,6 +1,6 @@
 // ShelfNotes Studio core: auth, API, router, small render helpers.
 export const BLOBS = ['rafa', 'jules', 'noor', 'sam', 'mina'];
-export const SEG_COLORS = ['#2588fb', '#ff821b', '#08b6a0', '#8d5cf6', '#f342a6']; // order validated for CVD separation (dataviz validator)
+export const SEG_COLORS = ['#2588fb', '#ff821b', '#08b6a0', '#8d5cf6', '#f342a6', '#008a17']; // order validated for CVD separation (dataviz validator)
 
 export const state = {
   user: null, authReady: false, authError: '', setupError: '', busy: false,
@@ -14,7 +14,7 @@ export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
 export function blob(seg, size = 40, extra = '') {
-  return `<span class="blob ${BLOBS[seg % BLOBS.length]} ${extra}" style="--size:${size}px" aria-hidden="true"><span class="eyes"><i></i><i></i></span></span>`;
+  return `<span class="blob ${BLOBS[seg % BLOBS.length]} ${extra}" style="--size:${size}px;--blob:${SEG_COLORS[seg % SEG_COLORS.length]}" aria-hidden="true"><span class="eyes"><i></i><i></i></span></span>`;
 }
 
 let firebaseAuth, sdk;

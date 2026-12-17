@@ -26,9 +26,9 @@ function demographics() {
   page(`<p class="eyebrow"><i></i>1 of 4 · About you</p><h2 class="st-h2" style="margin:12px 0 18px">A little about you</h2>
     <div class="grid2"><div class="field"><label for="age">Age</label><input id="age" type="number" min="16" max="99"></div>
     <div class="field"><label for="sex">Sex</label><select id="sex"><option value="">Choose…</option><option value="female">Female</option><option value="male">Male</option></select></div></div>
-    <div class="field"><label for="region">${info.market === 'PAK' ? 'Province' : 'Region / state'}</label><select id="region"><option value="">Choose…</option>${info.regions.map(r => `<option>${esc(r)}</option>`).join('')}</select></div>
+    <div class="field"><label for="region">${esc(info.region_label || 'Region')}</label><select id="region"><option value="">Choose…</option>${info.regions.map(r => `<option>${esc(r)}</option>`).join('')}</select></div>
     <div class="grid2"><div class="field"><label for="urban">Where you live</label><select id="urban"><option value="">Choose…</option><option value="urban">City or town</option><option value="rural">Village / rural area</option></select></div>
-    <div class="field"><label for="edu">Education</label><select id="edu"><option value="">Choose…</option><option value="lower">${info.market === 'PAK' ? 'Up to middle school' : 'Did not finish high school'}</option><option value="middle">${info.market === 'PAK' ? 'Matric / intermediate' : 'High school / some college'}</option><option value="higher">University degree</option></select></div></div>
+    <div class="field"><label for="edu">Education</label><select id="edu"><option value="">Choose…</option>${['lower', 'middle', 'higher'].map(k => `<option value="${k}">${esc(info.education_labels?.[k] || k)}</option>`).join('')}</select></div></div>
     <p class="err" id="err"></p><button class="button dark" id="go">Continue</button>`);
   $('#go').onclick = () => {
     A.demographics = { age: Number($('#age').value), sex: $('#sex').value, region: $('#region').value, urban: $('#urban').value, education: $('#edu').value };

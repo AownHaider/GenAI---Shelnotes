@@ -16,7 +16,7 @@ function placeLabels(cents, names, X, Y) {
     return { x, y, w, s };
   });
 }
-const labelSvg = (L, names) => L.map(l => l ? `<g><rect x="${l.x}" y="${l.y}" rx="9" height="20" width="${l.w}" fill="#fff" fill-opacity=".92" stroke="${SEG_COLORS[l.s % 5]}" stroke-width="2"/><text x="${l.x + 7}" y="${l.y + 14}" font-size="11" font-weight="600" fill="${INK}">${esc(names[l.s])}</text></g>` : '').join('');
+const labelSvg = (L, names) => L.map(l => l ? `<g><rect x="${l.x}" y="${l.y}" rx="9" height="20" width="${l.w}" fill="#fff" fill-opacity=".92" stroke="${SEG_COLORS[l.s % SEG_COLORS.length]}" stroke-width="2"/><text x="${l.x + 7}" y="${l.y + 14}" font-size="11" font-weight="600" fill="${INK}">${esc(names[l.s])}</text></g>` : '').join('');
 
 /** Horizontal estimate rows with CI whiskers on a fixed scale. */
 export function ciRows(rows, { min = 1, max = 5, fmt = v => v.toFixed(2), width = 520, ref = null } = {}) {
@@ -66,7 +66,7 @@ export function marketMap(points, names, { width = 560, height = 360, highlight 
   const cents = names.map((_, s) => { const g = points.filter(p => p.s === s); return g.length ? { x: g.reduce((a, p) => a + p.x, 0) / g.length, y: g.reduce((a, p) => a + p.y, 0) / g.length } : null; });
   return `<svg class="chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Market map of consumers by segment">
     <line x1="${X(0)}" x2="${X(0)}" y1="0" y2="${height}" stroke="${GRID}"/><line x1="0" x2="${width}" y1="${Y(0)}" y2="${Y(0)}" stroke="${GRID}"/>
-    ${points.map(p => `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${highlight === null || highlight === p.s ? 3.2 : 2.2}" fill="${SEG_COLORS[p.s % 5]}" opacity="${highlight === null || highlight === p.s ? .7 : .12}"/>`).join('')}
+    ${points.map(p => `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${highlight === null || highlight === p.s ? 3.2 : 2.2}" fill="${SEG_COLORS[p.s % SEG_COLORS.length]}" opacity="${highlight === null || highlight === p.s ? .7 : .12}"/>`).join('')}
     ${labelSvg(placeLabels(cents, names, X, Y), names)}
   </svg>`;
 }
@@ -101,9 +101,9 @@ export function traitBars(items, { width = 340 } = {}) {
 }
 
 /** Simple share bar (e.g. segment mix), each part labelled in the legend below. */
-export function shareBar(parts) {
+export function shareBar(parts, { compact = false } = {}) {
   return `<div class="sharebar">${parts.filter(p => p.value > 0).map(p => `<span style="flex:${p.value};background:${p.color}" data-tip="${esc(p.label)}: ${Math.round(p.value * 100)}%"></span>`).join('')}</div>
-  <div class="legend">${parts.map(p => `<span><i style="background:${p.color}"></i>${esc(p.label)} <b>${Math.round(p.value * 100)}%</b></span>`).join('')}</div>`;
+  ${compact ? '' : `<div class="legend">${parts.map(p => `<span><i style="background:${p.color}"></i>${esc(p.label)} <b>${Math.round(p.value * 100)}%</b></span>`).join('')}</div>`}`;
 }
 
 /** Claim funnel: noticed -> understood -> believed, as horizontal bars per claim. */

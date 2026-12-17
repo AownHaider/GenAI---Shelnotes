@@ -15,7 +15,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { getAgents, getMarket, classify, type Agent, type MarketCode } from "../../src/lib/engine/markets";
+import { MARKET_CODES, getAgents, getMarket, classify, type Agent, type MarketCode } from "../../src/lib/engine/markets";
 import { groundingText } from "../../src/lib/engine/persona";
 import { chatJson, emptyUsage, llmMode, llmConfig, type Usage } from "../../src/lib/engine/llm";
 import { jsd } from "../../src/lib/engine/stats";
@@ -79,7 +79,7 @@ const INSTR = `Answer these survey questions as yourself, honestly, the way you 
 
 function demographicLabel(a: Agent, code: MarketCode) {
   const edu = a.education === "higher" ? "a university degree" : a.education === "middle" ? "secondary education" : "little formal education";
-  return `You are a ${a.age}-year-old ${a.sex === "female" ? "woman" : "man"} from ${a.urban === "rural" ? "a rural area" : "a city"}${a.region ? ` in ${a.region.replace(" (incl. ICT)", "")}` : ""}, ${code === "PAK" ? "Pakistan" : "the United States"}, with ${edu}.`;
+  return `You are a ${a.age}-year-old ${a.sex === "female" ? "woman" : "man"} from ${a.urban === "rural" ? "a rural area" : "a city"}${a.region ? ` in ${a.region.replace(" (incl. ICT)", "")}` : ""}, ${getMarket(code).name}, with ${edu}.`;
 }
 
 async function simulate(code: MarketCode, agents: Agent[], method: "grounded" | "chat", usage: Usage, rng: Rng) {
@@ -140,7 +140,7 @@ async function main() {
   if (mode === "unconfigured") throw new Error("Set OPENROUTER_API_KEY (or SHELFNOTES_MOCK_LLM=1 to check the pipeline).");
   const rows: unknown[] = [], detail: unknown[] = [];
   const usage = emptyUsage();
-  for (const code of ["PAK", "USA"] as MarketCode[]) {
+  for (const code of (process.env.VALIDATE_MARKETS ? process.env.VALIDATE_MARKETS.split(",") : MARKET_CODES) as MarketCode[]) {
     const real = realTargets(code);
     const rng = new Rng(2026);
     const k = getMarket(code).segmentation.k;

@@ -1,12 +1,12 @@
 import { state, esc, pct, $, $$, api, getMeta, go, toast, blob, SEG_COLORS, loadImage, toDataUrl } from './core.js';
 import { shareBar } from './charts.js';
 
-const STEPS = ['Product', 'Market', 'Objective', 'Designs & claims', 'Audience', 'Review'];
+const STEPS = ['Market', 'Product', 'Objective', 'Designs & claims', 'Audience', 'Review'];
 const KEY = 'shelfnotes.wizard.v2';
 let W = null;
 
 function fresh() {
-  return { step: 0, title: '', product_name: '', category: 'snacks', price: '', channel: 'supermarket', market: 'PAK', objective: 'communication',
+  return { step: 0, title: '', product_name: '', category: 'snacks', price: '', channel: 'supermarket', market: '', objective: 'communication',
     intended_message: '', claims: ['', ''], competitors: '', designs: [], audience: {}, n_per_design: 60, parent_id: null };
 }
 const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify({ ...W, designs: [] })); } catch { /* quota */ } };
@@ -27,11 +27,13 @@ export async function wizardView(main, from) {
   const loadMarket = async code => (markets[code] ??= await (await fetch('/api/v2/markets/' + code)).json());
   let audienceInfo = null;
 
+  const cur = () => meta.markets.find(x => x.code === W.market)?.currency || '';
+
   async function draw() {
-    const m = await loadMarket(W.market);
+    const m = W.market ? await loadMarket(W.market) : null;
     const limit = state.me?.limits?.max_per_design ?? 60;
     W.n_per_design = Math.min(W.n_per_design, limit);
-    const body = [stepProduct, stepMarket, stepObjective, stepDesigns, stepAudience, stepReview][W.step](meta, m, limit);
+    const body = [stepMarket, stepProduct, stepObjective, stepDesigns, stepAudience, stepReview][W.step](meta, m, limit);
     main.innerHTML = `<section class="st-page">
       <p class="note">${W.parent_id ? 'Iterate on a study' : 'New study'}</p><h1 class="st-h1" style="font-size:44px">${esc(STEPS[W.step])}</h1>
       <div class="wiz"><ol class="wiz-steps">${STEPS.map((s, i) => `<li class="${i === W.step ? 'on' : i < W.step ? 'done' : ''}"><b>${i + 1}</b>${s}</li>`).join('')}</ol>
@@ -44,7 +46,7 @@ export async function wizardView(main, from) {
   function stepProduct(meta) {
     return `<div class="field"><label for="w-title">Study name</label><input id="w-title" type="text" value="${esc(W.title)}" placeholder="e.g. After Hours bar: pack v1"></div>
     <div class="grid2"><div class="field"><label for="w-product">Product name</label><input id="w-product" type="text" value="${esc(W.product_name)}" placeholder="After Hours Protein Bar"></div>
-    <div class="field"><label for="w-price">Shelf price (${W.market === 'PAK' ? 'PKR' : 'USD'})</label><input id="w-price" type="number" min="0" step="any" value="${esc(W.price)}"><small>Shoppers judge value at this price.</small></div></div>
+    <div class="field"><label for="w-price">Shelf price (${esc(cur())})</label><input id="w-price" type="number" min="0" step="any" value="${esc(W.price)}"><small>Shoppers judge value at this price.</small></div></div>
     <div class="label" style="margin:8px 0">Category</div>
     <div class="choice-grid">${meta.categories.map(c => `<button class="choice" data-cat="${c.id}" aria-pressed="${W.category === c.id}"><b>${esc(c.label)}</b>${esc(c.examples)}<span class="note">Typical involvement: ${c.involvement < 0.35 ? 'low' : c.involvement < 0.5 ? 'medium' : 'higher'}</span></button>`).join('')}</div>
     <div class="label" style="margin:18px 0 8px">Where shoppers meet the pack</div>
@@ -54,9 +56,9 @@ export async function wizardView(main, from) {
 
   function stepMarket(meta) {
     return `<div class="grid2">${meta.markets.map(mk => `<button class="choice" data-mkt="${mk.code}" aria-pressed="${W.market === mk.code}"><b>${esc(mk.name)}</b>
-      <span>${mk.n.toLocaleString()} WVS-7 respondents, raked to the census · ${mk.segments.length} segments</span>
+      <span>${mk.n.toLocaleString()} survey respondents, ${mk.census ? 'weighted to the census' : 'with the survey\'s own weights'}, ${mk.segments.length} value segments</span>
       ${shareBar(mk.segments.map((s, i) => ({ label: s.name, value: s.share, color: SEG_COLORS[i] })))}</button>`).join('')}</div>
-      <p class="note" style="margin-top:14px">Other countries are coming soon. Each market needs its own survey wave and census targets before it can be fielded. <a href="#/markets/${W.market}">Explore this market</a></p>`;
+      <p class="note" style="margin-top:14px">Markets are the countries in the World Values Survey that pass our quality screen; the Method page explains the rule.${W.market ? ` <a href="#/markets/${W.market}">Explore this market</a>` : ''}</p>`;
   }
 
   function stepObjective(meta) {
@@ -124,7 +126,7 @@ export async function wizardView(main, from) {
     const nD = W.designs.length || 1, total = W.n_per_design * nD;
     const cat = meta.categories.find(c => c.id === W.category);
     return `<div class="grid2"><div class="card stack">
-      <div><div class="label">Product</div>${esc(W.product_name)} · ${esc(cat?.label)} · ${W.market === 'PAK' ? 'PKR' : 'USD'} ${esc(W.price)} · ${esc(meta.channels.find(c => c.id === W.channel)?.label)}</div>
+      <div><div class="label">Product</div>${esc(W.product_name)} · ${esc(cat?.label)} · ${esc(cur())} ${esc(W.price)} · ${esc(meta.channels.find(c => c.id === W.channel)?.label)}</div>
       <div><div class="label">Objective</div>${esc(meta.objectives.find(o => o.id === W.objective)?.label)}</div>
       <div><div class="label">Intended message</div>${esc(W.intended_message)}</div>
       <div><div class="label">Claims</div>${W.claims.filter(Boolean).map((c, i) => `${i + 1}. ${esc(c)}`).join('<br>')}</div>
@@ -153,7 +155,8 @@ export async function wizardView(main, from) {
 
   function validate() {
     const e = [];
-    if (W.step === 0) { if (!W.product_name?.trim()) e.push('Enter the product name.'); if (!(Number(W.price) > 0)) e.push('Enter a shelf price.'); }
+    if (W.step === 0 && !W.market) e.push('Choose a market.');
+    if (W.step === 1) { if (!W.product_name?.trim()) e.push('Enter the product name.'); if (!(Number(W.price) > 0)) e.push('Enter a shelf price.'); }
     if (W.step === 3) {
       const need = W.objective === 'pick_winner' || W.objective === 'redesign' ? 2 : 1;
       if (W.designs.length < need) e.push(`Upload ${need} design${need > 1 ? 's' : ''} for this objective.`);
