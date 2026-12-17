@@ -252,7 +252,7 @@
   - SHELFNOTES_MOCK_LLM
   - SHELFNOTES_OWNER_EMAILS
   - SHELFNOTES_OWNER_PASSWORD (owner dashboard Basic auth)
-  - N8N_BASE_URL (e.g. https://n8n.devplusops.com/webhook) + N8N_WEBHOOK_SECRET (same value as the n8n webhook credential)
+  - N8N_BASE_URL (https://n8n.devplusops.com/webhook) + SHELFNOTES_N8N_SECRET (same value as the n8n credential "ShelfNotes webhook key"). N8N_WEBHOOK_SECRET in Aown's Vercel is v1's secret: leave it alone. v2 variables are set for Preview only until the main site switches.
   - Dev only: SHELFNOTES_DEV_STORE=1, SHELFNOTES_DEV_AUTH=1
 
 ## 8a. Market pack facts (for UI and report)

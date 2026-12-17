@@ -20,7 +20,8 @@ export const STEP_PATH: Record<Step, string> = {
 
 export function n8nBase() {
   const base = process.env.N8N_BASE_URL?.trim().replace(/\/+$/, "");
-  const secret = process.env.N8N_WEBHOOK_SECRET?.trim();
+  // SHELFNOTES_N8N_SECRET is v2's own; N8N_WEBHOOK_SECRET belongs to the v1 workflows.
+  const secret = process.env.SHELFNOTES_N8N_SECRET?.trim() || process.env.N8N_WEBHOOK_SECRET?.trim();
   return base && secret ? { base, secret, suffix: process.env.N8N_PATH_SUFFIX?.trim() ?? "" } : null;
 }
 export const backendName = () => (n8nBase() ? "n8n" : "local");
