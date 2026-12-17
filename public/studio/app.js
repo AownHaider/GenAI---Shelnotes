@@ -37,8 +37,21 @@ route(/^\/studies$/, async main => {
   const meta = await getMeta();
   if (!state.authReady) { main.innerHTML = '<section class="st-page"><p class="st-loading">Loading…</p></section>'; return; }
   if (!state.user) return go('#/');
-  const [studies, me] = await Promise.all([api('/api/v2/studies'), state.me ? state.me : api('/api/v2/me')]);
+  // Show the last list we had straight away, then refresh it: the page no longer waits on the network.
+  const key = 'sn-studies-' + state.user.uid;
+  let cached = null;
+  try { cached = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch { /* ignore */ }
+  if (cached && state.me) drawStudies(main, meta, cached, state.me);
+  else main.innerHTML = '<section class="st-page"><h1 class="st-h1">Your studies</h1><p class="note" style="margin-top:12px">Loading your studies…</p></section>';
+  const shown = cached && state.me ? JSON.stringify([cached, state.me]) : '';
+  const [studies, me] = await Promise.all([api('/api/v2/studies'), api('/api/v2/me')]);
   state.me = me;
+  try { sessionStorage.setItem(key, JSON.stringify(studies)); } catch { /* ignore */ }
+  if (location.hash.replace(/^#/, '') !== '/studies') return;
+  if (JSON.stringify([studies, me]) !== shown) drawStudies(main, meta, studies, me);
+});
+
+function drawStudies(main, meta, studies, me) {
   const used = me.used.studies_30d, lim = me.limits.studies_per_30d;
   main.innerHTML = `<section class="st-page">
     <div class="spread"><div><h1 class="st-h1">Your studies</h1>
@@ -60,7 +73,7 @@ route(/^\/studies$/, async main => {
     ${meta.markets.map(m => `<tr><td><a href="#/markets/${m.code}">${esc(m.name)}</a></td><td class="num">${m.n.toLocaleString()}</td><td class="num">${m.segments.length}</td>
       <td>${shareBar(m.segments.map((s, i) => ({ label: s.name, value: s.share, color: SEG_COLORS[i] })), { compact: true })}</td></tr>`).join('')}</table>
   </section>`;
-});
+}
 
 function objLabel(meta, id) { return meta.objectives.find(o => o.id === id)?.label ?? id; }
 export function modeTag(mode) {

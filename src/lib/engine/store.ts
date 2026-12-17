@@ -7,7 +7,7 @@ export interface DocStore {
   get<T>(col: string, id: string): Promise<T | null>;
   set(col: string, id: string, data: object): Promise<void>;
   merge(col: string, id: string, data: object): Promise<void>;
-  list<T>(col: string, where?: { field: string; value: string }, limit?: number): Promise<(T & { _id: string })[]>;
+  list<T>(col: string, where?: { field: string; value: string }, limit?: number, fields?: string[]): Promise<(T & { _id: string })[]>;
   ids(col: string): Promise<string[]>;
   remove(col: string, id: string): Promise<void>;
 }
@@ -57,9 +57,10 @@ async function firestoreStore(): Promise<DocStore> {
     async get(col, id) { const s = await db.collection(col).doc(id).get(); return s.exists ? (s.data() as never) : null; },
     async set(col, id, data) { await db.collection(col).doc(id).set(clean(data)); },
     async merge(col, id, data) { await db.collection(col).doc(id).set(clean(data), { merge: true }); },
-    async list(col, where, limit = 200) {
+    async list(col, where, limit = 200, fields) {
       let q: FirebaseFirestore.Query = db.collection(col);
       if (where) q = q.where(where.field, "==", where.value);
+      if (fields?.length) q = q.select(...fields); // only the fields asked for, not whole documents
       const snap = await q.limit(limit).get();
       return snap.docs.map(d => ({ ...(d.data() as object), _id: d.id }) as never);
     },

@@ -6,12 +6,13 @@ export async function methodView(main) {
   main.innerHTML = `<section class="st-page method">
   <h1 class="st-h1">How ShelfNotes works</h1>
   <p class="lede">Every step below is a standard technique from survey research, consumer behaviour or statistics. The same method is used for every market; only the survey data and weights change.</p>
+  <div class="method-grid"><nav class="method-toc" aria-label="On this page"></nav><article>
 
-  <h2 class="st-h2">1. Start from real people in each market</h2>
+  <h2 class="st-h2">Start from real people in each market</h2>
   <p>Each market is built from the World Values Survey (wave 7), a face-to-face or online survey run to the same design in over 60 countries. It asks a representative sample of adults about their lives, not just their age and income: how happy and healthy they are, how secure their finances feel, what worries them, how much they trust companies and the media, how religious they are, how much control they feel over their lives, where they get information, and what they value. Those answers are what makes psychographics possible without collecting new data.</p>
   <p>The respondents are weighted so the sample matches the country's adult population. Every survey team supplies its own calibration weight; for Pakistan and the United States we also rake to census tables on age, sex, urban or rural, and region. From the weighted sample we generate synthetic consumers: each takes the profile of a real weighted respondent, and each of their answers is borrowed from one of their nearest neighbours with the same segment and demographics. No real person's record is copied, and the raw survey data never leaves our build pipeline, as the survey's licence requires.</p>
 
-  <h2 class="st-h2">2. Psychographics: from survey answers to indices</h2>
+  <h2 class="st-h2">Psychographics: from survey answers to indices</h2>
   <p>Psychographics describe how people think and live: their values, attitudes, worries and habits, as opposed to demographics, which describe who they are on paper. We measure them by grouping related survey questions into indices. For example:</p>
   <table class="tbl"><tr><th>Index</th><th>Built from questions about</th><th>Why it matters for packaging</th></tr>
     <tr><td>Financial security</td><td>Income step, savings, satisfaction with household finances, social class</td><td>Price sensitivity, value-for-money cues</td></tr>
@@ -21,35 +22,34 @@ export async function methodView(main) {
     <tr><td>Wellbeing, felt control, science optimism, digital media reliance, leisure</td><td>Happiness and health, freedom of choice, views on science, internet and social media use, importance of friends and leisure</td><td>Health claims, novelty, where people get information</td></tr></table>
   <p>We report each index's reliability (Cronbach's alpha) on the market pages, including the weak ones. These are built from general values questions, not from validated consumer scales such as brand consciousness, so we call them proxy indices.</p>
 
-  <h2 class="st-h2">3. Two kinds of segments</h2>
+  <h2 class="st-h2">Two kinds of segments</h2>
   <p><b>Value segments</b> describe who people are. They are found once per market from the indices above, using weighted principal component analysis and a Gaussian mixture model. The number of segments is chosen by stability: the largest number between 3 and 6 that comes out the same when the data are resampled, with every segment at least 8% of the market. We name segments after reading their data profiles, never the other way round, and every consumer keeps a probability of belonging to each segment, because real people sit between groups.</p>
   <p><b>Need-states</b> describe what people want from a particular category. They are found fresh in every study from how important each consumer rates the category's benefits (taste, price, health, trust and so on), following Haley's benefit segmentation. Ratings are centred within each person so the groups reflect what matters more to them, not how generously they use the scale. Need-states are cross-tabulated with value segments, so you can see who each need-state is made of.</p>
 
-  <h2 class="st-h2">4. Consumers grounded in their own answers</h2>
+  <h2 class="st-h2">Consumers grounded in their own answers</h2>
   <p>Each synthetic consumer is described to the language model only through first-person statements of their own survey answers, plus short shopping context for the category and market. Segment names are never shown to the model: research on AI personas shows that identity labels flatten answers into stereotypes.</p>
 
-  <h2 class="st-h2">5. Glance or look closely (Elaboration Likelihood Model)</h2>
+  <h2 class="st-h2">Glance or look closely (Elaboration Likelihood Model)</h2>
   <p>How carefully someone looks at a pack depends on motivation (how much the category matters to them, how much the price matters to their budget) and ability (education and the time the shopping channel allows). Low-elaboration consumers get a two-to-three-second glance at a small image in which fine print cannot be read; high-elaboration consumers look closely. So "nobody noticed the claim" can be a genuine finding.</p>
 
-  <h2 class="st-h2">6. A standard pack-test protocol</h2>
+  <h2 class="st-h2">A standard pack-test protocol</h2>
   <ol><li><b>Unaided</b>, before any claims are shown: what caught their eye, what they remember, what the product is, the main message, and their reactions on appeal, clarity, distinctiveness, value and purchase intent, all in their own words.</li>
   <li><b>Aided</b>: whether each claim was noticed, understood and believed; a means-end ladder from product feature to personal value (Reynolds and Gutman); benefit importance; and, with several designs, a forced choice.</li></ol>
   <p>Free-text answers are turned into 1 to 5 ratings with semantic similarity rating (Maier et al., 2025): each answer is compared in meaning with reference statements for every point on the scale. This matches real people's rating distributions much better than asking an AI for a number.</p>
 
-  <h2 class="st-h2">7. Statistics, not anecdotes</h2>
+  <h2 class="st-h2">Statistics, not anecdotes</h2>
   <p>Every score comes with a 95% interval. Differences between designs are tested for significance, drivers of purchase intent come from regression, and open answers are grouped by meaning, with every quote linked to the consumer who gave it.</p>
 
-  <h2 class="st-h2">8. Checked against real shoppers</h2>
+  <h2 class="st-h2">Checked against real shoppers</h2>
   <p>Real shoppers can take the same test through a link. They answer the same survey questions the segments are built from, so each is placed in a segment and paired with their closest synthetic twin. The gap between synthetic and real answers in each segment is then used to correct the synthetic results, borrowing strength across segments when a segment has few real shoppers (empirical Bayes).</p>
 
-  <h2 class="st-h2">9. Validation</h2>
-  ${val ? `${valSummary(val)}<table class="tbl"><tr><th>Market</th><th>Approach</th><th class="num">Distance from real answers (lower is better)</th><th class="num">Questions</th></tr>
-    ${val.rows.map(r => `<tr><td>${esc(r.market)}</td><td>${esc(r.method)}</td><td class="num">${r.jsd}</td><td class="num">${r.items}</td></tr>`).join('')}</table><p class="note">${esc(val.note || '')}</p>`
+  <h2 class="st-h2">Validation</h2>
+  ${val ? `${valSummary(val)}${valTable(val)}<p class="note">${esc(val.note || '')}</p>`
     : `<p>Synthetic consumers answer survey questions they were not given, and their answers are compared with what the real respondents in the same segment said. The comparison includes a plain "chat persona" that only gets a demographic description, random answers, and resampled real answers as the best possible. Results will appear here after the validation run.</p>`}
 
   <h2 class="st-h2">Where the pipeline runs</h2>
   <p>The research pipeline runs as five n8n workflows. The website samples the consumers, stores results and shows them; n8n does the work in between.</p>
-  <table class="tbl"><tr><th>Workflow</th><th>What it does</th></tr>
+  <table class="tbl"><tr><th style="width:150px">Workflow</th><th>What it does</th></tr>
     <tr><td>Fieldwork batch</td><td>Builds each consumer's first-look interview, calls the model, builds the follow-up on claims and needs, calls the model again, then scores every answer with semantic similarity rating</td></tr>
     <tr><td>Analyse study</td><td>Scores with confidence intervals, the claim funnel, purchase drivers, need-states, segment results, themes and the verdict</td></tr>
     <tr><td>Ask your market</td><td>Chooses who answers, reminds each consumer of their own interview, collects answers and writes a faithful summary</td></tr>
@@ -72,7 +72,29 @@ export async function methodView(main) {
   <li>The survey was fielded in 2017 to 2022 depending on the country, so attitudes may have shifted since.</li>
   <li>AI models are less faithful for non-Western and lower-literacy populations. Real-shopper calibration matters most there.</li>
   <li>Small vision models can miss fine print even when looking closely.</li></ul>
-  </section>`;
+  </article></div></section>`;
+  const toc = main.querySelector('.method-toc');
+  main.querySelectorAll('.method article h2').forEach((h, i) => {
+    h.id = 'm' + i;
+    const a = document.createElement('a'); a.href = 'javascript:void 0'; a.textContent = h.textContent;
+    a.onclick = () => h.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    toc.appendChild(a);
+  });
+  const links = [...toc.querySelectorAll('a')], heads = [...main.querySelectorAll('.method article h2')];
+  const mark = () => {
+    let k = 0; heads.forEach((h, i) => { if (h.getBoundingClientRect().top < 140) k = i; });
+    links.forEach((a, i) => a.classList.toggle('on', i === k));
+  };
+  mark(); window.addEventListener('scroll', mark, { passive: true });
+}
+
+function valTable(val) {
+  const methods = [['ShelfNotes', 'ShelfNotes'], ['Chat', 'Chat persona'], ['Random', 'Random answers'], ['Real', 'Real people resampled']];
+  const markets = [...new Set(val.rows.map(r => r.market))];
+  const get = (m, k) => val.rows.find(r => r.market === m && r.method.startsWith(k))?.jsd;
+  return `<p class="note" style="margin-top:14px">Distance from real answers by market (0 = identical, lower is better). Each market uses ${val.rows[0]?.items ?? 7} held-out survey questions.</p>
+  <table class="tbl"><tr><th>Market</th>${methods.map(([, l]) => `<th class="num">${l}</th>`).join('')}</tr>
+  ${markets.map(m => `<tr><td>${esc(m)}</td>${methods.map(([k]) => { const v = get(m, k); return `<td class="num">${v == null ? '' : k === 'ShelfNotes' ? `<b>${v.toFixed(3)}</b>` : v.toFixed(3)}</td>`; }).join('')}</tr>`).join('')}</table>`;
 }
 
 function valSummary(val) {

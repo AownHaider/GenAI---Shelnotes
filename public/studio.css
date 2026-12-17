@@ -138,8 +138,19 @@ input[type=range]{width:100%}
 .drawer{position:fixed;inset:0 0 0 auto;width:min(520px,100%);background:#fff;border-left:1px solid var(--line);z-index:15;overflow:auto;padding:26px;box-shadow:-20px 0 40px #0000000f}
 .drawer-close{position:absolute;right:18px;top:18px}
 .st-empty{text-align:center;padding:60px 0;color:var(--muted)}
-.method h2{margin-top:40px}
-.method p,.method li{max-width:74ch;font-size:14px}
+.method h2{margin-top:44px;scroll-margin-top:24px}
+.method article>h2:first-child{margin-top:0}
+.method p,.method li{font-size:14.5px;line-height:1.65}
+.method .lede{max-width:62ch}
+.method-grid{display:grid;grid-template-columns:220px minmax(0,760px);gap:56px;margin-top:40px;align-items:start}
+.method-toc{position:sticky;top:24px;display:flex;flex-direction:column;gap:2px;border-left:1px solid var(--line)}
+.method-toc a{font-size:13px;color:var(--muted);text-decoration:none;padding:5px 0 5px 14px;margin-left:-1px;border-left:2px solid transparent;line-height:1.35}
+.method-toc a:hover{color:var(--ink,#171717)}
+.method-toc a.on{color:#171717;border-left-color:#171717;font-weight:600}
+.method .tbl{margin-top:14px;width:100%}
+.method ol,.method ul{padding-left:20px}
+.method .tbl+p{margin-top:14px}
+@media(max-width:900px){.method-grid{grid-template-columns:1fr;gap:20px}.method-toc{display:none}}
 .banner{border:1px solid #f1d7a8;background:#fff8ea;border-radius:16px;padding:12px 16px;font-size:13px;margin-bottom:18px}
 @media(max-width:900px){.grid2,.grid3,.grid4,.verdict,.field-stage,.wiz{grid-template-columns:1fr}.designs{grid-template-columns:1fr}.steps{grid-template-columns:1fr 1fr}.wiz-steps{position:static;display:flex;flex-wrap:wrap;gap:10px}}
 
@@ -159,3 +170,7 @@ input[type=range]{width:100%}
 .how h3{font-size:15px;margin:0 0 6px}.how p{font-size:13px;color:var(--muted);margin:0}
 @media(max-width:900px){.how{grid-template-columns:1fr 1fr}}
 .method p+p{margin-top:12px}
+
+.tbl.noticed td .bar{display:block;margin-top:5px;height:6px;border-radius:3px;background:#e4e4e1;overflow:hidden;max-width:260px}
+.tbl.noticed td .bar span{display:block;height:100%;background:#171717;border-radius:3px}
+.tbl.noticed tr.muted td{color:var(--muted)}

@@ -31,7 +31,7 @@ export interface StudyDoc {
   status: "draft" | "fieldwork" | "analysing" | "complete" | "failed";
   config: Omit<StudyConfig, "designs"> & { designs: { id: string; label: string }[] };
   audience: AudienceFilter; audience_label: string; n_per_design: number; seed: number;
-  plan: PlanItem[]; batches_total: number; batches_done: number[]; failed: number;
+  plan: PlanItem[]; n_planned?: number; batches_total: number; batches_done: number[]; failed: number;
   usage: Usage; llm_mode: string; model: string; parent_id?: string | null; version: number;
   error?: string;
 }
@@ -119,7 +119,7 @@ export async function createStudy(input: CreateInput, owner: { uid: string; emai
     id, owner_uid: owner.uid, owner_email: owner.email, created_at: now, updated_at: now, title: input.title, objective: input.objective,
     status: "draft", config: { ...config, designs: designs.map(d => ({ id: d.id, label: d.label })) },
     audience: input.audience ?? {}, audience_label: input.audience_label ?? "Everyone", n_per_design: nPer, seed,
-    plan, batches_total: Math.ceil(plan.length / BATCH_SIZE), batches_done: [], failed: 0, usage: emptyUsage(),
+    plan, n_planned: plan.length, batches_total: Math.ceil(plan.length / BATCH_SIZE), batches_done: [], failed: 0, usage: emptyUsage(),
     llm_mode: llmMode(), model: llmConfig().model, parent_id: input.parent_id ?? null,
     version: input.parent_id ? ((await db.get<StudyDoc>(COL, input.parent_id))?.version ?? 1) + 1 : 1,
   };
@@ -248,9 +248,11 @@ export async function getRespondent(id: string, uid: string, agentId: string) {
 
 export async function listStudies(uid: string) {
   const db = await store();
-  const docs = await db.list<StudyDoc>(COL, { field: "owner_uid", value: uid }, 200);
+  // A study document carries its whole sampling plan; the list needs only a few fields.
+  const docs = await db.list<StudyDoc>(COL, { field: "owner_uid", value: uid }, 200,
+    ["title", "status", "config.market", "config.designs", "objective", "created_at", "n_per_design", "n_planned", "version", "parent_id"]);
   return docs.sort((a, b) => b.created_at.localeCompare(a.created_at)).map(d => ({
     id: d._id, title: d.title, status: d.status, market: d.config.market, objective: d.objective, created_at: d.created_at,
-    designs: d.config.designs.length, n: d.plan.length, version: d.version, parent_id: d.parent_id ?? null,
+    designs: d.config.designs.length, n: d.n_planned ?? d.plan?.length ?? d.n_per_design * d.config.designs.length, version: d.version, parent_id: d.parent_id ?? null,
   }));
 }

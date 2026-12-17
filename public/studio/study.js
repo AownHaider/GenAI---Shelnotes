@@ -3,7 +3,7 @@ import { ciRows, heatmap, funnel, shareBar, pmfBar, intentMap, traitBars } from 
 import { packAnalysis } from './pack.js';
 import { modeTag } from './app.js';
 
-const TABS = [['summary', 'Summary'], ['claims', 'Claims'], ['segments', 'Segments'], ['why', 'Why'], ['verbatims', 'In their words'], ['pack', 'Pack analysis'], ['ask', 'Ask your market'], ['shoppers', 'Real shoppers'], ['method', 'Method']];
+const TABS = [['summary', 'Summary'], ['claims', 'Claims'], ['segments', 'Segments'], ['why', 'Why'], ['verbatims', 'In their words'], ['pack', 'Design analysis'], ['ask', 'Ask your market'], ['shoppers', 'Real shoppers'], ['method', 'Method']];
 const CONSTRUCT_ORDER = ['purchase_intent', 'appeal', 'clarity', 'believability', 'uniqueness', 'value'];
 const LABEL = { purchase_intent: 'Purchase intent', appeal: 'Appeal', clarity: 'Clarity', believability: 'Believability', uniqueness: 'Distinctiveness', value: 'Value for money' };
 
@@ -200,12 +200,24 @@ function verbatims(d) {
   <div class="grid2 section" style="margin-top:18px">${themeList('What they took away', d.themes.takeaways)}${themeList('What they liked', d.themes.likes)}${themeList('What put them off', d.themes.dislikes)}${themeList('What confused them', d.themes.confusions)}</div>`;
 }
 
+function noticed(d) {
+  const fn = d.themes?.first_noticed || [], pe = d.pack_elements;
+  const top = fn[0] ? `<p class="note" style="margin-top:4px">Most common first answer: “${esc(fn[0].label)}”, given in much the same words by ${pct(fn[0].share)}.</p>` : '';
+  if (!pe) return `<h3 class="st-h3">What consumers say caught their eye first</h3>${top}${fn.length ? '' : '<p class="note">No answers yet.</p>'}
+    <p class="note" style="margin-top:8px">Studies run from today also break these answers down by part of the pack.</p>`;
+  const bar = v => `<span class="bar"><span style="width:${Math.round(v * 100)}%"></span></span>`;
+  const rows = [...pe.elements].sort((a, b) => b.first - a.first || b.recall - a.recall);
+  return `<h3 class="st-h3">What consumers noticed on the pack</h3>${top}
+    <table class="tbl noticed" style="margin-top:12px"><tr><th>Part of the pack</th><th class="num">Noticed first</th><th class="num">Remembered at all</th></tr>
+    ${rows.map(e => `<tr${e.recall ? '' : ' class="muted"'}><td>${esc(e.label)}${bar(e.first)}</td><td class="num">${pct(e.first)}</td><td class="num">${pct(e.recall)}</td></tr>`).join('')}
+    ${pe.claims.map(c => `<tr${c.recall ? '' : ' class="muted"'}><td>Your claim “${esc(c.text)}”${bar(c.first)}</td><td class="num">${pct(c.first)}</td><td class="num">${pct(c.recall)}</td></tr>`).join('')}</table>
+    <p class="note" style="margin-top:10px">${pct(pe.any_claim_first)} mentioned one of your claims as the first thing they noticed. Coded from “What caught your eye first?” and “What do you remember seeing?”, both asked before any claims were shown; one answer can mention several parts. Consumers shown the same image tend to agree on its most visible feature, so look at which parts registered at all, not only at the top answer.</p>`;
+}
+
 function pack(d) {
-  const fn = d.themes?.first_noticed || [];
-  return `<p class="lede">Two views of attention. The map is computed from the image alone (a computer-vision saliency model, no AI and no personas): where contrast and colour pull the eye first. Next to it, what this study's consumers said caught their eye first.</p>
-  <div class="grid2 section" style="margin-top:18px"><div class="card"><div id="pack-visual"><p class="note">Analysing image…</p></div></div>
-  <div class="stack"><div class="card"><h3 class="st-h3">What consumers say caught their eye first</h3>
-    ${fn.length ? fn.map(t => `<div class="takeaway"><span>${esc(t.label)}<span class="bar"><span style="width:${Math.round(t.share * 100)}%"></span></span></span><b>${pct(t.share)}</b></div>`).join('') + `<p class="note" style="margin-top:8px">Grouped from the open answer to “What caught your eye first?”, asked before any claims were shown.</p>` : '<p class="note">No answers yet.</p>'}</div>
+  return `<p class="lede">Two views of attention. The map is computed from the image alone (a computer-vision saliency model, no AI and no personas): where contrast and colour pull the eye first. Next to it, what this study's consumers said they noticed.</p>
+  <div class="grid2 section" style="margin-top:18px;align-items:start"><div class="card"><div id="pack-visual"><p class="note">Analysing image…</p></div></div>
+  <div class="stack"><div class="card">${noticed(d)}</div>
   <div class="card" id="pack-metrics"></div></div></div>
   <p class="note" style="margin-top:10px">About the map: spectral-residual saliency (Hou & Zhang 2007) on the three CIELAB colour channels, with a centre bias from eye-tracking research. Models of this kind predict early, bottom-up fixations reasonably well but miss top-down attention to text, faces and brands, so treat it as a check on visual contrast rather than a substitute for eye tracking.</p>`;
 }

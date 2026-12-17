@@ -181,6 +181,46 @@ async function themes(texts: { text: string; agent_id: string }[], usage: Usage,
   });
 }
 
+// Pack elements: which parts of the pack each consumer mentions, coded with a fixed word list so the
+// result is transparent and repeatable. Open answers about one pack often agree on the single most
+// visible thing; coding by element shows what else registered and whether any claim was seen unprompted.
+const STOP = new Set(["the", "and", "with", "for", "from", "your", "our", "you", "per", "real", "more", "less", "no", "all", "new", "of", "a", "an", "in", "on", "to", "is", "it"]);
+const words = (t: string) => (t.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+export function packElements(cfg: StudyConfig, raws: AgentResponse[]) {
+  const inClaims = new Set(cfg.claims.flatMap(c => words(c.text)));
+  // product name words that are also claim words ("mango" in "Mango Juice" and "Real mango") say nothing about the name
+  const nameWords = words(cfg.product_name).filter(w => w.length > 2 && !STOP.has(w) && !inClaims.has(w));
+  const ELEMENTS: { id: string; label: string; test: (t: string, ws: string[]) => boolean }[] = [
+    { id: "colour", label: "Colour", test: t => /\b(colou?rs?|colou?rful|bright|vivid|vibrant|neon|pastel|red|orange|yellow|green|blue|purple|pink|black|white|gold(en)?|silver|brown|teal|turquoise|maroon|beige|grey|gray)\b/i.test(t) },
+    { id: "name", label: "Brand or product name", test: (t, ws) => /\b(brand|logo|name|wordmark)\b/i.test(t) || /['"‘“][^'"’”]{2,40}['"’”]/.test(t) || (nameWords.length > 0 && nameWords.some(w => ws.includes(w))) },
+    { id: "picture", label: "Picture or illustration", test: t => /\b(pictures?|images?|photos?|illustrations?|drawings?|graphics?|icons?|characters?|mascots?|splash(es)?|fruits?|artwork|patterns?|visuals?)\b/i.test(t) },
+    { id: "words", label: "Headline or label text", test: t => /\b(text|headline|font|letters?|lettering|writing|words?|tagline|slogan|labels?)\b/i.test(t) },
+    { id: "shape", label: "Shape, size or material", test: t => /\b(shapes?|shaped|sizes?|tall|slim|sleek|curv\w*|caps?|lids?|transparent|clear|glossy|matte|shiny|metallic|foil|wrapper|pouch|cans?|carton|jars?)\b/i.test(t) },
+    { id: "price", label: "Price or offer", test: t => /\b(price|offer|discount|deal|sale|cheap|free)\b|%/i.test(t) },
+  ];
+  const claimWords = cfg.claims.map(c => words(c.text).filter(w => w.length > 2 && !STOP.has(w)));
+  const claimHit = (ws: string[], j: number) => {
+    const cw = claimWords[j];
+    if (!cw.length) return false;
+    const hits = cw.filter(w => ws.includes(w) || ws.some(x => x.length > 4 && w.length > 4 && (x.startsWith(w.slice(0, 5)) || w.startsWith(x.slice(0, 5))))).length;
+    return hits >= Math.max(1, Math.ceil(cw.length * 0.6));
+  };
+  const ok = raws.filter(r => r.unaided);
+  const firsts = ok.map(r => r.unaided.first_noticed || "");
+  const recalls = ok.map(r => [r.unaided.first_noticed, ...(r.unaided.recall ?? [])].filter(Boolean).join(" ; "));
+  const share = (xs: boolean[]) => (xs.length ? Math.round((xs.filter(Boolean).length / xs.length) * 1000) / 1000 : 0);
+  const code = (t: string) => { const ws = words(t); return { el: ELEMENTS.map(e => e.test(t, ws)), cl: cfg.claims.map((_, j) => claimHit(ws, j)) }; };
+  const F = firsts.map(code), R = recalls.map(code);
+  return {
+    n: ok.length,
+    elements: ELEMENTS.map((e, i) => ({ id: e.id, label: e.label, first: share(F.map(x => x.el[i])), recall: share(R.map(x => x.el[i])),
+      example: firsts.find((t, k) => F[k].el[i]) ?? null })),
+    claims: cfg.claims.map((c, j) => ({ claim_id: c.id, text: c.text, first: share(F.map(x => x.cl[j])), recall: share(R.map(x => x.cl[j])) })),
+    any_claim_first: share(F.map(x => x.cl.some(Boolean))),
+    nothing_coded: share(F.map(x => !x.el.some(Boolean) && !x.cl.some(Boolean))),
+  };
+}
+
 export async function analyse(cfg: StudyConfig, market: MarketPack, agents: Map<string, Agent>, responses: AgentResponse[], scored: ScoredResponse[], usage: Usage, seed: number) {
   const segNames = market.segments.map(s => s.name ?? s.id);
   const cat = CATEGORIES[cfg.category];
@@ -237,6 +277,7 @@ export async function analyse(cfg: StudyConfig, market: MarketPack, agents: Map<
         takeaways: await themes(raws.map(r => ({ text: r.unaided.main_message, agent_id: r.agent_id })), usage),
         first_noticed: await themes(raws.map(r => ({ text: r.unaided.first_noticed, agent_id: r.agent_id })), usage, 5),
       },
+      pack_elements: packElements(cfg, raws),
       by_depth: (["glance", "considered"] as const).map(m => {
         const dr = rows.filter(r => r.mode === m);
         return { mode: m, n: dr.length, purchase: dr.length ? Math.round(mean(dr.map(r => r.ssr.purchase_intent.mean)) * 100) / 100 : null,

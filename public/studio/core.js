@@ -91,10 +91,10 @@ export async function render() {
     const m = h.match(r.pattern);
     if (m) {
       const main = $('#main');
+      updateNav(h);
       try { await r.view(main, ...m.slice(1)); }
       catch (e) { main.innerHTML = `<section class="st-page"><div class="st-empty"><h2>Something went wrong</h2><p>${esc(e.message)}</p><a class="button outline" href="#/studies">Back to your studies</a></div></section>`; }
       window.scrollTo({ top: 0 });
-      updateNav(h);
       return;
     }
   }
