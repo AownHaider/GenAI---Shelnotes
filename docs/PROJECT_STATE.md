@@ -179,7 +179,7 @@
    - Env: OPENROUTER_API_KEY, the Firebase vars (same as the old project), SHELFNOTES_OWNER_EMAILS, SHELFNOTES_OWNER_PASSWORD, optionally N8N_LLM_BATCH_WEBHOOK_URL + N8N_WEBHOOK_SECRET.
    - Add the new domain to Firebase Auth authorized domains.
 3. Optional: in n8n, attach the 2 credentials to "ShelfNotes v2 - LLM batch executor" and activate it.
-4. Decide whether "/" should open the studio (currently the old landing page; the studio is at /studio).
+4. ~~Homepage~~ DONE: "/" opens the studio (also at /studio); the old v1 landing is at /index.html.
 5. Live smoke test: one small study (2 designs × 30), one ask, 2-3 real-shopper submissions.
 - **Env vars for v2:**
   - OPENROUTER_API_KEY
