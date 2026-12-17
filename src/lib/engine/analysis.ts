@@ -1,0 +1,213 @@
+// Scores raw agent interviews with SSR + embeddings and aggregates them into the
+// results: KPI cards with CIs, claim funnel, segment heatmap, drivers, ladders,
+// verbatim themes, forced choice, design comparison and a rule-based verdict.
+import type { Agent, MarketPack } from "./markets";
+import { CATEGORIES, VALUES } from "./categories";
+import type { AgentResponse, StudyConfig } from "./protocol";
+import { CONSTRUCTS, scoreTexts, type Construct, type Ssr } from "./ssr";
+import { cosine, embed, type Usage } from "./llm";
+import { bootMean, drivers, mean, permutationTest, wilson } from "./stats";
+
+export interface ScoredResponse {
+  agent_id: string; design_id: string; segment: number; mode: "glance" | "considered";
+  ssr: Record<Construct, Ssr>;
+  claims: { claim_id: string; noticed: number; unaided: number; understood: number; believe: Ssr }[];
+  message_match: number; // cosine(main message, intended message)
+  choice: string | null;
+}
+
+const MATCH = { claim: 0.5, message: 0.45, understood: 0.55, cluster: 0.82 };
+
+export async function scoreResponses(cfg: StudyConfig, agents: Map<string, Agent>, responses: AgentResponse[], usage: Usage): Promise<ScoredResponse[]> {
+  const ok = responses.filter(r => !r.error && r.unaided && r.aided);
+  const field: Record<Exclude<Construct, "believability">, (r: AgentResponse) => string> = {
+    purchase_intent: r => r.unaided.purchase_text, appeal: r => r.unaided.appeal_text, clarity: r => r.unaided.clarity_text,
+    uniqueness: r => r.unaided.uniqueness_text, value: r => r.unaided.value_text,
+  };
+  const ssr: Record<string, Ssr[]> = {};
+  for (const [k, f] of Object.entries(field)) ssr[k] = await scoreTexts(k as Construct, ok.map(f), usage);
+  // believability per claim
+  const beliefTexts = ok.flatMap(r => cfg.claims.map(c => r.aided.claims.find(x => x.claim_id === c.id)?.belief_text ?? ""));
+  const beliefs = await scoreTexts("believability", beliefTexts, usage);
+  ssr.believability = ok.map((_, i) => {
+    const xs = beliefs.slice(i * cfg.claims.length, (i + 1) * cfg.claims.length);
+    const pmf = [0, 1, 2, 3, 4].map(j => mean(xs.map(x => x.pmf[j])));
+    return { pmf, mean: mean(xs.map(x => x.mean)), top2: mean(xs.map(x => x.top2)) };
+  });
+  // message match + unaided claim recall + understanding (embedding similarity)
+  const claimVecs = await embed(cfg.claims.map(c => c.text), usage);
+  const [intended] = await embed([cfg.intended_message], usage);
+  const mainVecs = await embed(ok.map(r => r.unaided.main_message || "nothing"), usage);
+  const recallTexts = ok.map(r => [...(r.unaided.recall ?? []), r.unaided.first_noticed].filter(Boolean).slice(0, 6));
+  const recallVecs = await embed(recallTexts.flat().length ? recallTexts.flat() : ["nothing"], usage);
+  const underVecs = await embed(ok.flatMap(r => cfg.claims.map(c => r.aided.claims.find(x => x.claim_id === c.id)?.understood_as || "no idea")), usage);
+  let cursor = 0;
+  return ok.map((r, i) => {
+    const rv = recallVecs.slice(cursor, cursor + recallTexts[i].length);
+    cursor += recallTexts[i].length;
+    return {
+      agent_id: r.agent_id, design_id: r.design_id, segment: agents.get(r.agent_id)?.segment ?? -1, mode: r.depth.mode,
+      ssr: Object.fromEntries(Object.keys(CONSTRUCTS).map(k => [k, ssr[k][i]])) as Record<Construct, Ssr>,
+      claims: cfg.claims.map((c, j) => {
+        const a = r.aided.claims.find(x => x.claim_id === c.id);
+        const unaided = Math.max(cosine(mainVecs[i], claimVecs[j]), ...rv.map(v => cosine(v, claimVecs[j])));
+        return {
+          claim_id: c.id,
+          noticed: a?.noticed === "yes" ? 1 : a?.noticed === "unsure" ? 0.5 : 0,
+          unaided: unaided >= MATCH.claim ? 1 : 0,
+          understood: cosine(underVecs[i * cfg.claims.length + j], claimVecs[j]) >= MATCH.understood ? 1 : 0,
+          believe: beliefs[i * cfg.claims.length + j],
+        };
+      }),
+      message_match: Math.round(cosine(mainVecs[i], intended) * 1000) / 1000,
+      choice: r.aided.choice?.design_id ?? null,
+    };
+  });
+}
+
+function kpis(rows: ScoredResponse[], seed: number) {
+  const out: Record<string, { mean: ReturnType<typeof bootMean>; top2: ReturnType<typeof bootMean> }> = {};
+  for (const k of Object.keys(CONSTRUCTS)) {
+    out[k] = { mean: bootMean(rows.map(r => r.ssr[k as Construct].mean), seed), top2: bootMean(rows.map(r => r.ssr[k as Construct].top2), seed + 1) };
+  }
+  return out;
+}
+
+async function themes(texts: { text: string; agent_id: string }[], usage: Usage, max = 6) {
+  const clean = texts.filter(t => t.text && !/^(nothing|none|no|n\/a|-)\.?$/i.test(t.text.trim()));
+  if (!clean.length) return [];
+  const vecs = await embed(clean.map(t => t.text), usage);
+  const clusters: { centre: number[]; members: number[] }[] = [];
+  vecs.forEach((v, i) => {
+    let best = -1, bs = MATCH.cluster;
+    clusters.forEach((c, j) => { const s = cosine(v, c.centre); if (s > bs) { bs = s; best = j; } });
+    if (best < 0) clusters.push({ centre: v, members: [i] });
+    else {
+      const c = clusters[best];
+      c.members.push(i);
+      c.centre = c.centre.map((x, d) => x + (v[d] - x) / c.members.length);
+    }
+  });
+  return clusters.sort((a, b) => b.members.length - a.members.length).slice(0, max).map(c => {
+    const central = c.members.reduce((b, m) => (cosine(vecs[m], c.centre) > cosine(vecs[b], c.centre) ? m : b), c.members[0]);
+    return { label: clean[central].text, count: c.members.length, share: Math.round((c.members.length / clean.length) * 1000) / 1000,
+      quotes: c.members.slice(0, 4).map(m => clean[m]) };
+  });
+}
+
+export async function analyse(cfg: StudyConfig, market: MarketPack, agents: Map<string, Agent>, responses: AgentResponse[], scored: ScoredResponse[], usage: Usage, seed: number) {
+  const segNames = market.segments.map(s => s.name ?? s.id);
+  const respBy = new Map(responses.map(r => [r.agent_id + "|" + r.design_id, r]));
+  const designs = [];
+  for (const d of cfg.designs) {
+    const rows = scored.filter(s => s.design_id === d.id);
+    const raws = rows.map(r => respBy.get(r.agent_id + "|" + r.design_id)!).filter(Boolean);
+    const claims = cfg.claims.map(c => {
+      const cs = rows.map(r => r.claims.find(x => x.claim_id === c.id)!).filter(Boolean);
+      const seen = cs.filter(x => x.noticed === 1);
+      return {
+        claim_id: c.id, text: c.text,
+        unaided: wilson(cs.filter(x => x.unaided).length, cs.length),
+        noticed: wilson(seen.length, cs.length),
+        understood: wilson(cs.filter(x => x.noticed === 1 && x.understood).length, cs.length),
+        believed: bootMean(cs.map(x => x.believe.top2), seed + 11),
+        misreadings: raws.map(r => ({ agent_id: r.agent_id, text: r.aided.claims.find(x => x.claim_id === c.id)?.understood_as ?? "" }))
+          .filter((m, i) => cs[i] && !cs[i].understood && m.text).slice(0, 5),
+      };
+    });
+    const bySeg = market.segments.map((_, si) => {
+      const sr = rows.filter(r => r.segment === si);
+      return {
+        segment: si, name: segNames[si], n: sr.length,
+        ...Object.fromEntries(Object.keys(CONSTRUCTS).map(k => [k, sr.length ? Math.round(mean(sr.map(r => r.ssr[k as Construct].mean)) * 100) / 100 : null])),
+        purchase_top2: sr.length ? Math.round(mean(sr.map(r => r.ssr.purchase_intent.top2)) * 1000) / 1000 : null,
+        message_match: sr.length ? Math.round(mean(sr.map(r => r.message_match)) * 1000) / 1000 : null,
+      };
+    });
+    const drv = drivers(["appeal", "clarity", "believability", "uniqueness", "value"],
+      rows.map(r => [r.ssr.appeal.mean, r.ssr.clarity.mean, r.ssr.believability.mean, r.ssr.uniqueness.mean, r.ssr.value.mean]),
+      rows.map(r => r.ssr.purchase_intent.mean), seed + 5);
+    const ladderCounts = VALUES.map(v => ({ value_id: v.id, label: v.label, count: raws.filter(r => r.aided.ladder?.value_id === v.id).length }))
+      .filter(v => v.count > 0).sort((a, b) => b.count - a.count);
+    const chains = await themes(raws.map(r => ({ text: `${r.aided.ladder?.attribute} → ${r.aided.ladder?.consequence} → ${VALUES.find(v => v.id === r.aided.ladder?.value_id)?.label ?? ""}`, agent_id: r.agent_id })), usage, 6);
+    designs.push({
+      design_id: d.id, label: d.label, n: rows.length,
+      depth: { glance: rows.filter(r => r.mode === "glance").length, considered: rows.filter(r => r.mode === "considered").length },
+      kpis: kpis(rows, seed),
+      message_match: { mean: bootMean(rows.map(r => r.message_match), seed + 3), matched: wilson(rows.filter(r => r.message_match >= MATCH.message).length, rows.length) },
+      claims, segments: bySeg, drivers: drv,
+      ladders: { values: ladderCounts, chains },
+      themes: {
+        likes: await themes(raws.map(r => ({ text: r.unaided.likes, agent_id: r.agent_id })), usage),
+        dislikes: await themes(raws.map(r => ({ text: r.unaided.dislikes, agent_id: r.agent_id })), usage),
+        confusions: await themes(raws.map(r => ({ text: r.unaided.confusions, agent_id: r.agent_id })), usage),
+        takeaways: await themes(raws.map(r => ({ text: r.unaided.main_message, agent_id: r.agent_id })), usage),
+      },
+      by_depth: (["glance", "considered"] as const).map(m => {
+        const dr = rows.filter(r => r.mode === m);
+        return { mode: m, n: dr.length, purchase: dr.length ? Math.round(mean(dr.map(r => r.ssr.purchase_intent.mean)) * 100) / 100 : null,
+          clarity: dr.length ? Math.round(mean(dr.map(r => r.ssr.clarity.mean)) * 100) / 100 : null,
+          message_match: dr.length ? Math.round(mean(dr.map(r => r.message_match)) * 1000) / 1000 : null };
+      }),
+    });
+  }
+  // benefit importance by segment (Haley): from aided answers
+  const cat = CATEGORIES[cfg.category];
+  const benefits = cat.benefits.map(b => ({
+    id: b.id, label: b.label,
+    overall: Math.round(mean(responses.filter(r => r.aided).map(r => r.aided.benefit_importance?.[b.id] ?? NaN).filter(Number.isFinite)) * 100) / 100,
+    by_segment: market.segments.map((_, si) => {
+      const xs = responses.filter(r => r.aided && agents.get(r.agent_id)?.segment === si).map(r => r.aided.benefit_importance?.[b.id] ?? NaN).filter(Number.isFinite);
+      return xs.length ? Math.round(mean(xs) * 100) / 100 : null;
+    }),
+  }));
+  // forced choice + design comparison
+  let choice: { overall: { design_id: string; label: string; share: ReturnType<typeof wilson> }[]; by_segment: { segment: number; name: string; n: number; shares: (number | null)[] }[] } | null = null;
+  let comparison: unknown = null;
+  if (cfg.designs.length > 1) {
+    const picks = scored.filter(s => s.choice);
+    choice = {
+      overall: cfg.designs.map(d => ({ design_id: d.id, label: d.label, share: wilson(picks.filter(p => p.choice === d.id).length, picks.length) })),
+      by_segment: market.segments.map((_, si) => {
+        const sp = picks.filter(p => p.segment === si);
+        return { segment: si, name: segNames[si], n: sp.length, shares: cfg.designs.map(d => sp.length ? Math.round((sp.filter(p => p.choice === d.id).length / sp.length) * 1000) / 1000 : null) };
+      }),
+    };
+    const [a, b] = cfg.designs;
+    comparison = cfg.designs.slice(1).map(o => ({
+      a: a.id, b: o.id,
+      purchase: permutationTest(scored.filter(s => s.design_id === a.id).map(s => s.ssr.purchase_intent.mean), scored.filter(s => s.design_id === o.id).map(s => s.ssr.purchase_intent.mean), seed + 21),
+      appeal: permutationTest(scored.filter(s => s.design_id === a.id).map(s => s.ssr.appeal.mean), scored.filter(s => s.design_id === o.id).map(s => s.ssr.appeal.mean), seed + 22),
+      message_match: permutationTest(scored.filter(s => s.design_id === a.id).map(s => s.message_match), scored.filter(s => s.design_id === o.id).map(s => s.message_match), seed + 23),
+    }));
+    void b;
+  }
+  return { designs, benefits, choice, comparison, verdict: verdict(cfg, designs, choice) };
+}
+
+type DesignResult = { design_id: string; label: string; kpis: ReturnType<typeof kpis>; claims: { claim_id: string; text: string; noticed: { value: number | null }; understood: { value: number | null }; believed: { value: number | null } }[]; message_match: { matched: { value: number | null } }; segments: { name: string; purchase_top2: number | null; n: number }[]; depth: { glance: number; considered: number }; by_depth: { mode: string; message_match: number | null }[] };
+
+function verdict(cfg: StudyConfig, designs: DesignResult[], choice: { overall: { design_id: string; label: string; share: { value: number | null } }[] } | null) {
+  const pct = (v: number | null | undefined) => (v == null ? "n/a" : Math.round(v * 100) + "%");
+  const best = choice ? [...choice.overall].sort((a, b) => (b.share.value ?? 0) - (a.share.value ?? 0))[0] : null;
+  const lead = designs.find(d => d.design_id === best?.design_id) ?? designs[0];
+  const actions: { title: string; detail: string; metric: string }[] = [];
+  const weakNotice = [...lead.claims].sort((a, b) => (a.noticed.value ?? 0) - (b.noticed.value ?? 0))[0];
+  if (weakNotice && (weakNotice.noticed.value ?? 0) < 0.5) actions.push({ title: `Make "${weakNotice.text}" easier to see`, detail: `Only ${pct(weakNotice.noticed.value)} of shoppers noticed it. Move it up the visual hierarchy, enlarge it, or turn it into a badge or icon.`, metric: "noticed" });
+  const weakBelief = [...lead.claims].sort((a, b) => (a.believed.value ?? 0) - (b.believed.value ?? 0))[0];
+  if (weakBelief && (weakBelief.believed.value ?? 1) < 0.5) actions.push({ title: `Back up "${weakBelief.text}" with proof`, detail: `Only ${pct(weakBelief.believed.value)} found it believable. Add a number, certification, ingredient call-out or source next to the claim.`, metric: "believed" });
+  const weakUnder = [...lead.claims].sort((a, b) => (a.understood.value ?? 0) - (b.understood.value ?? 0))[0];
+  if (weakUnder && (weakUnder.understood.value ?? 1) < 0.4) actions.push({ title: `Reword "${weakUnder.text}"`, detail: `Shoppers who noticed it often read it differently (${pct(weakUnder.understood.value)} understood it as intended). Use plainer words.`, metric: "understood" });
+  const glance = lead.by_depth.find(d => d.mode === "glance");
+  if (glance && lead.depth.glance > lead.depth.considered && (glance.message_match ?? 1) < 0.45) actions.push({ title: "Win the glance", detail: `Most shoppers in this channel only glance (${lead.depth.glance} of ${lead.depth.glance + lead.depth.considered}). At a glance the takeaway drifts from your intended message, so make the single core message larger and simpler.`, metric: "message_match" });
+  if ((lead.kpis.value.mean.value ?? 3) < 2.8) actions.push({ title: "Address price perception", detail: `Value for money scores ${lead.kpis.value.mean.value}/5. Consider a smaller pack size, an explicit per-serving price, or stronger quality cues.`, metric: "value" });
+  const segs = [...lead.segments].filter(s => s.n >= 5).sort((a, b) => (b.purchase_top2 ?? 0) - (a.purchase_top2 ?? 0));
+  return {
+    lead_design: lead.design_id,
+    headline: designs.length > 1 && best
+      ? `${best.label} wins: ${pct(best.share.value)} would choose it; purchase intent ${lead.kpis.purchase_intent.mean.value}/5.`
+      : `Purchase intent ${lead.kpis.purchase_intent.mean.value}/5 (top-2-box ${pct(lead.kpis.purchase_intent.top2.value)}); ${pct(lead.message_match.matched.value)} took away your intended message.`,
+    strongest_segment: segs[0]?.name ?? null, weakest_segment: segs[segs.length - 1]?.name ?? null,
+    actions: actions.slice(0, 3),
+  };
+}

@@ -122,6 +122,27 @@
   - Synthetic agents: k-NN item-wise donor mixing within segment × age × sex × urban. Checked: 0 exact copies of any WVS respondent; median best overlap ~70%.
   - The Q47/Q48 error in the theory brief is fixed.
 
+- 17 Dec ~02:30: **Engine built** (`src/lib/engine/`, all typechecked):
+  - `markets.ts`: packs, audience filters, stratified sampling, GMM classifier. Matches sklearn on 300/300 agents.
+  - `categories.ts`: benefits, involvement, market shopping context.
+  - `persona.ts`: first-person grounding from answers; ELM depth.
+  - `llm.ts`: OpenRouter chat/embeddings, mock mode, `chatBatch` via n8n if `N8N_LLM_BATCH_WEBHOOK_URL`.
+  - `ssr.ts`: 6 constructs × 3 anchor sets.
+  - `protocol.ts`: stage 1 unaided + stage 2 aided/ladder/benefits/choice.
+  - `stats.ts`: bootstrap, permutation, Wilson, OLS drivers + Pratt, EB shrinkage, JSD.
+  - `analysis.ts`, `service.ts` (lifecycle, batches of 6), `ask.ts`, `human.ts`, `store.ts` (Firestore or `.data/` dev file store), `api.ts` (auth, plans/limits).
+  - Routes under `src/app/api/v2/`.
+  - Mock end-to-end test: `SHELFNOTES_MOCK_LLM=1 SHELFNOTES_DEV_STORE=1 npx tsx scripts/dev/e2e-mock.ts`.
+  - Postmaterialism switched to Y002 (askable Q154/Q155) and kept as a trait. Pakistan is now k=4 with ARI 0.63: no k reached 0.70, so the fallback picked the most stable. Report this.
+- **Env vars for v2:**
+  - OPENROUTER_API_KEY
+  - SHELFNOTES_AGENT_MODEL (default = OPENROUTER_MODEL or gpt-5-nano)
+  - SHELFNOTES_EMBED_MODEL
+  - SHELFNOTES_MOCK_LLM
+  - SHELFNOTES_OWNER_EMAILS
+  - N8N_LLM_BATCH_WEBHOOK_URL + N8N_WEBHOOK_SECRET
+  - Dev only: SHELFNOTES_DEV_STORE=1, SHELFNOTES_DEV_AUTH=1
+
 ## 8a. Market pack facts (for UI and report)
 - **Indices (0–1):**
   - wellbeing (Q46, Q47, Q49)
@@ -138,16 +159,17 @@
   - Alphas are stored in the pack. Pakistan's religiosity alpha is 0.10 because of a ceiling effect (almost everyone answers 10); say so honestly.
 - **Why binary items aren't GMM features:** the first run made degenerate clusters (thrift yes/no, posterior 1.0).
 - **Choosing k:** BIC keeps decreasing on ordinal data, so k = the largest value in 3..6 with bootstrap ARI ≥ 0.70 and every segment ≥ 8%.
-- **Pakistan segments:**
-  - S1 Connected Devout Strivers, 40.8%
-  - S2 Settled Pragmatists, 35.7%
-  - S3 Hopeful Offline Households, 23.5%
-- **US segments:**
-  - S1 Digital Mainstream, 41.2%
-  - S2 Offline Contented Believers, 16.7%
-  - S3 Strained Sceptics, 16.2%
-  - S4 Secure Traditionalists, 15.7%
-  - S5 Affluent Secular Progressives, 10.1%
+- **Pakistan segments (current, k=4):**
+  - S1 Settled Pragmatists, 30.0%
+  - S2 Squeezed Households, 29.1%
+  - S3 Connected Devout Aspirers, 20.6%
+  - S4 Hopeful Offline Strivers, 20.3%
+- **US segments (k=4, ARI 0.82):**
+  - S1 Digital Mainstream, 47.2%
+  - S2 Strained Sceptics, 24.8%
+  - S3 Contented Believers, 15.8%
+  - S4 Affluent Secular Progressives, 12.2%
+- **GMM features (9):** wellbeing, financial_security, economic_anxiety, scepticism, religiosity, agency, science_optimism, digital, leisure. Traits: postmaterialism, eco_priority, thrift, independence.
 - **Segment names** live in `scripts/market_pipeline/segment_labels.json`.
 - **Human classification** must use the same items (screener = the WVS items in the pack's `items` + `indices`). Steps: compute indices → z using `standardisation` → subtract `pca.mean`, multiply by components → GMM posterior using `segmentation.gmm`.
 - **Rebuild:** `python3 scripts/market_pipeline/build_market_pack.py` (needs /home/user/wvs_data/{pak,usa}.csv, which are extracted from the WVS CSV and are never in git).

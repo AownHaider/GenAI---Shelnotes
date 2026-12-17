@@ -249,6 +249,10 @@ def fit_gmm(Z, w, ks=range(2, 8), min_share=0.08, stable_ari=0.70, rng=None):
     return best, results
 
 
+def nn(v):
+    return None if v is None or (isinstance(v, float) and math.isnan(v)) or (not isinstance(v, str) and pd.isna(v)) else v
+
+
 def describe_segment(z):
     """Short data-driven descriptor from the most distinctive indices."""
     order = sorted(z.items(), key=lambda kv: -abs(kv[1]))
@@ -399,10 +403,10 @@ def build(market_code, wvs_dir, out_dir, census_dir, n_agents=1500):
         if len(same) < 6:
             same = np.where(labels == labels[i])[0]
         d = np.linalg.norm(X[same] - X[i], axis=1)
-        nn = same[np.argsort(d)[1:6]] if len(same) > 6 else same
+        nbrs = same[np.argsort(d)[1:6]] if len(same) > 6 else same
         answers = {}
         for c in raw_items.columns:
-            donor = nn[rng.integers(len(nn))]
+            donor = nbrs[rng.integers(len(nbrs))]
             v = raw_items.iloc[donor][c]
             if pd.isna(v):
                 v = raw_items.iloc[i][c]
@@ -431,9 +435,9 @@ def build(market_code, wvs_dir, out_dir, census_dir, n_agents=1500):
             segment=int(pz.argmax()),
             segment_posterior=[round(float(v), 3) for v in pz],
             age=int(min(max(age, lo), min(hi, 85))),
-            age_band=row["age_band"], sex=row["sex"], urban=row["urban"], region=row["region"],
-            education=row["education"], income=row["income"], employment=row["employment"],
-            married=row["married"],
+            age_band=row["age_band"], sex=row["sex"], urban=nn(row["urban"]), region=nn(row["region"]),
+            education=nn(row["education"]), income=nn(row["income"]), employment=nn(row["employment"]),
+            married=nn(row["married"]),
             household_size=None if pd.isna(row["household_size"]) else int(row["household_size"]),
             indices=idx_vals, answers=answers,
         ))
@@ -475,9 +479,9 @@ def build(market_code, wvs_dir, out_dir, census_dir, n_agents=1500):
     agents_out = pack.pop("agents")
     path = os.path.join(out_dir, f"{market_code.lower()}.json")
     with open(path, "w") as fh:
-        json.dump(pack, fh, indent=1)
+        json.dump(pack, fh, indent=1, allow_nan=False)
     with open(os.path.join(out_dir, f"{market_code.lower()}.agents.json"), "w") as fh:
-        json.dump(agents_out, fh, separators=(",", ":"))
+        json.dump(agents_out, fh, separators=(",", ":"), allow_nan=False)
     pack["agents"] = agents_out
     return pack, path
 
