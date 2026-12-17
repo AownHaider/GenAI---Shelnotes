@@ -13,7 +13,7 @@ export async function handle(action: () => Promise<unknown>, status = 200) {
   } catch (e) {
     if (e instanceof StudyError || e instanceof AuthError || e instanceof StoreError || e instanceof LlmError || e instanceof StepError) return json({ error: e.message }, e.status);
     console.error("v2 api error", e instanceof Error ? e.message : e);
-    return json({ error: "ShelfNotes could not complete the request." }, 500);
+    return json({ error: "Something went wrong on our side. Nothing you entered was lost. Please try again in a minute." }, 500);
   }
 }
 

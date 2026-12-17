@@ -1,5 +1,5 @@
 {
- "name": "ShelfNotes v2 - Fieldwork batch",
+ "name": "G09 Fieldwork batch",
  "nodes": [
   {
    "parameters": {
@@ -15,9 +15,9 @@
     0,
     0
    ],
-   "id": "22d64b79-09ec-46fe-884d-c72b5c99cf2d",
+   "id": "50f5b6a0-22b1-4964-a0e8-d68a3580c79f",
    "name": "Webhook",
-   "webhookId": "a3ddf745-7c2d-4672-97ec-a5fa438c7136",
+   "webhookId": "a213284f-1a6e-4518-9323-ffb589521c52",
    "credentials": {
     "httpHeaderAuth": {
      "id": "aYGhuEIJ20GTb7ri",
@@ -35,7 +35,7 @@
     220,
     0
    ],
-   "id": "5fb2feea-84e1-4bae-9b3c-91b3d543a105",
+   "id": "8cb77dea-05f0-4349-9b1f-209b82fe1766",
    "name": "Check request",
    "onError": "continueErrorOutput"
   },
@@ -49,7 +49,7 @@
     440,
     0
    ],
-   "id": "7e2e3554-6ccc-454a-a0e8-1e1d69e5524e",
+   "id": "0f155e74-9596-4921-b153-96ab29797f34",
    "name": "Build first-look interviews",
    "onError": "continueErrorOutput"
   },
@@ -64,7 +64,7 @@
      },
      "conditions": [
       {
-       "id": "fc8dbb5e-2679-4069-afe2-ed46f228e3dc",
+       "id": "c106d8af-bd57-404e-bd0d-0d6ac92c395f",
        "leftValue": "={{ $json.demo_content !== undefined }}",
        "rightValue": true,
        "operator": {
@@ -84,7 +84,7 @@
     660,
     0
    ],
-   "id": "7e160d31-244d-4aea-8c9a-8f4e97b7f1d6",
+   "id": "cccc04e4-7c6c-43b8-b42e-5dbf5d3d04ca",
    "name": "Demo mode? (first look)"
   },
   {
@@ -117,7 +117,7 @@
     880,
     120
    ],
-   "id": "22603233-6144-479a-9100-86510ee40143",
+   "id": "87b0f63a-ef4a-49f2-8e91-55939107f54f",
    "name": "OpenRouter: first look",
    "credentials": {
     "httpHeaderAuth": {
@@ -137,7 +137,7 @@
     1100,
     0
    ],
-   "id": "699a9e1c-2a76-4a8d-b8b9-b7418e7e640a",
+   "id": "dfa2ff2e-3161-4ace-8757-975b0295c8c4",
    "name": "Read first look, build follow-up",
    "onError": "continueErrorOutput"
   },
@@ -152,7 +152,7 @@
      },
      "conditions": [
       {
-       "id": "ec021025-631c-468c-bb88-a23614bfa9f3",
+       "id": "e18ab148-5538-4ea8-b083-c781bcaabc15",
        "leftValue": "={{ $json.demo_content !== undefined || $json.skip === true }}",
        "rightValue": true,
        "operator": {
@@ -172,7 +172,7 @@
     1320,
     0
    ],
-   "id": "134afb9d-ab3f-4b92-a106-d81baaaf6439",
+   "id": "359125ab-aaa9-4b8b-88cf-2dd4d0d58ac7",
    "name": "Demo mode? (follow-up)"
   },
   {
@@ -205,7 +205,7 @@
     1540,
     120
    ],
-   "id": "02ec2f59-397c-458e-a220-b70de18036e6",
+   "id": "ea16f7e2-1d23-4883-be62-71765a272557",
    "name": "OpenRouter: claims and needs",
    "credentials": {
     "httpHeaderAuth": {
@@ -225,7 +225,7 @@
     1760,
     0
    ],
-   "id": "43faa63b-e5a5-4dfd-a957-ba06806e66d9",
+   "id": "a8a63d8e-50fd-48c3-8e81-c0e3502e40ec",
    "name": "Assemble interviews, list texts",
    "onError": "continueErrorOutput"
   },
@@ -240,7 +240,7 @@
      },
      "conditions": [
       {
-       "id": "0aef1b5b-4f28-405d-b33a-15df1d2abb82",
+       "id": "e1f67ddd-2075-41fa-bc77-0686c63524fa",
        "leftValue": "={{ $json.demo === true }}",
        "rightValue": true,
        "operator": {
@@ -260,7 +260,7 @@
     1980,
     0
    ],
-   "id": "7ff0abd3-dd7b-4e3c-a694-37c4317ab5ca",
+   "id": "9d65e6ae-9200-4bca-822f-31e85210a702",
    "name": "Demo mode? (embeddings)"
   },
   {
@@ -293,7 +293,7 @@
     2200,
     120
    ],
-   "id": "c90e3d58-3ac5-40c1-9870-8f57ebaa5bc7",
+   "id": "1095d4df-9e59-4676-beff-22dd2ce489fe",
    "name": "OpenRouter: embeddings",
    "credentials": {
     "httpHeaderAuth": {
@@ -313,7 +313,7 @@
     2420,
     0
    ],
-   "id": "512b8bbc-87c8-4125-a5cb-2005bd885dc0",
+   "id": "81047aa2-f589-40dc-a263-ba5a372dc894",
    "name": "Score answers (SSR)",
    "onError": "continueErrorOutput"
   },
@@ -331,7 +331,7 @@
     2640,
     0
    ],
-   "id": "c9633276-abe4-4342-8482-7dbfd1e30160",
+   "id": "239500a2-cc12-4d18-b1cf-7c3b88a1de2a",
    "name": "Respond"
   },
   {
@@ -348,7 +348,7 @@
     2640,
     300
    ],
-   "id": "a4ba8fd8-31ea-40e9-8f02-0c08a55782d2",
+   "id": "eaccefa3-fa99-4493-9ca3-7f5736b11f97",
    "name": "Respond with error"
   },
   {
@@ -361,7 +361,7 @@
     880,
     320
    ],
-   "id": "a07c0abe-90d4-4320-b619-ec40a6475bac",
+   "id": "136debcf-19b7-4541-9448-a11af2d416dd",
    "name": "Find failed calls: first look (1)"
   },
   {
@@ -375,7 +375,7 @@
      },
      "conditions": [
       {
-       "id": "adfe5a30-cee1-4e70-b567-0caf59a91579",
+       "id": "678298e8-c7b7-4ad4-92b0-5a886bc3c7f1",
        "leftValue": "={{ $json.none === true }}",
        "rightValue": true,
        "operator": {
@@ -395,7 +395,7 @@
     1040,
     320
    ],
-   "id": "74aa8e4e-c8f3-4e52-9487-2dbe450ef486",
+   "id": "cd1b3347-b451-4086-a2b9-ec1e8af4ccc2",
    "name": "Any failed? first look (1)"
   },
   {
@@ -409,9 +409,9 @@
     1200,
     440
    ],
-   "id": "fca2f7dd-74d6-4159-8637-5aafbbf83675",
+   "id": "6f1e0f2f-f9e7-4016-a7f2-dbe7acbe0d79",
    "name": "Wait before retry: first look (1)",
-   "webhookId": "a08fef50-a92e-47dc-8f23-483435783aa1"
+   "webhookId": "d613ff54-fc5e-467b-8181-7564acab62d6"
   },
   {
    "parameters": {
@@ -443,7 +443,7 @@
     1360,
     440
    ],
-   "id": "f13bd3c3-8412-49e6-9dfd-f22a74d062fd",
+   "id": "c7633a51-4bf7-46d0-a667-bd6f041bdb6c",
    "name": "Retry: first look (1)",
    "credentials": {
     "httpHeaderAuth": {
@@ -463,7 +463,7 @@
     1520,
     320
    ],
-   "id": "a77db5fb-d6ab-4460-b08a-27b6fc09f910",
+   "id": "c3a14a25-2682-41be-9cea-c1d9b3fb0d55",
    "name": "Put retried answers back: first look (1)"
   },
   {
@@ -476,7 +476,7 @@
     1700,
     320
    ],
-   "id": "de7ece9a-6639-464e-9dda-fdab1f6d7e46",
+   "id": "1a445e9c-9c7f-427f-aad1-69daaf13a291",
    "name": "Find failed calls: first look (2)"
   },
   {
@@ -490,7 +490,7 @@
      },
      "conditions": [
       {
-       "id": "84a6b04b-abe3-4de9-9cb4-70935937d583",
+       "id": "1b090d61-18ed-46a6-9e89-0bd0b528261f",
        "leftValue": "={{ $json.none === true }}",
        "rightValue": true,
        "operator": {
@@ -510,7 +510,7 @@
     1860,
     320
    ],
-   "id": "2824de03-a7e8-46f6-a2cb-123bfc487969",
+   "id": "6dc5b7a0-355d-4631-b889-071b6947d5f3",
    "name": "Any failed? first look (2)"
   },
   {
@@ -524,9 +524,9 @@
     2020,
     440
    ],
-   "id": "c1226c8b-2f62-437c-a4a2-90d72e733206",
+   "id": "d66bd2e6-c4bb-4814-bc26-8326e01b8d09",
    "name": "Wait before retry: first look (2)",
-   "webhookId": "3e119e2c-5489-4d41-bf57-963409511f2a"
+   "webhookId": "1c7e8d7e-bdf4-40ba-9338-3700bcca0c78"
   },
   {
    "parameters": {
@@ -558,7 +558,7 @@
     2180,
     440
    ],
-   "id": "904c2ee6-5fdd-4751-873f-63a4d93f3d07",
+   "id": "6cbd79f8-95a4-48ac-8c0f-7337fc5ebc65",
    "name": "Retry: first look (2)",
    "credentials": {
     "httpHeaderAuth": {
@@ -578,7 +578,7 @@
     2340,
     320
    ],
-   "id": "4a043498-1aa6-4262-9419-19d3fc780a75",
+   "id": "fe0f9a7a-ae7a-47ec-8e2e-ca38b85cb84b",
    "name": "Put retried answers back: first look (2)"
   },
   {
@@ -591,7 +591,7 @@
     2520,
     320
    ],
-   "id": "3b01767a-b458-4320-a73b-d9ae2d1be58d",
+   "id": "b379ba15-b9a2-4651-a29f-1b3a5ff71393",
    "name": "Find failed calls: first look (3)"
   },
   {
@@ -605,7 +605,7 @@
      },
      "conditions": [
       {
-       "id": "5c09d8d4-9e07-4a84-af57-0042b6f7ee30",
+       "id": "a0439fca-5f2c-4808-8906-a6f0c67cf77e",
        "leftValue": "={{ $json.none === true }}",
        "rightValue": true,
        "operator": {
@@ -625,7 +625,7 @@
     2680,
     320
    ],
-   "id": "fc846ee1-3261-46d2-93b7-ae1e743bd760",
+   "id": "dd127bcf-fec8-475c-9238-c1ea5a398655",
    "name": "Any failed? first look (3)"
   },
   {
@@ -639,9 +639,9 @@
     2840,
     440
    ],
-   "id": "34447a75-3517-47f6-b650-758ba4f46518",
+   "id": "bf9b7326-6c08-4b14-8a78-73a713720e63",
    "name": "Wait before retry: first look (3)",
-   "webhookId": "d17b9bc1-910b-4fc5-bf91-2ea1300133e4"
+   "webhookId": "47aa4d4e-eac2-482f-b8fe-7b7c038033bc"
   },
   {
    "parameters": {
@@ -673,7 +673,7 @@
     3000,
     440
    ],
-   "id": "5a383d16-82b7-477d-84bd-b27796c4fb4f",
+   "id": "5b544072-b3a3-403a-b069-68105e3bcd47",
    "name": "Retry: first look (3)",
    "credentials": {
     "httpHeaderAuth": {
@@ -693,7 +693,7 @@
     3160,
     320
    ],
-   "id": "8e617f64-9886-4165-bb9a-b227b85ed541",
+   "id": "c119a16b-8654-4e88-a58b-4323efbc5a31",
    "name": "Put retried answers back: first look (3)"
   },
   {
@@ -706,7 +706,7 @@
     1540,
     320
    ],
-   "id": "921afa10-2f57-46f7-8244-ad861d2c0873",
+   "id": "7268bd5f-3b7e-4e94-8107-622dc6b4d340",
    "name": "Find failed calls: claims and needs (1)"
   },
   {
@@ -720,7 +720,7 @@
      },
      "conditions": [
       {
-       "id": "2f32ad56-973c-4034-91f9-be74d8371de9",
+       "id": "1c65c4b7-123e-4ffb-80cd-66097b14426a",
        "leftValue": "={{ $json.none === true }}",
        "rightValue": true,
        "operator": {
@@ -740,7 +740,7 @@
     1700,
     320
    ],
-   "id": "8980798c-df8e-477d-a55c-3f5735a46082",
+   "id": "482617cc-6931-4135-8b03-b8810804b9e2",
    "name": "Any failed? claims and needs (1)"
   },
   {
@@ -754,9 +754,9 @@
     1860,
     440
    ],
-   "id": "123b4db9-05d8-4432-a32a-83b4ac615857",
+   "id": "77c286c3-8608-406c-bf7a-58bb610d9d2e",
    "name": "Wait before retry: claims and needs (1)",
-   "webhookId": "cab6257a-2b69-47cb-9127-ef7a6c9eb6ac"
+   "webhookId": "3044ce1b-a0ea-431a-b182-4f2d5f77212d"
   },
   {
    "parameters": {
@@ -788,7 +788,7 @@
     2020,
     440
    ],
-   "id": "454d050a-bdb3-4b69-8793-543c6e5f4c8f",
+   "id": "8bf7277f-f18a-4aa7-bd3a-919c2c2fce8e",
    "name": "Retry: claims and needs (1)",
    "credentials": {
     "httpHeaderAuth": {
@@ -808,7 +808,7 @@
     2180,
     320
    ],
-   "id": "81d747b5-3b76-40c9-b14d-2ca6a55552cd",
+   "id": "9ae763c4-0a2c-4e88-87d7-3ad0f7f5488b",
    "name": "Put retried answers back: claims and needs (1)"
   },
   {
@@ -821,7 +821,7 @@
     2360,
     320
    ],
-   "id": "3fb1bada-6d2b-4615-8f4d-f6840ea0cb13",
+   "id": "6f70a36b-6888-4cff-8a60-18285a06660e",
    "name": "Find failed calls: claims and needs (2)"
   },
   {
@@ -835,7 +835,7 @@
      },
      "conditions": [
       {
-       "id": "24eb3612-a043-403a-8c5f-a1195e0940ae",
+       "id": "3c6a63a8-341f-4a9c-bca5-3dc10186fae4",
        "leftValue": "={{ $json.none === true }}",
        "rightValue": true,
        "operator": {
@@ -855,7 +855,7 @@
     2520,
     320
    ],
-   "id": "2c330853-40a7-4492-9dbe-cbbd1d25941a",
+   "id": "9205dc1c-ff22-4c6a-aaae-d68908072d1d",
    "name": "Any failed? claims and needs (2)"
   },
   {
@@ -869,9 +869,9 @@
     2680,
     440
    ],
-   "id": "90a96874-a320-4b24-a439-955c7067bf87",
+   "id": "232d946e-ef6c-42a3-bc59-9869d2ebeef3",
    "name": "Wait before retry: claims and needs (2)",
-   "webhookId": "9025d9bf-01f0-4e9b-8fdd-9b6ef1e5ff20"
+   "webhookId": "b8bfccea-00f0-4518-8c10-743c8543ace5"
   },
   {
    "parameters": {
@@ -903,7 +903,7 @@
     2840,
     440
    ],
-   "id": "396bb147-5bed-4415-8e13-0b58f20a37ac",
+   "id": "91a1a398-9c8f-4631-86fe-6eb01c3819fa",
    "name": "Retry: claims and needs (2)",
    "credentials": {
     "httpHeaderAuth": {
@@ -923,7 +923,7 @@
     3000,
     320
    ],
-   "id": "48c00286-cdc4-4147-8e2e-ba3ed8ef5e7a",
+   "id": "458bfa58-f79a-4fbe-b920-02051658b815",
    "name": "Put retried answers back: claims and needs (2)"
   },
   {
@@ -936,7 +936,7 @@
     3180,
     320
    ],
-   "id": "2296881e-ad50-4939-878c-39a9fe4623b0",
+   "id": "69dd3709-d3bf-439c-8744-cc760dfa92f5",
    "name": "Find failed calls: claims and needs (3)"
   },
   {
@@ -950,7 +950,7 @@
      },
      "conditions": [
       {
-       "id": "0b3343d4-d6b5-46fc-87a7-63ecc45e79e7",
+       "id": "cd69a837-28ab-420d-94f0-4c8811af9f87",
        "leftValue": "={{ $json.none === true }}",
        "rightValue": true,
        "operator": {
@@ -970,7 +970,7 @@
     3340,
     320
    ],
-   "id": "e940b9ce-cf7c-428c-8842-a2f834b3932d",
+   "id": "5a2a9c92-50b4-4596-b631-be641c539c88",
    "name": "Any failed? claims and needs (3)"
   },
   {
@@ -984,9 +984,9 @@
     3500,
     440
    ],
-   "id": "ede22d67-40fb-46b2-97e7-2046d1c84b96",
+   "id": "811594ec-a23d-40a8-a03b-0ba1d19c881e",
    "name": "Wait before retry: claims and needs (3)",
-   "webhookId": "29cf09dc-9992-47ec-8258-235babc84579"
+   "webhookId": "e5ec2704-161d-4aec-aaa0-9c281eb2ce29"
   },
   {
    "parameters": {
@@ -1018,7 +1018,7 @@
     3660,
     440
    ],
-   "id": "0d5d4534-bc0b-4496-bc94-2e60a378eb96",
+   "id": "421b6563-c5bb-4c42-8508-24dcd67096a9",
    "name": "Retry: claims and needs (3)",
    "credentials": {
     "httpHeaderAuth": {
@@ -1038,7 +1038,7 @@
     3820,
     320
    ],
-   "id": "2f8c5f40-d2c3-4740-b40b-403756fd3416",
+   "id": "20908bdf-03e7-4fdb-a1da-1c0e902de4f9",
    "name": "Put retried answers back: claims and needs (3)"
   },
   {
@@ -1051,7 +1051,7 @@
     2200,
     320
    ],
-   "id": "49e29a40-c88f-4489-be27-0c26ca8eff12",
+   "id": "d4ffcc36-56b6-4dec-ade0-0a72bc711967",
    "name": "Find failed calls: embeddings (1)"
   },
   {
@@ -1065,7 +1065,7 @@
      },
      "conditions": [
       {
-       "id": "6fe4ed94-50b9-43d7-b8e7-dc37e54ef229",
+       "id": "a544d691-3d97-4246-bf03-bc0152f3fbb6",
        "leftValue": "={{ $json.none === true }}",
        "rightValue": true,
        "operator": {
@@ -1085,7 +1085,7 @@
     2360,
     320
    ],
-   "id": "0045c444-2cd0-4508-adac-8671f8c83714",
+   "id": "f7488edf-90d3-401e-975e-721e1ef70622",
    "name": "Any failed? embeddings (1)"
   },
   {
@@ -1099,9 +1099,9 @@
     2520,
     440
    ],
-   "id": "7f0f4e5b-c68c-4f80-a644-9ec72cc1106b",
+   "id": "5105de1c-224c-45b1-abbc-2f825ab94881",
    "name": "Wait before retry: embeddings (1)",
-   "webhookId": "0f121ddb-07cc-4270-af15-6b556cdd60f9"
+   "webhookId": "b725dbb5-e1cd-4ccc-ac7c-0ba9e6590c03"
   },
   {
    "parameters": {
@@ -1133,7 +1133,7 @@
     2680,
     440
    ],
-   "id": "640d1d5e-a659-49b4-9c76-20af3c143ea0",
+   "id": "8a03242c-a117-4a9b-8fb2-d47db488c47d",
    "name": "Retry: embeddings (1)",
    "credentials": {
     "httpHeaderAuth": {
@@ -1153,7 +1153,7 @@
     2840,
     320
    ],
-   "id": "63b6e4c7-c338-4d94-8e0e-330a8128c59a",
+   "id": "2251ef55-99ff-4ca3-bab0-2ca2a821f81c",
    "name": "Put retried answers back: embeddings (1)"
   },
   {
@@ -1166,7 +1166,7 @@
     3020,
     320
    ],
-   "id": "e266d1e4-4511-4e2b-af73-b9e3dc0708bd",
+   "id": "77950b33-4b00-42a9-b5bf-21bd30b70d7d",
    "name": "Find failed calls: embeddings (2)"
   },
   {
@@ -1180,7 +1180,7 @@
      },
      "conditions": [
       {
-       "id": "7cea3a6a-7a74-432a-918b-d18a726292eb",
+       "id": "5df9a397-864d-412d-aeef-e48f8aa109f0",
        "leftValue": "={{ $json.none === true }}",
        "rightValue": true,
        "operator": {
@@ -1200,7 +1200,7 @@
     3180,
     320
    ],
-   "id": "17ccbf60-5e74-4143-8552-0de33b5ed06e",
+   "id": "fdb27211-bccd-45e3-8785-a0a293d6128a",
    "name": "Any failed? embeddings (2)"
   },
   {
@@ -1214,9 +1214,9 @@
     3340,
     440
    ],
-   "id": "b0024378-d659-4003-b525-85929c02b2c9",
+   "id": "8a70234a-6cf7-44ce-977b-741a9938394e",
    "name": "Wait before retry: embeddings (2)",
-   "webhookId": "6af50063-b48b-4ffc-b02b-bbc36b12f8a3"
+   "webhookId": "9962f5ba-5a23-40ee-823f-c9fa42b53602"
   },
   {
    "parameters": {
@@ -1248,7 +1248,7 @@
     3500,
     440
    ],
-   "id": "be72dbc7-c0bc-4361-96b9-01196fcc2a83",
+   "id": "f050ccf5-26fc-41d1-b866-f3ec0ea793a7",
    "name": "Retry: embeddings (2)",
    "credentials": {
     "httpHeaderAuth": {
@@ -1268,7 +1268,7 @@
     3660,
     320
    ],
-   "id": "cf5bb9b8-4364-49d9-af5a-7f7c45ae4b2b",
+   "id": "de01db84-ae74-415c-a13f-3f685da670fc",
    "name": "Put retried answers back: embeddings (2)"
   },
   {
@@ -1281,7 +1281,7 @@
     3840,
     320
    ],
-   "id": "be8d2080-e4a4-4cdd-af7a-c129e7e9ace2",
+   "id": "f0275a20-fbf2-42db-b316-671be818d896",
    "name": "Find failed calls: embeddings (3)"
   },
   {
@@ -1295,7 +1295,7 @@
      },
      "conditions": [
       {
-       "id": "c73db9a7-53e0-4d32-9fe2-3b2c436f7404",
+       "id": "d6d7c745-38ed-49e6-94fb-7d56ef05bc14",
        "leftValue": "={{ $json.none === true }}",
        "rightValue": true,
        "operator": {
@@ -1315,7 +1315,7 @@
     4000,
     320
    ],
-   "id": "fda17c5c-014f-4ca5-9f48-2560e7d0f1ad",
+   "id": "642d4d6f-f37c-4a5c-8c21-6cc6ad91cc85",
    "name": "Any failed? embeddings (3)"
   },
   {
@@ -1329,9 +1329,9 @@
     4160,
     440
    ],
-   "id": "11e02706-8ddc-43e5-8757-bfe96d81b7e1",
+   "id": "ee0909de-7509-47c7-a5b4-92632562f02e",
    "name": "Wait before retry: embeddings (3)",
-   "webhookId": "f99873ab-f5b6-4523-99a4-11f3b812b23a"
+   "webhookId": "b95f27c0-83f4-40b8-a772-d954c5530393"
   },
   {
    "parameters": {
@@ -1363,7 +1363,7 @@
     4320,
     440
    ],
-   "id": "89ca9aba-4129-40ae-9133-6e8e453a7a1e",
+   "id": "f38c1db6-aded-4485-a929-4c3ac5f51862",
    "name": "Retry: embeddings (3)",
    "credentials": {
     "httpHeaderAuth": {
@@ -1383,7 +1383,7 @@
     4480,
     320
    ],
-   "id": "ae375a38-ebd0-40bb-b86a-7266eebedc4d",
+   "id": "2def932e-0ac3-4de8-ab8a-032837a4a23f",
    "name": "Put retried answers back: embeddings (3)"
   }
  ],

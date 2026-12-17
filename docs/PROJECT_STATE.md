@@ -174,6 +174,15 @@
     - Metric: JSD.
     - Mock check passed. The live run needs OPENROUTER_API_KEY: `OPENROUTER_API_KEY=... npx tsx scripts/dev/validate.ts 30` (~480 calls, a few cents). It writes `src/data/validation.json`, which the Method page shows.
 
+- **17 Dec 2026, brief gaps (run log, failures, admin, schedule, usage, numbers).**
+  - Run log: every n8n step writes to `v2_runs` (`src/lib/engine/runlog.ts`) with step, time, result, calls, tokens and cost. Failures are recorded too.
+  - Polite failures: runner.ts turns timeouts, unreachable or switched-off workflows into plain messages ("Nothing you entered was lost"). Fieldwork, analysis, ask and the shopper survey show a Try again button and keep what was typed.
+  - Owner admin page `#/admin` (`public/studio/admin.js`, `/api/v2/owner/overview`): customers, usage, cost per customer, runs with failed first, latest daily digest. Non-owners get 403. Owners come from SHELFNOTES_OWNER_EMAILS.
+  - Workflows renamed with the G09 prefix in build.mjs. deploy.py renames in place (matches old names and webhook paths) and has `--dry-run` and `--only`.
+  - New scheduled workflow "G09 Daily health check" (id 2xfNICQKFteL0sZF, active, 7:00 Asia/Karachi): reads `/api/v2/n8n/health`, writes a digest with gpt-5-nano, posts it to `/api/v2/n8n/digest`. Both endpoints need the X-ShelfNotes-Key header.
+  - Usage dashboard on the Studies page (`public/studio/usage.js`, `/api/v2/usage`): studies, consumers, questions and real shoppers per week.
+  - Measured costs and the break-even working are in `docs/A11_NUMBERS.md`.
+
 ## 7b. Morning checklist (needs the user)
 1. OpenRouter key with credits → run validation (above), commit validation.json.
 2. Vercel:

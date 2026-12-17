@@ -177,7 +177,7 @@ export async function runBatch(id: string, uid: string, batch: number) {
   const items = doc.plan.slice(batch * BATCH_SIZE, (batch + 1) * BATCH_SIZE);
   const agents = new Map(getAgents(doc.config.market).map(a => [a.id, a]));
   const { responses, scored, usage } = await runFieldwork({ cfg, seed: doc.seed + batch,
-    items: items.map(p => ({ agent: agents.get(p.agent_id)!, design_id: p.design_id, depth: p.depth })) });
+    items: items.map(p => ({ agent: agents.get(p.agent_id)!, design_id: p.design_id, depth: p.depth })) }, runCtx(doc));
   await db.set(`${COL}/${id}/responses`, key, { batch, responses, scored, usage, backend: backendName(), created_at: new Date().toISOString() });
   if (doc.status === "draft") await db.merge(COL, id, { status: "fieldwork", updated_at: new Date().toISOString() });
   return { batch, total: doc.batches_total, failed: responses.filter(r => r.error).length,
@@ -193,6 +193,9 @@ async function responseDocs(id: string) {
 export async function allResponses(id: string): Promise<AgentResponse[]> {
   return (await responseDocs(id)).flatMap(d => d.responses);
 }
+
+/** The run-log context for a study: runs are billed to the study's owner. */
+export const runCtx = (doc: StudyDoc, isPublic = false) => ({ study_id: doc.id, owner_uid: doc.owner_uid, owner_email: doc.owner_email, public: isPublic });
 
 export async function finalize(id: string, uid: string) {
   const db = await store();
@@ -211,7 +214,7 @@ export async function finalize(id: string, uid: string) {
     const unscored = rdocs.filter(d => !d.scored).flatMap(d => d.responses);
     if (unscored.length) scored.push(...await scoreResponses(cfg, new Map(agents.map(a => [a.id, a])), unscored, emptyUsage()));
     const { results, usage } = await runAnalysis({ cfg: { ...cfg, designs: cfg.designs.map(d => ({ id: d.id, label: d.label, image: "" })) },
-      market: getMarket(doc.config.market), agents, responses, scored, seed: doc.seed });
+      market: getMarket(doc.config.market), agents, responses, scored, seed: doc.seed }, runCtx(doc));
     await db.set(`${COL}/${id}/results`, "latest", { generated_at: new Date().toISOString(), results, scored: compactScored(scored) });
     await db.merge(COL, id, { status: "complete", backend: backendName(), failed: responses.filter(r => r.error).length, usage: addUsage(fieldUsage, usage), updated_at: new Date().toISOString() });
     return { status: "complete" };

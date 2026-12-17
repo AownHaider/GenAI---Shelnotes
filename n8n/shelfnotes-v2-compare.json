@@ -1,5 +1,5 @@
 {
- "name": "ShelfNotes v2 - Synthetic vs real",
+ "name": "G09 Synthetic vs real",
  "nodes": [
   {
    "parameters": {
@@ -15,9 +15,9 @@
     0,
     0
    ],
-   "id": "d4f219ea-2a86-4132-8a7d-64667bd3e7bb",
+   "id": "c7283892-b46a-4c6b-8f09-4d7afa783335",
    "name": "Webhook",
-   "webhookId": "c0803639-b9f5-43cf-b550-2ddb26ac14ca",
+   "webhookId": "9ac806f5-f4ce-486c-9640-7be280b9596c",
    "credentials": {
     "httpHeaderAuth": {
      "id": "aYGhuEIJ20GTb7ri",
@@ -35,7 +35,7 @@
     220,
     0
    ],
-   "id": "aadcbdb3-018c-4b1d-a157-120db7a82b3d",
+   "id": "1e7ce731-3b5b-4a11-b1d2-38751777b5d8",
    "name": "Compare synthetic and real",
    "onError": "continueErrorOutput"
   },
@@ -53,7 +53,7 @@
     440,
     0
    ],
-   "id": "f2e73a32-9a1a-4a35-a82f-770ef9765842",
+   "id": "eb81eb58-65bc-4180-ad38-5b29cfdc86bd",
    "name": "Respond"
   },
   {
@@ -70,7 +70,7 @@
     440,
     300
    ],
-   "id": "5aa3ac93-21d5-4287-95fe-82d03bd804c1",
+   "id": "dbce2f55-43d5-401c-8819-54973a0f67e9",
    "name": "Respond with error"
   }
  ],

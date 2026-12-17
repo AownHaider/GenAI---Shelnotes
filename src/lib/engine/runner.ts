@@ -11,6 +11,7 @@ import type { AgentResponse, AidedAnswer, UnaidedAnswer } from "./protocol";
 import type { ScoredResponse } from "./analysis";
 import type { MarketPack } from "./markets";
 import { emptyUsage, llmConfig, llmMode, type Usage } from "./llm";
+import { recorded, type RunCtx } from "./runlog";
 
 export type Step = "fieldwork" | "analyse" | "ask" | "shopper" | "compare";
 export const STEP_PATH: Record<Step, string> = {
@@ -26,6 +27,13 @@ export function n8nBase() {
 }
 export const backendName = () => (n8nBase() ? "n8n" : "local");
 
+// What each step is called when it fails, in words a customer understands.
+const STEP_NAME: Record<Step, string> = {
+  fieldwork: "The interview service", analyse: "The analysis service", ask: "The follow-up question service",
+  shopper: "The scoring service for real shoppers", compare: "The real-shopper comparison",
+};
+const TRY_AGAIN = "Nothing you entered was lost. Please try again in a minute.";
+
 async function viaN8n<T>(step: Step, payload: unknown, timeoutMs: number): Promise<T> {
   const n = n8nBase()!;
   let res: Response;
@@ -34,12 +42,16 @@ async function viaN8n<T>(step: Step, payload: unknown, timeoutMs: number): Promi
       method: "POST", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(timeoutMs),
       headers: { "Content-Type": "application/json", "X-ShelfNotes-Key": n.secret }, body: JSON.stringify(payload),
     });
-  } catch {
-    throw new StepError(`The n8n ${step} workflow did not answer in time.`, 504);
+  } catch (e) {
+    const timedOut = e instanceof Error && /timeout|abort/i.test(e.name + e.message);
+    throw new StepError(`${STEP_NAME[step]} ${timedOut ? "took too long to answer" : "could not be reached"}. ${TRY_AGAIN}`, timedOut ? 504 : 503);
   }
   const data = await res.json().catch(() => null) as (T & { error?: string; status?: number }) | null;
-  // n8n answers 422 when a step rejects its input; pass that on. Anything else (auth, outage) is a server fault.
-  if (!res.ok || !data || data.error) throw new StepError(data?.error ?? `The n8n ${step} workflow returned HTTP ${res.status}.`, data?.status ?? (res.status === 422 ? 422 : 502));
+  // n8n answers 422 when a step rejects its input: pass that message on as it is.
+  if (data?.error && (res.status === 422 || (data.status && data.status < 500))) throw new StepError(data.error, data.status ?? 422);
+  // An unregistered webhook (the workflow is switched off) answers 404.
+  if (res.status === 404) throw new StepError(`${STEP_NAME[step]} is switched off at the moment. ${TRY_AGAIN}`, 503);
+  if (!res.ok || !data || data.error) throw new StepError(`${STEP_NAME[step]} ran into a problem${data?.error ? ` (${data.error.slice(0, 160)})` : ""}. ${TRY_AGAIN}`, 502);
   return data;
 }
 
@@ -81,7 +93,10 @@ function needModel() {
 // ---------------------------------------------------------------------------
 export interface FieldworkOut { responses: AgentResponse[]; scored: ScoredResponse[]; usage: Usage }
 
-export async function runFieldwork(input: Omit<FieldworkInput, "model" | "demo">): Promise<FieldworkOut> {
+export async function runFieldwork(input: Omit<FieldworkInput, "model" | "demo">, ctx?: RunCtx): Promise<FieldworkOut> {
+  return recorded("fieldwork", ctx, backendName(), () => fieldworkStep(input));
+}
+async function fieldworkStep(input: Omit<FieldworkInput, "model" | "demo">): Promise<FieldworkOut> {
   const full: FieldworkInput = { ...input, model: llmConfig().model, demo: llmMode() === "mock" };
   if (n8nBase()) return viaN8n<FieldworkOut>("fieldwork", { ...full, embed_model: llmConfig().embedModel }, 280_000);
   needModel();
@@ -94,7 +109,10 @@ export async function runFieldwork(input: Omit<FieldworkInput, "model" | "demo">
   return { responses, scored, usage };
 }
 
-export async function runAnalysis(input: AnalysisInput): Promise<{ results: Awaited<ReturnType<typeof analyseStudy>>; usage: Usage }> {
+export async function runAnalysis(input: AnalysisInput, ctx?: RunCtx): Promise<{ results: Awaited<ReturnType<typeof analyseStudy>>; usage: Usage }> {
+  return recorded("analyse", ctx, backendName(), () => analyseStep(input));
+}
+async function analyseStep(input: AnalysisInput): Promise<{ results: Awaited<ReturnType<typeof analyseStudy>>; usage: Usage }> {
   if (n8nBase()) return viaN8n("analyse", { ...input, demo: llmMode() === "mock", embed_model: llmConfig().embedModel }, 280_000);
   checkAnalysis(input);
   const usage = emptyUsage();
@@ -102,7 +120,10 @@ export async function runAnalysis(input: AnalysisInput): Promise<{ results: Awai
 }
 
 export type AskOut = ReturnType<typeof askFinish> & { usage: Usage };
-export async function runAsk(input: Omit<AskInput, "model" | "demo">): Promise<AskOut> {
+export async function runAsk(input: Omit<AskInput, "model" | "demo">, ctx?: RunCtx): Promise<AskOut> {
+  return recorded("ask", ctx, backendName(), () => askStep(input));
+}
+async function askStep(input: Omit<AskInput, "model" | "demo">): Promise<AskOut> {
   const full: AskInput = { ...input, model: llmConfig().model, demo: llmMode() === "mock" };
   if (n8nBase()) return viaN8n<AskOut>("ask", full, 280_000);
   needModel();
@@ -116,14 +137,16 @@ export async function runAsk(input: Omit<AskInput, "model" | "demo">): Promise<A
 }
 
 export type ShopperOut = Awaited<ReturnType<typeof scoreShopper>> & { usage: Usage };
-export async function runShopper(input: ShopperInput): Promise<ShopperOut> {
+export async function runShopper(input: ShopperInput, ctx?: RunCtx): Promise<ShopperOut> {
+  return recorded("shopper", ctx, backendName(), () => shopperStep(input));
+}
+async function shopperStep(input: ShopperInput): Promise<ShopperOut> {
   if (n8nBase()) return viaN8n<ShopperOut>("shopper", { ...input, demo: llmMode() === "mock", embed_model: llmConfig().embedModel }, 110_000);
   needModel();
   const usage = emptyUsage();
   return { ...(await scoreShopper(input, usage)), usage };
 }
 
-export async function runCompare(input: Parameters<typeof compareHumans>[0]): Promise<ReturnType<typeof compareHumans>> {
-  if (n8nBase()) return viaN8n("compare", input, 60_000);
-  return compareHumans(input);
+export async function runCompare(input: Parameters<typeof compareHumans>[0], ctx?: RunCtx): Promise<ReturnType<typeof compareHumans>> {
+  return recorded("compare", ctx, backendName(), async () => (n8nBase() ? viaN8n<ReturnType<typeof compareHumans>>("compare", input, 60_000) : compareHumans(input)), () => undefined);
 }

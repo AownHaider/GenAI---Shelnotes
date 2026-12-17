@@ -88,8 +88,9 @@ async function fieldwork(main, data) {
           for (const p of res.preview) feed.insertAdjacentHTML('afterbegin', `<div class="feed-item">${blob(p.segment ?? 0, 28)}<div><b>${p.mode === 'glance' ? 'Glanced' : 'Looked closely'}</b> · “${esc(p.main_message)}”<p>${esc(p.purchase_text)}</p></div></div>`);
         }
       } catch (e) {
-        if (e.status === 503 || e.status === 402) { $('#fw-status').textContent = e.message; queue.length = 0; return; }
-        if (++errors > 6) { $('#fw-status').textContent = 'Fieldwork paused: ' + e.message + ' Reload to resume.'; queue.length = 0; return; }
+        if (e.status === 402) { $('#fw-status').textContent = e.message; queue.length = 0; return; }
+        // A service that is down or switched off: stop and offer to carry on from where it stopped.
+        if (e.status === 503 || ++errors > 6) { failNote('Fieldwork paused. ' + e.message, () => studyView(main, st.id, 'fieldwork')); queue.length = 0; return; }
         queue.push(b);
       }
     }
@@ -98,7 +99,14 @@ async function fieldwork(main, data) {
   if (done.size < total) return;
   $('#fw-status').textContent = 'Scoring answers and running the statistics…';
   try { await api(`/api/v2/studies/${st.id}/finalize`, {}); cache.data = null; go(`#/study/${st.id}/summary`); }
-  catch (e) { $('#fw-status').textContent = 'Analysis failed: ' + e.message; }
+  catch (e) { failNote('The analysis did not finish. ' + e.message, () => studyView(main, st.id, 'fieldwork')); }
+}
+
+// A clear failure message with a way to try again; finished interviews are kept, so it carries on.
+function failNote(msg, retry) {
+  const el = $('#fw-status'); if (!el) return;
+  el.innerHTML = `<span class="err">${esc(msg)}</span> <button class="button dark small" id="fw-retry" style="margin-left:8px">Try again</button>`;
+  $('#fw-retry').onclick = retry;
 }
 
 async function pollAnalysing(main, id) {
@@ -283,7 +291,7 @@ async function bindAsk(st) {
     const tgt = $('#ask-target').value;
     $('#ask-out').innerHTML = '<p class="note">Asking consumers…</p>';
     try { const a = await api(`/api/v2/studies/${st.id}/ask`, { question: q, n: Number($('#ask-n').value), ...(tgt === 'all' ? {} : tgt[0] === 'n' ? { need_state: Number(tgt.slice(1)) } : { segment: Number(tgt) }) }); $('#ask-out').innerHTML = renderAsk(a); $('#ask-q').value = ''; st.asks_used = (st.asks_used ?? 0) + 1; }
-    catch (err) { $('#ask-out').innerHTML = `<p class="err">${esc(err.message)}</p>`; }
+    catch (err) { $('#ask-out').innerHTML = `<p class="err">${esc(err.message)}</p><p class="note">Your question is still in the box: press Ask to try again.</p>`; }
   };
 }
 

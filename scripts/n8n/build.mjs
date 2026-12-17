@@ -134,8 +134,8 @@ function wire(nodes, links) {
   }
   return c;
 }
-function workflow(name, nodes, links, settings = {}) {
-  [nodes, links] = addRetries(nodes, links);
+function workflow(name, nodes, links, settings = {}, retries = true) {
+  if (retries) [nodes, links] = addRetries(nodes, links);
   return { name: name + (TEST ? " (test)" : ""), nodes, connections: wire(nodes, links),
     settings: { executionOrder: "v1", saveDataErrorExecution: "all", saveDataSuccessExecution: "all", executionTimeout: 300, ...settings } };
 }
@@ -145,7 +145,7 @@ const errorLinks = names => names.map(n => [n, "Respond with error", 1]);
 // 1. Fieldwork batch
 // ---------------------------------------------------------------------------
 const READ = (from) => `$input.all().map((it, k) => SN.readChatResponse(reqs[k].index, it.json, it.json.demo_content))`;
-const fieldwork = workflow("ShelfNotes v2 - Fieldwork batch", [
+const fieldwork = workflow("G09 Fieldwork batch", [
   webhook("shelfnotes-v2-fieldwork"),
   codeNode("Check request", [220, 0], "check a fieldwork batch", `
 SN.checkFieldwork(input);
@@ -201,7 +201,7 @@ return [{ json: { responses, scored, usage } }];`),
 // ---------------------------------------------------------------------------
 // 2. Analyse a finished study
 // ---------------------------------------------------------------------------
-const analyse = workflow("ShelfNotes v2 - Analyse study", [
+const analyse = workflow("G09 Analyse study", [
   webhook("shelfnotes-v2-analyse"),
   codeNode("Check study, list texts", [220, 0], "check the study and list the texts that need embeddings (themes)", `
 SN.checkAnalysis(input);
@@ -232,7 +232,7 @@ return [{ json: { results, usage } }];`),
 // ---------------------------------------------------------------------------
 // 3. Ask your market
 // ---------------------------------------------------------------------------
-const ask = workflow("ShelfNotes v2 - Ask your market", [
+const ask = workflow("G09 Ask your market", [
   webhook("shelfnotes-v2-ask"),
   codeNode("Choose consumers, build questions", [220, 0], "pick who answers and give each one their own interview as memory", `
 const chosen = SN.askSelect(input);
@@ -268,7 +268,7 @@ return [{ json: { ...SN.askFinish(input, collected, summary), usage } }];`),
 // ---------------------------------------------------------------------------
 // 4. Real shopper: classify, score, find the synthetic twin
 // ---------------------------------------------------------------------------
-const shopper = workflow("ShelfNotes v2 - Score real shopper", [
+const shopper = workflow("G09 Score real shopper", [
   webhook("shelfnotes-v2-shopper"),
   codeNode("Classify shopper, list texts", [220, 0], "place the shopper in a value segment and list texts to embed", `
 SN.embedStore.mode = 'record';
@@ -295,7 +295,7 @@ return [{ json: { ...out, usage } }];`),
 // ---------------------------------------------------------------------------
 // 5. Synthetic versus real comparison
 // ---------------------------------------------------------------------------
-const compare = workflow("ShelfNotes v2 - Synthetic vs real", [
+const compare = workflow("G09 Synthetic vs real", [
   webhook("shelfnotes-v2-compare"),
   codeNode("Compare synthetic and real", [220, 0], "coverage, empirical-Bayes calibration by segment, fidelity and SSR validity", `
 return [{ json: SN.compareHumans(input) }];`),
@@ -303,9 +303,42 @@ return [{ json: SN.compareHumans(input) }];`),
   respond("Respond with error", [440, 300], true),
 ], [["Webhook", "Compare synthetic and real"], ["Compare synthetic and real", "Respond"], ...errorLinks(["Compare synthetic and real"])]);
 
+// ---------------------------------------------------------------------------
+// 6. Daily health check (scheduled): yesterday's runs, failures and cost, written up for the owner.
+// Only n8n's own nodes: a schedule (and a protected webhook to run it on demand), HTTP calls to the
+// site and to the model. The site endpoints check the same secret header the site sends to n8n.
+// ---------------------------------------------------------------------------
+const SITE = (process.env.SHELFNOTES_SITE_URL || "https://gen-ai-shelnotes.vercel.app").replace(/\/+$/, "");
+const siteCall = (name, pos, method, route, extra = {}) => ({ parameters: { method, url: SITE + route,
+    ...(TEST ? { authentication: "none" } : { authentication: "genericCredentialType", genericAuthType: "httpHeaderAuth" }), ...extra,
+    options: { timeout: 60000 } },
+  type: "n8n-nodes-base.httpRequest", typeVersion: 4.2, position: pos, id: id(), name, ...(!TEST && HOOK_CRED ? { credentials: HOOK_CRED } : {}) });
+const DIGEST_PROMPT = "You write a short daily health note for the owner of ShelfNotes, a packaging research website. " +
+  "From the JSON numbers for the last 24 hours, write at most 6 short plain sentences: how many runs, how many failed and which step failed with the error in plain words, " +
+  "new studies, active customers, AI cost in US dollars, and one thing to check if anything failed. If nothing ran, say so in one sentence. " +
+  "Use only the numbers given. No headings, no bullet points, no em dashes.";
+const health = workflow("G09 Daily health check", [
+  { parameters: { rule: { interval: [{ field: "days", triggerAtHour: 7 }] } }, type: "n8n-nodes-base.scheduleTrigger", typeVersion: 1.2, position: [0, 0], id: id(), name: "Every morning" },
+  { parameters: { httpMethod: "POST", path: "g09-health-check" + (TEST ? "-test" : ""), authentication: TEST ? "none" : "headerAuth", responseMode: "lastNode", options: {} },
+    type: "n8n-nodes-base.webhook", typeVersion: 2, position: [0, 200], id: id(), name: "Run now (protected webhook)", webhookId: id(), ...(!TEST && HOOK_CRED ? { credentials: HOOK_CRED } : {}) },
+  siteCall("Get the last 24 hours from the site", [240, 100], "GET", "/api/v2/n8n/health"),
+  { parameters: { method: "POST", url: "https://openrouter.ai/api/v1/chat/completions",
+      ...(TEST ? { authentication: "none" } : { authentication: "genericCredentialType", genericAuthType: "httpHeaderAuth" }),
+      sendBody: true, specifyBody: "json",
+      jsonBody: `={{ JSON.stringify({ model: 'openai/gpt-5-nano', reasoning: { effort: 'minimal' }, max_completion_tokens: 600, usage: { include: true }, messages: [{ role: 'system', content: ${JSON.stringify(DIGEST_PROMPT)} }, { role: 'user', content: JSON.stringify($json) }] }) }}`,
+      options: { timeout: 60000 } },
+    type: "n8n-nodes-base.httpRequest", typeVersion: 4.2, position: [480, 100], id: id(), name: "Model: write the owner digest",
+    ...(!TEST && OR_CRED ? { credentials: OR_CRED } : {}), onError: "continueRegularOutput", retryOnFail: true, maxTries: 3, waitBetweenTries: 5000 },
+  siteCall("Save the digest on the site", [720, 100], "POST", "/api/v2/n8n/digest", { sendBody: true, specifyBody: "json",
+    jsonBody: "={{ JSON.stringify({ digest: $json.choices?.[0]?.message?.content || ('The model did not answer today. Raw numbers: ' + JSON.stringify($('Get the last 24 hours from the site').first().json)), stats: $('Get the last 24 hours from the site').first().json }) }}" }),
+], [
+  ["Every morning", "Get the last 24 hours from the site"], ["Run now (protected webhook)", "Get the last 24 hours from the site"],
+  ["Get the last 24 hours from the site", "Model: write the owner digest"], ["Model: write the owner digest", "Save the digest on the site"],
+], { timezone: "Asia/Karachi" }, false);
+
 const outDir = testDir ?? path.join(root, "n8n");
 fs.mkdirSync(outDir, { recursive: true });
-for (const [file, wf] of [["fieldwork", fieldwork], ["analyse", analyse], ["ask", ask], ["shopper", shopper], ["compare", compare]]) {
+for (const [file, wf] of [["fieldwork", fieldwork], ["analyse", analyse], ["ask", ask], ["shopper", shopper], ["compare", compare], ["health", health]]) {
   const p = path.join(outDir, `shelfnotes-v2-${file}.json`);
   fs.writeFileSync(p, JSON.stringify(wf, null, 1) + "\n");
   console.log(p, Math.round(fs.statSync(p).size / 1024) + " KB", wf.nodes.length + " nodes");

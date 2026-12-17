@@ -1,5 +1,5 @@
 {
- "name": "ShelfNotes v2 - Score real shopper",
+ "name": "G09 Score real shopper",
  "nodes": [
   {
    "parameters": {
@@ -15,9 +15,9 @@
     0,
     0
    ],
-   "id": "69dd358c-aca2-4fcc-8afa-522d8fd925eb",
+   "id": "f465fb18-0b86-4b06-886f-6296035e8d30",
    "name": "Webhook",
-   "webhookId": "435fdd1d-4891-472f-a76e-fc8a3104e6be",
+   "webhookId": "d50151cc-bf3b-49c7-bb76-b45861464c96",
    "credentials": {
     "httpHeaderAuth": {
      "id": "aYGhuEIJ20GTb7ri",
@@ -35,7 +35,7 @@
     220,
     0
    ],
-   "id": "b83c89c6-231c-4c3d-8f28-3e7cf0b298b5",
+   "id": "629cdbf1-f745-4c19-b23b-0250bbe18c1f",
    "name": "Classify shopper, list texts",
    "onError": "continueErrorOutput"
   },
@@ -50,7 +50,7 @@
      },
      "conditions": [
       {
-       "id": "43c69d82-a1d9-46fd-a4af-d9e56c2ce3d0",
+       "id": "0b6022cc-956d-4c4c-af52-7697722d4d0f",
        "leftValue": "={{ $json.demo === true }}",
        "rightValue": true,
        "operator": {
@@ -70,7 +70,7 @@
     440,
     0
    ],
-   "id": "cef68dac-5a15-4b8b-afba-5dbd4a4c4514",
+   "id": "1969d917-d598-47a1-a3c5-355776458c71",
    "name": "Demo mode?"
   },
   {
@@ -103,7 +103,7 @@
     660,
     120
    ],
-   "id": "0e210389-7ae0-44b2-9cbd-ce8d66948d5c",
+   "id": "e2962b8e-8402-4325-8dab-c33ccee00d4d",
    "name": "OpenRouter: embeddings",
    "credentials": {
     "httpHeaderAuth": {
@@ -123,7 +123,7 @@
     880,
     0
    ],
-   "id": "c859a5a5-a352-428b-bf1c-13b81f950117",
+   "id": "5cb83290-d606-4ce1-bae5-7bb436344cfa",
    "name": "Score shopper, find twin",
    "onError": "continueErrorOutput"
   },
@@ -141,7 +141,7 @@
     1100,
     0
    ],
-   "id": "201944ed-5de8-4fbc-8a29-644b5e6409aa",
+   "id": "7c458109-93c9-4689-929b-d3c984f6aea6",
    "name": "Respond"
   },
   {
@@ -158,7 +158,7 @@
     1100,
     300
    ],
-   "id": "1b00bede-dfd4-4c49-8ac1-4fb466242eb9",
+   "id": "4fc1fb1a-bfa5-4263-8273-ec2b171b30d6",
    "name": "Respond with error"
   },
   {
@@ -171,7 +171,7 @@
     660,
     320
    ],
-   "id": "c33ace77-e351-4c2a-8c51-7318a98d10e4",
+   "id": "e6043c38-02ee-49ad-b071-73c0057f93f2",
    "name": "Find failed calls: embeddings (1)"
   },
   {
@@ -185,7 +185,7 @@
      },
      "conditions": [
       {
-       "id": "925a498e-a5af-4de0-9453-ac7b20efbf84",
+       "id": "bd153096-d0e6-4fe6-b011-9e2f9c04bcba",
        "leftValue": "={{ $json.none === true }}",
        "rightValue": true,
        "operator": {
@@ -205,7 +205,7 @@
     820,
     320
    ],
-   "id": "2b821c4f-ee51-4b4d-881e-8846d2ec41a2",
+   "id": "f0c66925-f9db-4c20-8ec0-fbf6f002ed7f",
    "name": "Any failed? embeddings (1)"
   },
   {
@@ -219,9 +219,9 @@
     980,
     440
    ],
-   "id": "e0c2ecb0-f3e7-45c8-a362-10ca83036e6f",
+   "id": "5bc130fa-f13e-49d1-aff6-0e61a7260f05",
    "name": "Wait before retry: embeddings (1)",
-   "webhookId": "5a7607a4-227c-41a0-a327-c89f773cd3f0"
+   "webhookId": "bdda6c2e-d5ee-4312-bd04-5e20b67ad563"
   },
   {
    "parameters": {
@@ -253,7 +253,7 @@
     1140,
     440
    ],
-   "id": "3beb6269-0b05-4642-9363-82a756740811",
+   "id": "057cc960-28ad-463d-8657-b00dc68af732",
    "name": "Retry: embeddings (1)",
    "credentials": {
     "httpHeaderAuth": {
@@ -273,7 +273,7 @@
     1300,
     320
    ],
-   "id": "15854280-eb4a-40a9-b970-8fc7642e3ea4",
+   "id": "842f4285-9ef1-414d-86da-bc76b9957daa",
    "name": "Put retried answers back: embeddings (1)"
   },
   {
@@ -286,7 +286,7 @@
     1480,
     320
    ],
-   "id": "af507f82-1eff-436d-a6aa-86b3ba95c630",
+   "id": "9d7326cd-264e-4b40-b276-4cd3d7bad4b3",
    "name": "Find failed calls: embeddings (2)"
   },
   {
@@ -300,7 +300,7 @@
      },
      "conditions": [
       {
-       "id": "204a7cd1-159d-48c8-9138-10e0fdc8e5d5",
+       "id": "b97e1caf-8699-4829-a475-1af11bc16128",
        "leftValue": "={{ $json.none === true }}",
        "rightValue": true,
        "operator": {
@@ -320,7 +320,7 @@
     1640,
     320
    ],
-   "id": "fde2a625-35f0-4706-8963-5cf370fc67d5",
+   "id": "93f4aed2-a57b-4584-8439-e74c37c9efc4",
    "name": "Any failed? embeddings (2)"
   },
   {
@@ -334,9 +334,9 @@
     1800,
     440
    ],
-   "id": "02856abe-0d85-4903-bb58-5ec3721d20a6",
+   "id": "788cc215-7442-4b87-a02f-96c71b0b3e2e",
    "name": "Wait before retry: embeddings (2)",
-   "webhookId": "09348933-3f5f-45e5-b2f4-663a93b09a9d"
+   "webhookId": "4daed451-6bb5-4306-9c0f-efdfac35096b"
   },
   {
    "parameters": {
@@ -368,7 +368,7 @@
     1960,
     440
    ],
-   "id": "86e2cc9f-fddb-4ce1-8cca-b6cc5320d084",
+   "id": "fb99388a-09a2-4bce-8d18-d4e982299b93",
    "name": "Retry: embeddings (2)",
    "credentials": {
     "httpHeaderAuth": {
@@ -388,7 +388,7 @@
     2120,
     320
    ],
-   "id": "6583ee55-27d6-48b2-86d7-8fabc5667378",
+   "id": "d09f1b1e-0cf3-4168-80dc-aac3fe1fde00",
    "name": "Put retried answers back: embeddings (2)"
   },
   {
@@ -401,7 +401,7 @@
     2300,
     320
    ],
-   "id": "c687ea52-02c5-43e6-afb2-caa60dc510cc",
+   "id": "a821644d-b1be-45c0-8ada-65013bf9b78b",
    "name": "Find failed calls: embeddings (3)"
   },
   {
@@ -415,7 +415,7 @@
      },
      "conditions": [
       {
-       "id": "2c0fbe38-a7ff-4ad8-a75d-e0dc7465238d",
+       "id": "e19f2955-8387-4df9-898f-bac32e39b381",
        "leftValue": "={{ $json.none === true }}",
        "rightValue": true,
        "operator": {
@@ -435,7 +435,7 @@
     2460,
     320
    ],
-   "id": "cb82cb19-9733-449a-a7b2-3934af2e8e4d",
+   "id": "0500b20f-1506-4630-991b-4da7ba6e8550",
    "name": "Any failed? embeddings (3)"
   },
   {
@@ -449,9 +449,9 @@
     2620,
     440
    ],
-   "id": "66822135-2123-4095-b936-67d215604e49",
+   "id": "784737da-7fee-496d-9d06-6f7284d7a20c",
    "name": "Wait before retry: embeddings (3)",
-   "webhookId": "4b456398-ae25-4ee7-877a-e4f82b199f64"
+   "webhookId": "2b46be0d-3326-466a-b4b3-7fb13c3b5095"
   },
   {
    "parameters": {
@@ -483,7 +483,7 @@
     2780,
     440
    ],
-   "id": "034d20dc-943a-4a18-afb7-14bdb98fa3b4",
+   "id": "fee7c3b8-45e0-4d89-9232-1621c5a857b7",
    "name": "Retry: embeddings (3)",
    "credentials": {
     "httpHeaderAuth": {
@@ -503,7 +503,7 @@
     2940,
     320
    ],
-   "id": "6ae1d49d-d94d-4750-9e15-fbe1e443dc96",
+   "id": "ca2611b7-0e97-4182-b576-1923d74bef8a",
    "name": "Put retried answers back: embeddings (3)"
   }
  ],

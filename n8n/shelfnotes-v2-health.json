@@ -1,0 +1,187 @@
+{
+ "name": "G09 Daily health check",
+ "nodes": [
+  {
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "days",
+       "triggerAtHour": 7
+      }
+     ]
+    }
+   },
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    0
+   ],
+   "id": "cfbb99fe-4c1e-4530-a19c-512c8494e47a",
+   "name": "Every morning"
+  },
+  {
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "g09-health-check",
+    "authentication": "headerAuth",
+    "responseMode": "lastNode",
+    "options": {}
+   },
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    200
+   ],
+   "id": "cc70b495-b401-413a-8002-9f60967aea62",
+   "name": "Run now (protected webhook)",
+   "webhookId": "12466606-c4c7-42dc-a484-1be0f3326204",
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "aYGhuEIJ20GTb7ri",
+     "name": "ShelfNotes webhook key"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "GET",
+    "url": "https://gen-ai-shelnotes.vercel.app/api/v2/n8n/health",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {
+     "timeout": 60000
+    }
+   },
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    240,
+    100
+   ],
+   "id": "113efc1b-c384-474d-8d43-99b8ab2ed53a",
+   "name": "Get the last 24 hours from the site",
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "aYGhuEIJ20GTb7ri",
+     "name": "ShelfNotes webhook key"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "https://openrouter.ai/api/v1/chat/completions",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({ model: 'openai/gpt-5-nano', reasoning: { effort: 'minimal' }, max_completion_tokens: 600, usage: { include: true }, messages: [{ role: 'system', content: \"You write a short daily health note for the owner of ShelfNotes, a packaging research website. From the JSON numbers for the last 24 hours, write at most 6 short plain sentences: how many runs, how many failed and which step failed with the error in plain words, new studies, active customers, AI cost in US dollars, and one thing to check if anything failed. If nothing ran, say so in one sentence. Use only the numbers given. No headings, no bullet points, no em dashes.\" }, { role: 'user', content: JSON.stringify($json) }] }) }}",
+    "options": {
+     "timeout": 60000
+    }
+   },
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    480,
+    100
+   ],
+   "id": "158d965b-041f-428f-8d41-2100d4cf8a31",
+   "name": "Model: write the owner digest",
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "pH4RfzvIMQdtcZB7",
+     "name": "ShelfNotes OpenRouter"
+    }
+   },
+   "onError": "continueRegularOutput",
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 5000
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "https://gen-ai-shelnotes.vercel.app/api/v2/n8n/digest",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({ digest: $json.choices?.[0]?.message?.content || ('The model did not answer today. Raw numbers: ' + JSON.stringify($('Get the last 24 hours from the site').first().json)), stats: $('Get the last 24 hours from the site').first().json }) }}",
+    "options": {
+     "timeout": 60000
+    }
+   },
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    720,
+    100
+   ],
+   "id": "8cc02955-e018-4174-9f1a-5e523536bc7d",
+   "name": "Save the digest on the site",
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "aYGhuEIJ20GTb7ri",
+     "name": "ShelfNotes webhook key"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Every morning": {
+   "main": [
+    [
+     {
+      "node": "Get the last 24 hours from the site",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Run now (protected webhook)": {
+   "main": [
+    [
+     {
+      "node": "Get the last 24 hours from the site",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Get the last 24 hours from the site": {
+   "main": [
+    [
+     {
+      "node": "Model: write the owner digest",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Model: write the owner digest": {
+   "main": [
+    [
+     {
+      "node": "Save the digest on the site",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "saveDataErrorExecution": "all",
+  "saveDataSuccessExecution": "all",
+  "executionTimeout": 300,
+  "timezone": "Asia/Karachi"
+ }
+}

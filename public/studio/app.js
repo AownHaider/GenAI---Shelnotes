@@ -3,6 +3,8 @@ import { installTooltip, marketMap, traitBars, shareBar } from './charts.js';
 import { wizardView, listDrafts, removeDraft } from './wizard.js';
 import { studyView } from './study.js';
 import { methodView } from './method.js';
+import { adminView, ownerNav } from './admin.js';
+import { usagePanel } from './usage.js';
 
 const FEATURE_LABEL = {
   wellbeing: 'Wellbeing & health', financial_security: 'Financial security', economic_anxiety: 'Economic anxiety', scepticism: 'Institutional scepticism',
@@ -12,7 +14,8 @@ export { FEATURE_LABEL };
 
 function sessionBar() {
   const el = $('#session');
-  if (!state.user) { el.innerHTML = ''; return; }
+  if (!state.user) { el.innerHTML = ''; document.querySelector('.site-nav [data-nav="/admin"]')?.remove(); return; }
+  void ownerNav();
   el.innerHTML = `<a class="button dark small" href="#/new">+ New study</a><span>${esc(state.user.email || '')}</span>${state.devAuth ? '' : '<button class="button outline small" data-act="signout">Sign out</button>'}`;
 }
 
@@ -73,11 +76,13 @@ function drawStudies(main, meta, studies, me) {
         <span class="note">${esc(meta.markets.find(x => x.code === s.market)?.name || s.market)} · ${s.designs} design${s.designs > 1 ? 's' : ''} · ${s.n} consumers · ${new Date(s.created_at).toLocaleDateString()}</span>
         <span class="tag ${s.status === 'complete' ? 'live' : ''}">${s.status === 'complete' ? 'Complete' : 'In progress'}</span></a>`).join('')}
     </div>
+    <div id="usage"></div>
     <h2 class="st-h2 section">Markets</h2>
     <table class="tbl" style="margin-top:12px"><tr><th>Market</th><th class="num">Respondents</th><th class="num">Value segments</th><th style="width:40%">Segment sizes</th></tr>
     ${meta.markets.map(m => `<tr><td><a href="#/markets/${m.code}">${esc(m.name)}</a></td><td class="num">${m.n.toLocaleString()}</td><td class="num">${m.segments.length}</td>
       <td>${shareBar(m.segments.map((s, i) => ({ label: s.name, value: s.share, color: SEG_COLORS[i] })), { compact: true })}</td></tr>`).join('')}</table>
   </section>`;
+  void usagePanel($('#usage'));
 }
 
 function objLabel(meta, id) { return meta.objectives.find(o => o.id === id)?.label ?? id; }
@@ -186,6 +191,7 @@ const gated = view => (main, ...a) => (!state.authReady ? (main.innerHTML = '<se
 route(/^\/new(?:\?from=([\w-]+)|\?draft=(\w+))?$/, gated(wizardView));
 route(/^\/study\/([\w-]+)(?:\/(\w+))?$/, gated(studyView));
 route(/^\/method$/, main => methodView(main));
+route(/^\/admin$/, gated(adminView));
 route(/^auth$/, () => { go('#/'); setTimeout(() => $('#auth')?.scrollIntoView({ behavior: 'smooth' }), 50); });
 
 installTooltip();

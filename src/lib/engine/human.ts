@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { locale } from "./locale";
 import { getAgents, getMarket, computeIndices, type MarketCode } from "./markets";
-import { COL, StudyError, getStudy, type StudyDoc } from "./service";
+import { COL, StudyError, getStudy, runCtx, type StudyDoc } from "./service";
 import { store } from "./store";
 import { CONSTRUCTS } from "./ssr";
 import { CATEGORIES } from "./categories";
@@ -52,7 +52,7 @@ export async function submitHuman(id: string, body: Record<string, unknown>) {
     design_ids: doc.config.designs.map(d => d.id),
     plan: doc.plan.filter(p => agents.has(p.agent_id)).map(p => ({ agent: agents.get(p.agent_id)!, design_id: p.design_id })),
     body,
-  });
+  }, runCtx(doc, true));
   const rec = { id: randomUUID(), created_at: new Date().toISOString(), ...record };
   await db.set(`${COL}/${id}/humans`, rec.id, rec);
   return reply;
@@ -88,7 +88,7 @@ async function computeComparison(doc: StudyDoc) {
   const res = await db.get<{ scored: CompactScored[]; results: { need_states?: { states: { id: number; name: string; share: number; agent_ids?: string[] }[] } | null } }>(`${COL}/${doc.id}/results`, "latest");
   const ns = res?.results?.need_states;
   return runCompare({ market: getMarket(doc.config.market as MarketCode), humans: humans as HumanRec[], scored: res?.scored ?? [],
-    need_states: ns ? { states: ns.states.map(s => ({ id: s.id, name: s.name, share: s.share, agent_ids: s.agent_ids })) } : null });
+    need_states: ns ? { states: ns.states.map(s => ({ id: s.id, name: s.name, share: s.share, agent_ids: s.agent_ids })) } : null }, runCtx(doc));
 }
 
 

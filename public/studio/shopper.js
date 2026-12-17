@@ -128,7 +128,11 @@ async function submit() {
     if (!r.ok) throw new Error(out.error || 'Could not submit.');
     page(`<div class="st-hero" style="text-align:left">${blob(0, 70)}<h1 class="st-h1" style="font-size:40px">Thank you!</h1>
       <p class="lede">Based on your answers, the group of shoppers you're closest to is <b>${esc(out.segment.name)}</b> (${out.segment.probability}% match).</p><p class="note" style="margin-top:10px">${esc(out.segment.summary || '')}</p>${out.need_state ? `<p class="lede" style="margin-top:14px">For this kind of product, you shop most like the <b>${esc(out.need_state.name)}</b>.</p>` : ''}</div>`);
-  } catch (e) { page(`<div class="st-empty"><h2>Something went wrong</h2><p>${esc(e.message)}</p></div>`); }
+  } catch (e) {
+    // Answers stay in memory, so the shopper can send them again without starting over.
+    page(`<div class="st-empty"><h2>Your answers were not sent yet</h2><p>${esc(e.message)}</p><button class="button dark" id="resend" style="margin-top:14px">Try again</button></div>`);
+    $('#resend').onclick = () => { $('#resend').disabled = true; $('#resend').textContent = 'Sending…'; submit(); };
+  }
 }
 
 start();
