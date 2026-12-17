@@ -60,7 +60,7 @@ async function fieldwork(main, data) {
       <div class="progress" style="margin:12px 0 18px"><span id="fw-bar" style="width:0"></span></div>
       <div class="dots" id="fw-dots">${Array.from({ length: st.plan_summary.total }, () => '<i></i>').join('')}</div>
       <div class="legend" style="margin-top:16px">${segs.map((s, i) => `<span><i style="background:${SEG_COLORS[i]}"></i>${esc(s.name)}</span>`).join('')}</div>
-      <p class="note" style="margin-top:12px">Each dot is one consumer. They are interviewed in small batches; failed interviews are dropped, not retried with different answers.</p></div>
+      <p class="note" style="margin-top:12px">Each dot is one consumer, interviewed in small batches. Failed interviews are dropped, never rerun for a different answer.</p></div>
     <div class="card"><h3 class="st-h3">Live from the field</h3><div class="feed" id="fw-feed"><p class="note">Waiting for the first answers…</p></div></div></div></section>`;
   if (st.status === 'analysing') return pollAnalysing(main, st.id);
   if (st.status === 'failed' && st.batches_done.length === st.batches_total) $('#fw-status').textContent = 'Analysis failed: ' + (st.error || '') + ' Retrying…';
@@ -144,12 +144,12 @@ function summary(d, r) {
       ${depthLeft ? depth : ''}</div>
     <div class="card"><h3 class="st-h3">Did the message land?</h3><div class="kpi"><span class="big">${pct(d.message_match.matched.value)}</span>
       <span class="ci">took away your intended message (95% CI ${pct(d.message_match.matched.lo)} to ${pct(d.message_match.matched.hi)})</span></div>
-      <p class="note" style="margin-top:10px">Each consumer said in their own words what the packaging is telling them, before seeing your message. A takeaway counts when it is closer in meaning to your intended message than to any other typical message in this category.</p>
+      <p class="note" style="margin-top:10px">Consumers said in their own words what the packaging tells them. It counts as a match when that is closer to your message than to other typical messages in the category.</p>
       ${(d.message_match.took_away || []).length ? `<div class="label" style="margin-top:12px">What they took away</div>${d.message_match.took_away.slice(0, 5).map(t => `<div class="takeaway"><span>${esc(t.label)}<span class="bar"><span style="width:${Math.round(t.share * 100)}%"></span></span></span><b>${pct(t.share)}</b></div>`).join('')}` : ''}
       ${depthLeft ? '' : depth}</div></div>
     ${r.designs.length > 1 ? `<h3 class="st-h3 section" style="margin-bottom:0">Scores for ${esc(d.label)}</h3><p class="note">Each design was seen by its own group of consumers. Switch designs with the buttons above.</p>` : ''}
     <div class="grid3" style="margin-top:14px">${CONSTRUCT_ORDER.map(k => kpiCard(d, k)).join('')}</div>
-    <p class="note" style="margin-top:8px">Scores come from semantic similarity rating of free-text answers (1 to 5). Intervals are 1,000-resample bootstrap.</p>
+    <p class="note" style="margin-top:8px">Each score is read from consumers' own words on a 1 to 5 scale. The ± range is the 95% margin of error.</p>
     ${choice ? `<div class="section">${choice}</div>` : ''}`;
 }
 
@@ -173,7 +173,7 @@ function segments(d, r) {
   const nsAvg = ns ? ns.states[0].profile.map((_, bi) => ns.states.reduce((a, st) => a + st.profile[bi].mean * st.n, 0) / ns.states.reduce((a, st) => a + st.n, 0)) : [];
   return `<p class="lede">Two ways to cut the same consumers. <b>Value segments</b> describe who people are: their values, money pressures and media habits, built from the country's World Values Survey answers. <b>Need-states</b> describe what they want from <i>this category</i>, and are computed fresh for every study from their answers.</p>
   ${pts.length ? `<div class="grid2 section" style="margin-top:18px;grid-template-columns:1.25fr .75fr"><div class="card"><h3 class="st-h3">Where this design wins in the market</h3>
-    <p class="note">Each coloured dot is a consumer who saw this design, placed on the market map by their values; darker blue = higher purchase intent. Grey dots are the rest of the market.</p>${intentMap(pts, m.map, mapNames)}</div>
+    <p class="note">Coloured dots are consumers who saw this design, placed by their values. Darker blue means more likely to buy. Grey dots are the rest of the market.</p>${intentMap(pts, m.map, mapNames)}</div>
     <div class="card read-card"><h3 class="st-h3">How to read it</h3><p>The map is the same one on the Markets page: the two axes are the main dimensions of difference in people's values (principal components). Clusters of dark dots show the kind of consumer the packaging speaks to; pale areas are where it falls flat.</p>
     <div class="label" style="margin-top:16px">Purchase intent by segment (1 to 5)</div>
     ${ciRows(inStudy.map(({ x, i }) => ({ label: x.name, value: x.purchase_intent, n: x.n, color: SEG_COLORS[i] })), { min: 1, max: 5, width: 380 })}
@@ -211,11 +211,11 @@ function why(d) {
   return `<div class="grid2"><div class="card"><h3 class="st-h3">What drives purchase intent</h3>
     ${dr ? `<p class="note">Standardised regression of purchase intent on the other ratings (R² = ${dr.r2}, n = ${dr.n}). Importance is Pratt's share of explained variance; whiskers are bootstrap 95% intervals on the coefficient.</p>
     ${ciRows(dr.drivers.map(x => ({ label: `${LABEL[x.name]} (${pct(x.importance)})`, value: x.beta, lo: x.lo, hi: x.hi })), { min: -0.4, max: 1, fmt: v => v.toFixed(2), ref: 0 })}` : '<p class="note">Not enough responses for driver analysis.</p>'}</div>
-    <div class="card"><h3 class="st-h3">The deeper reasons they care</h3><p class="note">Each consumer named the one feature that matters most to them, what it does for them, and the personal value behind it. For example: 15g protein, keeps me full, so I stay healthy. This shows which deeper motives the packaging should speak to (means-end laddering, Reynolds and Gutman 1988).</p>
+    <div class="card"><h3 class="st-h3">The deeper reasons they care</h3><p class="note">The feature that matters most to each consumer, what it does for them, and the value behind it (for example: 15g protein, keeps me full, so I stay healthy). It shows which deeper motives the packaging should speak to.</p>
     <div class="label" style="margin-top:12px">Personal values mentioned most</div>
     ${ciRows(d.ladders.values.slice(0, 6).map(v => ({ label: v.label, value: v.count / d.n })), { min: 0, max: Math.max(0.3, ...d.ladders.values.map(v => v.count / d.n)), fmt: v => Math.round(v * 100) + '%' })}
     <div class="label" style="margin-top:14px">How consumers connect the product to their lives</div>
-    <p class="note">Read each line as: the feature that matters most to them, then what it does for them, then the personal value behind it.</p>
+    
     ${d.ladders.chains.map(c => `<div class="theme"><span class="count">${c.count} ${c.count === 1 ? 'consumer' : 'consumers'}</span><div>${esc(c.label)}</div></div>`).join('')}</div></div>`;
 }
 
@@ -247,7 +247,7 @@ function pack(d) {
   <div class="grid2 section" style="margin-top:18px;align-items:start"><div class="card"><div id="pack-visual"><p class="note">Analysing image…</p></div></div>
   <div class="stack"><div class="card">${noticed(d)}</div>
   <div class="card" id="pack-metrics"></div></div></div>
-  <p class="note" style="margin-top:10px">About the map: spectral-residual saliency (Hou & Zhang 2007) on the three CIELAB colour channels, with a centre bias from eye-tracking research. Models of this kind predict early, bottom-up fixations reasonably well but miss top-down attention to text, faces and brands, so treat it as a check on visual contrast rather than a substitute for eye tracking.</p>`;
+  <p class="note" style="margin-top:10px">The map predicts where contrast and colour pull the eye first (a saliency model from eye-tracking research). It does not read words or recognise faces or brands, so treat it as a contrast check, not eye tracking.</p>`;
 }
 async function runPack(d, st) {
   const key = st.id + d.design_id;
@@ -301,7 +301,7 @@ function needStateCard(h) {
   const ns = h.need_states;
   if (!ns) return `<div class="card section"><h3 class="st-h3">Real shoppers by need-state</h3><p class="note">This study was run before real shoppers could be matched to need-states. Run it again to see this comparison.</p></div>`;
   return `<div class="card section"><h3 class="st-h3">Real shoppers by need-state</h3>
-    <p class="note">Each shopper rates what matters to them in the category, the same list the synthetic consumers rated, and is matched to the closest need-state. ${ns.unplaced ? `${ns.unplaced} shopper${ns.unplaced === 1 ? ' was' : 's were'} not matched (answered before this was added, or rated everything the same).` : ''}</p>
+    <p class="note">Each shopper rates the same list of benefits as the synthetic consumers and is placed in the closest need-state. ${ns.unplaced ? `${ns.unplaced} shopper${ns.unplaced === 1 ? ' was' : 's were'} not matched (answered before this was added, or rated everything the same).` : ''}</p>
     <table class="tbl" style="margin-top:10px"><tr><th>Need-state</th><th class="num">Share of synthetic consumers</th><th class="num">Real shoppers</th><th class="num">Share of real shoppers</th><th class="num">Purchase intent, synthetic</th><th class="num">Purchase intent, real</th></tr>
     ${ns.states.map(s => `<tr><td>${esc(s.name)}</td><td class="num">${pct(s.synthetic_share)}</td><td class="num">${s.humans}</td><td class="num">${s.human_share == null ? 'n/a' : pct(s.human_share)}</td><td class="num">${num(s.synthetic_pi, 2)}</td><td class="num">${s.human_pi == null ? 'n/a' : num(s.human_pi, 2)}</td></tr>`).join('')}</table></div>`;
 }
@@ -315,21 +315,21 @@ async function shoppers(d, r, st) {
   h = cache.humans.h;
   const link = location.origin + '/s/' + st.id;
   const metrics = ['purchase_intent', 'appeal', 'clarity', 'value', 'believability'];
-  return `<div class="grid2"><div class="card"><h3 class="st-h3">Recruit real shoppers</h3><p class="note">Share this link. Shoppers answer 12 quick background questions (the survey items that best place someone in a segment), see the packaging for 5 seconds, then answer six short open questions, two ratings, what matters to them in the category and the claims. It takes about five minutes.</p>
+  return `<div class="grid2"><div class="card"><h3 class="st-h3">Recruit real shoppers</h3><p class="note">Share this link. Shoppers answer 12 background questions that place them in a segment, see the packaging for 5 seconds, then answer the same questions as the synthetic consumers. About five minutes.</p>
     <div class="row" style="margin-top:12px"><input type="text" readonly value="${esc(link)}"><button class="button dark small" data-act2="copylink">Copy link</button></div>
     ${state.me?.limits ? `<p class="note" style="margin-top:10px">Your ${esc(state.me.limits.label)} plan takes up to ${state.me.limits.human_responses} real shoppers per study${state.me.plan === 'free' ? '. <a href="#/pricing">Pro takes 300</a>' : ''}.</p>` : ''}</div>
     <div class="card"><h3 class="st-h3">${h.n} real shopper${h.n === 1 ? '' : 's'} so far</h3>${h.coverage.map((c, i) => `<p class="note">${blob(i, 18)} ${esc(c.name)}: <b>${c.humans}</b> (market share ${pct(c.market_share)})</p>`).join('')}
     ${h.warnings.length ? `<div class="banner" style="margin-top:10px">${h.warnings.map(esc).join('<br>')}</div>` : ''}</div></div>
-  ${h.n ? `<h2 class="st-h2 section">Synthetic versus real, by segment</h2><p class="note">Empirical-Bayes calibration: each segment's synthetic score is shifted by the gap between real and synthetic answers, shrunk toward the pooled gap when the segment has few humans. The weight shows how much the segment's own humans count.</p>
+  ${h.n ? `<h2 class="st-h2 section">Synthetic versus real, by segment</h2><p class="note">Each segment's synthetic score is moved by the gap between real and synthetic answers. With few real shoppers, the move leans on the overall gap instead. The weight shows how much the segment's own shoppers count.</p>
   ${metrics.map(k => `<div class="card" style="margin-top:12px"><h3 class="st-h3">${LABEL[k]}: synthetic ${num(h.raw_market[k], 2)}, calibrated ${num(h.calibrated_market[k], 2)}</h3>
     <table class="tbl"><tr><th>Segment</th><th class="num">Synthetic</th><th class="num">Humans</th><th class="num">n</th><th class="num">Weight</th><th class="num">Calibrated</th><th class="num">95% interval</th></tr>
     ${h.calibration[k].map(c => `<tr><td>${esc(c.name)}</td><td class="num">${num(c.agent, 2)}</td><td class="num">${num(c.human, 2)}</td><td class="num">${c.n}</td><td class="num">${num(c.weight, 2)}</td><td class="num"><b>${num(c.calibrated, 2)}</b></td><td class="num">${c.lo != null ? num(c.lo, 2) + 'n/a' + num(c.hi, 2) : 'n/a'}</td></tr>`).join('')}</table></div>`).join('')}
   ${needStateCard(h)}
   <div class="grid2 section"><div class="card"><h3 class="st-h3">How close synthetic answers are to real ones</h3>
     <p>Purchase intent match: <b>${h.fidelity.purchase_intent_jsd == null ? 'needs 5 or more shoppers' : Math.round((1 - h.fidelity.purchase_intent_jsd) * 100) + '%'}</b></p>
-    <p class="note">How similar the spread of buying answers is between real shoppers and synthetic consumers, where 100% means identical (1 minus the Jensen-Shannon distance).</p>
+    <p class="note">How alike real and synthetic buying answers are spread out. 100% means identical.</p>
     <p style="margin-top:10px">Scoring check: <b>${h.ssr_validity.pearson_r ?? 'needs 4 or more shoppers'}</b> (n = ${h.ssr_validity.n})</p>
-    <p class="note">Correlation between the score the app gives a shopper's written answer and the 1 to 5 rating they gave themselves. Close to 1 means the text scoring reads people the way they rate themselves.</p></div>
+    <p class="note">Does our score for a shopper's written answer match the 1 to 5 rating they gave themselves? Close to 1 means yes.</p></div>
   <div class="card"><h3 class="st-h3">Shoppers and their synthetic twins</h3>${h.twins.map(t => `<div class="theme"><span class="note">${esc(t.human.segment)}</span><div class="quote">${esc(t.human.main_message || '')}<small>Human PI ${num(t.human.pi, 2)}${t.human.stated_pi ? ` (stated ${t.human.stated_pi})` : ''} · twin PI ${num(t.twin?.pi, 2)} ${t.twin ? `<a href="javascript:void 0" data-agent="${esc(t.twin.agent_id)}">open twin</a>` : ''}</small></div></div>`).join('')}</div></div>` : ''}`;
 }
 

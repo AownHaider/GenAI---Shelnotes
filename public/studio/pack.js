@@ -98,7 +98,7 @@ export async function packAnalysis(src, visualEl, metricsEl, claims = []) {
   const W = Math.min(520, img.naturalWidth), H = Math.round(W * img.naturalHeight / img.naturalWidth);
   visualEl.innerHTML = `<div class="pack-wrap"><img src="${src}" alt="Packaging design" style="width:100%;max-width:520px"><canvas class="overlay" width="${n}" height="${n}"></canvas></div>
     <div class="row" style="margin-top:10px"><label class="note"><input type="checkbox" id="pk-toggle" checked> Show predicted attention</label></div>
-    <p class="note">Warmer areas are where low-level contrast and colour are predicted to pull the eye in the first fraction of a second. Numbered boxes are the three strongest hotspots. This model does not read words or recognise products, so check it against what consumers said caught their eye (right).</p>`;
+    <p class="note">Warmer areas are where contrast and colour pull the eye first. Boxes mark the three strongest spots. It does not read words, so compare it with what consumers noticed.</p>`;
   const cv = visualEl.querySelector('canvas'), cx = cv.getContext('2d'), id = cx.createImageData(n, n);
   for (let i = 0; i < n * n; i++) { const v = s[i]; id.data[i * 4] = 255; id.data[i * 4 + 1] = Math.round(255 - 150 * v); id.data[i * 4 + 2] = Math.round(255 - 255 * v); id.data[i * 4 + 3] = 255; }
   cx.putImageData(id, 0, 0);
@@ -164,5 +164,5 @@ export async function packAnalysis(src, visualEl, metricsEl, claims = []) {
     ${row('Stand-out from the background', 'Colour difference between the areas the eye goes to and the main background colour. Above 40 stands out clearly; below 20 blends in.', contrast.toFixed(0), verdict(contrast, 20, 40, 'blends in', 'stands out a little', 'stands out clearly'))}
     ${row('Shelf visibility from a distance', 'We shrink the image to about an eighth of its size, roughly how it looks from 2 to 3 metres, enlarge it again and measure how much of the fine detail survives.', Math.round(retained * 100) + '%', verdict(retained, 0.25, 0.45, 'small text will be lost', 'larger text survives', 'holds up well'))}</table>
     <p class="note" style="margin-top:10px">Check whether the numbered spots sit on your priority claims: ${claims.map(c => '“' + esc(c) + '”').join(', ')}. If the eye lands on decoration first, the claims compete for the short glance most shoppers give.</p>
-    <p class="note" style="margin-top:6px">Busyness is edge density, a simple stand-in for visual clutter (Rosenholtz et al., 2007). Stand-out is colour difference (ΔE) in the CIELAB colour space.</p>`;
+    <p class="note" style="margin-top:6px">Clutter counts edges in the image. Stand-out measures colour difference from the background.</p>`;
 }

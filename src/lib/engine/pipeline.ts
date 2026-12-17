@@ -420,7 +420,7 @@ export function designCheckRequests(input: DesignCheckInput): WireRequest[] {
     user: [
       "Look at the image and describe what is actually in it before deciding. Answer in JSON.",
       "what_it_shows: what the image mainly shows, in at most six plain words.",
-      "is_packaging: true only if the image mainly shows a product's packaging or label: a box, bag, bottle, can, jar, tube, wrapper, sachet or carton, a flat label design, or a design mockup of one, finished or not. A pack photographed on a shelf or in a hand counts.",
+      "is_packaging: true only if the image mainly shows a product's packaging or label: a box, bag, bottle, can, jar, tube, wrapper, sachet or carton, a flat label design, or a design mockup of one, finished or not. A pack photographed on a shelf or in a hand counts, and so does packaging with a photo of a person, model or food printed on it.",
       "false if it mainly shows a person, an animal, unpackaged food, a place, a screen or screenshot, a document, a table or chart, a logo on its own, or any other object.",
     ].join("\n"),
     images: [{ url: d.image, detail: "low" }],
