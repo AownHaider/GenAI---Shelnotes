@@ -196,6 +196,23 @@
   - Method page rewritten to be market-neutral, with a plain-language psychographics table (index, items, why it matters). The markets table comes from data.
 - **Markets:** the full WVS-7 file (66 countries) is at /home/user/wvs_data/wvs7.csv (symlink to the upload). No new download is needed to add countries.
 - **How the user runs it locally:** `SHELFNOTES_MOCK_LLM=1 SHELFNOTES_DEV_STORE=1 SHELFNOTES_DEV_AUTH=1 npx next dev`, then `git pull` and a browser refresh.
+- 17 Dec (evening), **market screen** (`scripts/market_pipeline/screen_markets.py`; results in `scripts/market_pipeline/screen/screen_results.json`, aggregates only). Same PCA + GMM as the build, WVS weight only:
+  | Market | n | Year | k | Stability (ARI) | Notes |
+  |---|---|---|---|---|---|
+  | PAK | 1995 | 2018 | 4 | 0.58 (0.63 with census raking) | usable, soft |
+  | USA | 2596 | 2017 | 4 | 0.85 | strong |
+  | IND | 1692 | 2023 | 3 | 0.55 | usable, soft; most recent survey |
+  | BGD | 1200 | 2018 | 4 | 0.62 | usable, soft |
+  | IDN | 3200 | 2018 | 6 | 0.76 | strong |
+  | EGY | 1200 | 2018 | 3 | 0.80 | strong; 21 governorates |
+  | TUR | 2415 | 2018 | 3 | 0.87 | strong; no region codes |
+  | GBR | 2609 | 2022 | 3 | 0.56 | usable, soft; Q287 (class) missing; 135 local regions |
+  | NGA | 1237 | 2018 | 3 | 0.53 | below 0.55: excluded for now |
+  | BRA | 1762 | 2018 | 3 | 0.48 | excluded |
+  | DEU | 1528 | 2018 | 4 | 0.58 | usable, not chosen |
+  | MYS | 1313 | 2018 | 3 | 0.86 | strong |
+  - Rule used: strong at ARI >= 0.70; usable with soft boundaries at 0.55-0.70; excluded below 0.55. All have n >= 1,200 and full item coverage (except GBR Q287).
+  - Chosen to add: IND, BGD, IDN, EGY, TUR, MYS, GBR (9 markets in total). New markets use the WVS calibration weight W_WEIGHT; census raking stays PAK + USA only until census tables are added.
 - **Env vars for v2:**
   - OPENROUTER_API_KEY
   - SHELFNOTES_AGENT_MODEL (default = OPENROUTER_MODEL or gpt-5-nano)
