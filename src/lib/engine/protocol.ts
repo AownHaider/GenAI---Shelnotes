@@ -21,6 +21,8 @@ export interface StudyConfig {
   price_shown?: boolean;
   currency: string;
   channel: Channel;
+  /** Every place shoppers meet the packaging; each consumer is given one of them (depth.channel). */
+  channels?: Channel[];
   intended_message: string;
   claims: Claim[];
   designs: StudyDesign[];
@@ -102,7 +104,7 @@ function systemPrompt(agent: Agent, cfg: StudyConfig) {
 }
 
 function exposureText(cfg: StudyConfig, depth: Depth) {
-  const scene = CHANNELS[cfg.channel].scene;
+  const scene = CHANNELS[depth.channel && depth.channel in CHANNELS ? depth.channel : cfg.channel].scene;
   return depth.mode === "glance"
     ? `${scene} You only glance at this pack for about two or three seconds while doing something else. The image you see is what registered in that glance: small details and fine print may not be readable, and you should not invent text you cannot read.`
     : `${scene} This pack catches your attention and you take a closer look at it for ten or fifteen seconds.`;

@@ -5,7 +5,7 @@ import {
   StepError, toWire, readChatResponse, decode, embeddingChunks, readEmbeddings,
   checkFieldwork, fieldworkStage1, fieldworkStage2, fieldworkAssemble, scoreBatch,
   checkAnalysis, analyseStudy, askSelect, askRequests, askCollect, askSummaryRequest, askFinish,
-  scoreShopper, compareHumans, emptyUsage,
+  scoreShopper, compareHumans, emptyUsage, designCheckRequests, designCheckRead,
 } from "../../src/lib/engine/pipeline";
 import { embedStore } from "./llm-shim";
 
@@ -14,5 +14,5 @@ __shelfnotes = {
   StepError, toWire, readChatResponse, decode, embeddingChunks, readEmbeddings,
   checkFieldwork, fieldworkStage1, fieldworkStage2, fieldworkAssemble, scoreBatch,
   checkAnalysis, analyseStudy, askSelect, askRequests, askCollect, askSummaryRequest, askFinish,
-  scoreShopper, compareHumans, emptyUsage, embedStore,
+  scoreShopper, compareHumans, emptyUsage, embedStore, designCheckRequests, designCheckRead,
 };

@@ -17,7 +17,7 @@ const EXAMPLES = {
 const ex = () => EXAMPLES[W.category] || EXAMPLES.other;
 
 function fresh() {
-  return { step: 0, title: '', product_name: '', category: 'snacks', price: '', price_shown: true, channel: 'supermarket', market: '', objective: 'communication',
+  return { step: 0, title: '', product_name: '', category: 'snacks', price: '', price_shown: true, channels: ['supermarket'], market: '', objective: 'communication',
     intended_message: '', claims: ['', ''], competitors: '', designs: [], audience: {}, n_per_design: 60, parent_id: null, draft_id: null };
 }
 export function listDrafts() {
@@ -49,7 +49,7 @@ export async function wizardView(main, from, draftId) {
     // iterate: prefill from an existing study (same seed/population)
     const prev = await api('/api/v2/studies/' + from);
     const c = prev.study.config;
-    W = { ...fresh(), title: prev.study.title + ' v' + (prev.study.version + 1), product_name: c.product_name, category: c.category, price: c.price_shown === false ? '' : c.price, price_shown: c.price_shown !== false, channel: c.channel,
+    W = { ...fresh(), title: prev.study.title + ' v' + (prev.study.version + 1), product_name: c.product_name, category: c.category, price: c.price_shown === false ? '' : c.price, price_shown: c.price_shown !== false, channels: c.channels?.length ? c.channels : [c.channel],
       market: c.market, objective: prev.study.objective, intended_message: c.intended_message, claims: c.claims.map(x => x.text), competitors: (c.competitors || []).join(', '),
       audience: prev.study.audience, n_per_design: prev.study.n_per_design, parent_id: from, step: 3 };
     history.replaceState(null, '', '#/new');
@@ -61,6 +61,8 @@ export async function wizardView(main, from, draftId) {
   const cur = () => meta.markets.find(x => x.code === W.market)?.currency || '';
 
   async function draw() {
+    if (!W.channels?.length) W.channels = [W.channel || 'supermarket']; // older drafts had one place
+    if (W.audience?.segments) delete W.audience.segments; // segments are found by the study, not chosen before it
     if (W.objective === 'redesign') W.objective = 'pick_winner'; // older drafts and iterations
     if (W.objective === 'claims') W.objective = 'communication';
     const m = W.market ? await loadMarket(W.market) : null;
@@ -84,9 +86,9 @@ export async function wizardView(main, from, draftId) {
       <small>${W.price_shown ? 'Consumers are told this price, as on a shelf label. Value for money and purchase intent are judged at it.' : 'Consumers are not told a price. They judge whether it looks like good value, and purchase intent tends to come out higher than with a price.'}</small></div></div>
     <div class="label" style="margin:8px 0">Category</div>
     <div class="choice-grid">${meta.categories.map(c => `<button class="choice" data-cat="${c.id}" aria-pressed="${W.category === c.id}"><b>${esc(c.label)}</b>${esc(c.examples)}<span class="note">Typical involvement: ${c.involvement < 0.35 ? 'low' : c.involvement < 0.5 ? 'medium' : 'higher'}</span></button>`).join('')}</div>
-    <div class="label" style="margin:18px 0 8px">Where shoppers meet the packaging</div>
-    <div class="chips">${meta.channels.map(c => `<button class="chip" data-chan="${c.id}" aria-pressed="${W.channel === c.id}">${esc(c.label)}</button>`).join('')}</div>
-    <p class="note" style="margin-top:8px">The channel sets how much time shoppers have. With involvement and education, it decides who only glances and who looks closely (Elaboration Likelihood Model).</p>`;
+    <div class="label" style="margin:18px 0 8px">Where shoppers meet the packaging <span class="note">(choose one or more)</span></div>
+    <div class="chips">${meta.channels.map(c => `<button class="chip" data-chan="${c.id}" aria-pressed="${W.channels.includes(c.id)}">${esc(c.label)}</button>`).join('')}</div>
+    <p class="note" style="margin-top:8px">Each place gives shoppers a different amount of time, which decides who only glances and who looks closely. With several places, consumers are split evenly between them.</p>`;
   }
 
   function stepMarket(meta) {
@@ -120,11 +122,8 @@ export async function wizardView(main, from, draftId) {
     const chips = (key, opts) => `<div class="chips">${opts.map(([v, l]) => `<button class="chip" data-aud="${key}" data-val="${esc(v)}" aria-pressed="${(a[key] || []).includes(v)}">${esc(l)}</button>`).join('')}</div>`;
     const moe = n => Math.round(196 * Math.sqrt(0.25 / n) * 10) / 10;
     return `<div class="grid2" style="grid-template-columns:1.2fr .8fr"><div>
-      <p class="note" style="margin-bottom:14px">Leave everything unselected to test on the whole adult market. Filters narrow who gets sampled; segment proportions are kept within the filter.</p>
-      <div class="label">Value segments</div><p class="note" style="margin:2px 0 8px">Who people are, from the survey data. Select any to target them, or leave all unselected. Category need-states are found after the study runs.</p>
-      <div class="segpick">${m.segments.map((s, i) => `<button class="segopt" data-aud="segments" data-val="${i}" aria-pressed="${(a.segments || []).includes(i)}">
-        <span class="segdot" style="background:${SEG_COLORS[i]}"></span><span><b>${esc(s.name)}</b> <span class="note">${Math.round(s.share * 100)}% of adults</span><br><span class="note">${esc(s.summary || '')}</span></span></button>`).join('')}</div>
-      <div class="label" style="margin-top:14px">Age</div>${chips('age_bands', ['18-29', '30-44', '45-59', '60+'].map(x => [x, x]))}
+      <p class="note" style="margin-bottom:14px">Leave everything unselected to test on all adults. Segments and need-states are not chosen here: the study finds them and shows which ones respond best.</p>
+      <div class="label">Age</div>${chips('age_bands', ['18-29', '30-44', '45-59', '60+'].map(x => [x, x]))}
       <div class="label" style="margin-top:14px">Sex</div>${chips('sexes', [['female', 'Women'], ['male', 'Men']])}
       <div class="label" style="margin-top:14px">Area</div>${chips('urban', [['urban', 'Urban'], ['rural', 'Rural']])}
       <div class="label" style="margin-top:14px">Region</div>${chips('regions', m.regions.map(r => [r, r]))}
@@ -148,7 +147,6 @@ export async function wizardView(main, from, draftId) {
 
   function audienceLabel(m) {
     const a = W.audience, parts = [];
-    if (a.segments?.length) parts.push(a.segments.map(i => m.segments[i].name).join(' + '));
     if (a.age_bands?.length) parts.push('aged ' + a.age_bands.join(', '));
     if (a.sexes?.length === 1) parts.push(a.sexes[0] === 'female' ? 'women' : 'men');
     if (a.urban?.length === 1) parts.push(a.urban[0]);
@@ -162,7 +160,7 @@ export async function wizardView(main, from, draftId) {
     const nD = W.designs.length || 1, total = W.n_per_design * nD;
     const cat = meta.categories.find(c => c.id === W.category);
     return `<div class="grid2"><div class="card stack">
-      <div><div class="label">Product</div>${esc(W.product_name)} · ${esc(cat?.label)} · ${W.price_shown ? `${esc(cur())} ${esc(W.price)}` : 'no price shown'} · ${esc(meta.channels.find(c => c.id === W.channel)?.label)}</div>
+      <div><div class="label">Product</div>${esc(W.product_name)} · ${esc(cat?.label)} · ${W.price_shown ? `${esc(cur())} ${esc(W.price)}` : 'no price shown'} · ${W.channels.map(id => esc(meta.channels.find(c => c.id === id)?.label || id)).join(', ')}</div>
       <div><div class="label">Objective</div>${esc(meta.objectives.find(o => o.id === W.objective)?.label)}</div>
       <div><div class="label">Intended message</div>${esc(W.intended_message)}</div>
       <div><div class="label">Claims</div>${W.claims.filter(Boolean).map((c, i) => `${i + 1}. ${esc(c)}`).join('<br>')}</div>
@@ -208,11 +206,11 @@ export async function wizardView(main, from, draftId) {
     const t = ev.target.closest('button'); if (!t) return;
     const d = t.dataset;
     if (d.cat) { collect(); W.category = d.cat; return draw(); }
-    if (d.chan) { collect(); W.channel = d.chan; return draw(); }
+    if (d.chan) { collect(); W.channels = W.channels.includes(d.chan) ? (W.channels.length > 1 ? W.channels.filter(x => x !== d.chan) : W.channels) : [...W.channels, d.chan]; return draw(); }
     if (d.mkt) { W.market = d.mkt; W.audience = {}; save(); return draw(); }
     if (d.obj) { W.objective = d.obj; save(); return draw(); }
     if (d.aud) {
-      const key = d.aud, val = key === 'segments' ? Number(d.val) : d.val;
+      const key = d.aud, val = d.val;
       const cur = W.audience[key] || [];
       W.audience[key] = cur.includes(val) ? cur.filter(x => x !== val) : [...cur, val];
       t.setAttribute('aria-pressed', String(W.audience[key].includes(val))); save(); return refreshAudience();
@@ -223,13 +221,17 @@ export async function wizardView(main, from, draftId) {
     if (d.crm !== undefined) { collect(); W.claims.splice(Number(d.crm), 1); if (!W.claims.length) W.claims.push(''); return draw(); }
     if (d.cup !== undefined) { collect(); const i = Number(d.cup); if (i > 0) [W.claims[i - 1], W.claims[i]] = [W.claims[i], W.claims[i - 1]]; return draw(); }
     if (d.w === 'back') { collect(); W.step--; return draw(); }
-    if (d.w === 'next') { collect(); if (validate()) { W.step++; save(); draw(); } return; }
+    if (d.w === 'next') {
+      collect(); if (!validate()) return;
+      if (W.step === 3 && !(await designsLookRight(t))) return;
+      W.step++; save(); draw(); return;
+    }
     if (d.w === 'launch') {
       collect(); t.disabled = true; t.textContent = 'Building your market…';
       try {
         const m = await loadMarket(W.market);
         const st = await api('/api/v2/studies', {
-          title: W.title || W.product_name, objective: W.objective, market: W.market, product_name: W.product_name, category: W.category, price: W.price_shown ? Number(W.price) : null, price_shown: W.price_shown, channel: W.channel,
+          title: W.title || W.product_name, objective: W.objective, market: W.market, product_name: W.product_name, category: W.category, price: W.price_shown ? Number(W.price) : null, price_shown: W.price_shown, channel: W.channels[0], channels: W.channels,
           intended_message: W.intended_message, claims: W.claims.filter(c => c.trim()), competitors: W.competitors.split(',').map(s => s.trim()).filter(Boolean),
           designs: W.designs.map(x => ({ label: x.label, image: x.image, glance_image: x.glance_image })), audience: W.audience, audience_label: audienceLabel(m),
           n_per_design: W.n_per_design, parent_id: W.parent_id || undefined,
@@ -248,6 +250,24 @@ export async function wizardView(main, from, draftId) {
   main.oninput = ev => {
     if (ev.target.id === 'w-n') { W.n_per_design = Number(ev.target.value); $('#w-nv').textContent = W.n_per_design; $('#w-moe').textContent = Math.round(196 * Math.sqrt(0.25 / W.n_per_design) * 10) / 10; save(); }
   };
+
+  // Ask the server whether each upload is packaging before moving on. A failed check never blocks.
+  async function designsLookRight(btn) {
+    const todo = W.designs.filter(x => !x.checked);
+    if (!todo.length) return true;
+    btn.disabled = true; btn.textContent = 'Checking your designs…';
+    try {
+      const r = await api('/api/v2/designs/check', { category: W.category, designs: todo.map(x => ({ label: x.label, image: x.glance_image || x.image })) });
+      const bad = r.designs.filter(x => !x.ok);
+      todo.forEach((x, i) => { if (r.designs[i]?.ok) x.checked = true; });
+      if (bad.length) {
+        $('#wiz-err').textContent = bad.map(x => `${x.label} does not look like product packaging${x.what ? ` (it looks like ${x.what.replace(/\.$/, '').toLowerCase()})` : ''}.`).join(' ') + ' Upload a photo or design of the front of the package.';
+        return false;
+      }
+      return true;
+    } catch { return true; }
+    finally { btn.disabled = false; btn.textContent = 'Continue'; }
+  }
 
   function pickImage(i) {
     const inp = document.createElement('input');

@@ -4,8 +4,8 @@
 // pipeline functions run here, with the same model calls.
 import {
   StepError, analyseStudy, askCollect, askFinish, askRequests, askSelect, askSummaryRequest, checkAnalysis, checkFieldwork,
-  compareHumans, decode, fieldworkAssemble, fieldworkStage1, fieldworkStage2, readChatResponse, scoreBatch, scoreShopper,
-  type AnalysisInput, type AskInput, type CompactScored, type FieldworkInput, type HumanRec, type ShopperInput, type WireRequest, type WireResult,
+  compareHumans, decode, designCheckRead, designCheckRequests, fieldworkAssemble, fieldworkStage1, fieldworkStage2, readChatResponse, scoreBatch, scoreShopper,
+  type AnalysisInput, type AskInput, type DesignCheckInput, type CompactScored, type FieldworkInput, type HumanRec, type ShopperInput, type WireRequest, type WireResult,
 } from "./pipeline";
 import type { AgentResponse, AidedAnswer, UnaidedAnswer } from "./protocol";
 import type { ScoredResponse } from "./analysis";
@@ -13,10 +13,10 @@ import type { MarketPack } from "./markets";
 import { emptyUsage, llmConfig, llmMode, type Usage } from "./llm";
 import { recorded, type RunCtx } from "./runlog";
 
-export type Step = "fieldwork" | "analyse" | "ask" | "shopper" | "compare";
+export type Step = "fieldwork" | "analyse" | "ask" | "shopper" | "compare" | "check";
 export const STEP_PATH: Record<Step, string> = {
   fieldwork: "shelfnotes-v2-fieldwork", analyse: "shelfnotes-v2-analyse", ask: "shelfnotes-v2-ask",
-  shopper: "shelfnotes-v2-shopper", compare: "shelfnotes-v2-compare",
+  shopper: "shelfnotes-v2-shopper", compare: "shelfnotes-v2-compare", check: "shelfnotes-v2-check",
 };
 
 export function n8nBase() {
@@ -30,7 +30,7 @@ export const backendName = () => (n8nBase() ? "n8n" : "local");
 // What each step is called when it fails, in words a customer understands.
 const STEP_NAME: Record<Step, string> = {
   fieldwork: "The interview service", analyse: "The analysis service", ask: "The follow-up question service",
-  shopper: "The scoring service for real shoppers", compare: "The real-shopper comparison",
+  shopper: "The scoring service for real shoppers", compare: "The real-shopper comparison", check: "The packaging check",
 };
 const TRY_AGAIN = "Nothing you entered was lost. Please try again in a minute.";
 
@@ -149,4 +149,15 @@ async function shopperStep(input: ShopperInput): Promise<ShopperOut> {
 
 export async function runCompare(input: Parameters<typeof compareHumans>[0], ctx?: RunCtx): Promise<ReturnType<typeof compareHumans>> {
   return recorded("compare", ctx, backendName(), async () => (n8nBase() ? viaN8n<ReturnType<typeof compareHumans>>("compare", input, 60_000) : compareHumans(input)), () => undefined);
+}
+
+export type DesignCheckOut = ReturnType<typeof designCheckRead>;
+export async function runDesignCheck(input: Omit<DesignCheckInput, "model" | "demo">, ctx?: RunCtx): Promise<DesignCheckOut> {
+  return recorded("check", ctx, backendName(), () => checkStep(input));
+}
+async function checkStep(input: Omit<DesignCheckInput, "model" | "demo">): Promise<DesignCheckOut> {
+  const full: DesignCheckInput = { ...input, model: llmConfig().model, demo: llmMode() === "mock" };
+  if (n8nBase()) return viaN8n<DesignCheckOut>("check", full, 60_000);
+  needModel();
+  return designCheckRead(full, await execWire(designCheckRequests(full)));
 }

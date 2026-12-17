@@ -8,7 +8,7 @@ import { getAgents, getMarket, isMarket, sampleAgents, type Agent, type Audience
 import { CATEGORIES, isCategory } from "./categories";
 import { CHANNELS, processingDepth, type Channel, type Depth } from "./persona";
 import type { AgentResponse, StudyConfig, StudyDesign } from "./protocol";
-import { backendName, runAnalysis, runFieldwork } from "./runner";
+import { backendName, runAnalysis, runDesignCheck, runFieldwork } from "./runner";
 import { addUsage, emptyUsage, llmConfig, llmMode, type Usage } from "./llm";
 import { scoreResponses, type ScoredResponse } from "./analysis";
 import { Rng, hashSeed } from "./rng";
@@ -56,7 +56,7 @@ const s = (v: unknown, max: number, name: string) => {
 
 export interface CreateInput {
   title: string; objective: Objective; market: MarketCode; product_name: string; category: string; price: number; price_shown?: boolean;
-  channel: Channel; intended_message: string; claims: string[]; competitors?: string[];
+  channel: Channel; channels: Channel[]; intended_message: string; claims: string[]; competitors?: string[];
   designs: { label: string; image: string; glance_image?: string }[];
   audience?: AudienceFilter; audience_label?: string; n_per_design?: number; parent_id?: string;
 }
@@ -66,7 +66,8 @@ const MAX_IMAGE = 900_000;
 export function parseCreate(body: Record<string, unknown>): CreateInput {
   if (!isMarket(body.market)) throw new StudyError("Choose a supported market.");
   if (!isCategory(body.category)) throw new StudyError("Choose a category.");
-  if (!(typeof body.channel === "string" && body.channel in CHANNELS)) throw new StudyError("Choose a channel.");
+  const chans = (Array.isArray(body.channels) ? body.channels : [body.channel]).filter((c, i, a): c is Channel => typeof c === "string" && c in CHANNELS && a.indexOf(c) === i);
+  if (!chans.length) throw new StudyError("Choose where shoppers meet the packaging.");
   const objective = (typeof body.objective === "string" && body.objective in OBJECTIVES ? body.objective : "communication") as Objective;
   // Without a shown price, a typical everyday price for the market only sets how closely consumers look.
   const price_shown = body.price_shown !== false;
@@ -90,15 +91,32 @@ export function parseCreate(body: Record<string, unknown>): CreateInput {
   if (bad) throw new GuardError(bad.message, bad.reason, `${bad.field}: ${JSON.stringify(body[bad.field] ?? "").slice(0, 300)}`);
   return {
     title: s(body.title ?? body.product_name, 80, "Title"), objective, market: body.market, category: body.category,
-    product_name: s(body.product_name, 80, "Product name"), price, price_shown, channel: body.channel as Channel,
+    product_name: s(body.product_name, 80, "Product name"), price, price_shown, channel: chans[0], channels: chans,
     intended_message: s(body.intended_message, 400, "Intended message"), claims,
     competitors: Array.isArray(body.competitors) ? body.competitors.filter(c => typeof c === "string").map(c => (c as string).slice(0, 80)).slice(0, 5) : [],
     designs: parsedDesigns,
-    audience: { age_bands: arr(aud.age_bands), sexes: arr(aud.sexes), urban: arr(aud.urban), regions: arr(aud.regions), education: arr(aud.education), income: arr(aud.income), segments: arr(aud.segments) },
+    audience: { age_bands: arr(aud.age_bands), sexes: arr(aud.sexes), urban: arr(aud.urban), regions: arr(aud.regions), education: arr(aud.education), income: arr(aud.income) },
     audience_label: typeof body.audience_label === "string" ? body.audience_label.slice(0, 200) : "Everyone in the market",
     n_per_design: Math.max(20, Math.min(n, 200)),
     parent_id: typeof body.parent_id === "string" ? body.parent_id.slice(0, 80) : undefined,
   };
+}
+
+/** Asks the model whether each upload is product packaging. If the check itself fails, every design passes. */
+export async function checkPackaging(designs: { label: string; image: string; glance_image?: string }[], category: string, owner: { uid: string; email: string | null }) {
+  // The small preview copy is enough to tell packaging from a photo, and stays under the provider's size limit at peak load.
+  const list = designs.slice(0, 3).map((d, i) => ({ id: "ABC"[i], label: d.label || `Design ${"ABC"[i]}`, image: d.glance_image || d.image }));
+  try {
+    const out = await runDesignCheck({ designs: list.map(d => ({ id: d.id, image: d.image })), category }, { study_id: "", owner_uid: owner.uid, owner_email: owner.email });
+    return list.map((d, i) => ({ id: d.id, label: d.label, ok: out.designs[i]?.ok !== false, what: out.designs[i]?.what ?? null }));
+  } catch {
+    return list.map(d => ({ id: d.id, label: d.label, ok: true, what: null }));
+  }
+}
+
+export async function assertPackaging(designs: { label: string; image: string; glance_image?: string }[], category: string, owner: { uid: string; email: string | null }) {
+  const bad = (await checkPackaging(designs, category, owner)).filter(d => !d.ok);
+  if (bad.length) throw new StudyError(bad.map(d => `${d.label} does not look like product packaging${d.what ? ` (it looks like ${d.what.replace(/\.$/, "").toLowerCase()})` : ""}.`).join(" ") + " Upload a photo or design of the front of the package.", 422);
 }
 
 export async function createStudy(input: CreateInput, owner: { uid: string; email: string | null }) {
@@ -109,7 +127,7 @@ export async function createStudy(input: CreateInput, owner: { uid: string; emai
   const designs: StudyDesign[] = input.designs.map((d, i) => ({ id: "ABC"[i], label: d.label, image: d.image, glance_image: d.glance_image }));
   const config: StudyConfig = {
     market: input.market, product_name: input.product_name, category: input.category as StudyConfig["category"], price: input.price, price_shown: input.price_shown !== false,
-    currency: market.currency, channel: input.channel, intended_message: input.intended_message,
+    currency: market.currency, channel: input.channels[0] ?? input.channel, channels: input.channels?.length ? input.channels : [input.channel], intended_message: input.intended_message,
     claims: input.claims.map((t, i) => ({ id: `c${i + 1}`, text: t })), designs, competitors: input.competitors,
   };
   // Plan: sample n x designs agents; monadic assignment balanced within segment.
@@ -125,7 +143,9 @@ export async function createStudy(input: CreateInput, owner: { uid: string; emai
   let k = 0;
   for (const group of bySeg.values()) for (const a of group) {
     const d = designs[k++ % designs.length];
-    plan.push({ agent_id: a.id, design_id: d.id, segment: a.segment, depth: processingDepth(a, CATEGORIES[config.category], input.channel, priceStakes, rng) });
+    // Places are spread evenly within each design: consumer k sees design k mod D in place (k div D) mod C.
+    const ch = config.channels![Math.floor((k - 1) / designs.length) % config.channels!.length];
+    plan.push({ agent_id: a.id, design_id: d.id, segment: a.segment, depth: processingDepth(a, CATEGORIES[config.category], ch, priceStakes, rng) });
   }
   rng.shuffle(plan);
   const now = new Date().toISOString();

@@ -3,7 +3,7 @@
 // who is not the owner, so this page only renders what that API returns.
 import { state, esc, $, api } from './core.js';
 
-const KIND = { fieldwork: 'Interviews (fieldwork batch)', analyse: 'Analysis', ask: 'Follow-up question', shopper: 'Real shopper scored', compare: 'Real-shopper comparison' };
+const KIND = { fieldwork: 'Interviews', analyse: 'Analysis', ask: 'Follow-up question', shopper: 'Real shopper scored', compare: 'Real-shopper comparison', check: 'Packaging check' };
 const when = t => (t ? new Date(t).toLocaleString() : 'n/a');
 const day = t => (t ? new Date(t).toLocaleDateString() : 'n/a');
 const rs = v => 'Rs ' + (v < 10 ? v.toFixed(2) : Math.round(v).toLocaleString());
@@ -32,11 +32,19 @@ export async function adminView(main) {
   const failedRuns = d.runs.filter(r => r.status === 'failed');
   main.innerHTML = `<section class="st-page">
     <h1 class="st-h1">Admin</h1>
-    <p class="lede">Everyone who has signed up, what they used, what their AI calls cost, and every run that failed. Costs come from the model provider's own figures for each call; rupees use an estimated rate of Rs ${rate} per US dollar.</p>
+    <p class="lede">Who signed up, what they used and cost, and what failed. Rupees use an estimated Rs ${rate} per US dollar.</p>
     <div class="grid4 section" style="margin-top:18px">
       ${kpi(t.customers, 'customers signed up')}${kpi(t.studies, 'studies run')}${kpi(t.runs_7d, 'runs in the last 7 days')}${kpi(t.failed_7d, 'failed runs in the last 7 days', t.failed_7d > 0)}
     </div>
     <p class="note" style="margin-top:10px">Total AI cost so far: <b>${usd(t.cost_usd)}</b> (about ${rs(t.cost_usd * rate)}, estimate).</p>
+
+    <div class="grid2 section" style="margin-top:22px;align-items:stretch">
+      <div class="card"><h3 class="st-h3">Runs in the last 14 days</h3>
+        <div class="legend-row"><span><i style="background:#171717"></i>Worked</span><span><i style="background:#c0362c"></i>Failed</span></div>
+        ${dayChart(d.runs)}</div>
+      <div class="card"><h3 class="st-h3">AI cost by customer</h3><p class="note">Top customers by total cost, in rupees (estimate).</p>
+        ${costBars(d.customers)}</div></div>
+    <div class="card section" style="margin-top:20px"><h3 class="st-h3">Runs by step</h3><p class="note">Every workflow call in the run log, with failures in red.</p>${stepBars(d.runs)}</div>
 
     <div class="card section" style="margin-top:22px"><h3 class="st-h3">Daily health check</h3>
       ${d.digest ? `<p class="note">Written by the scheduled n8n workflow "G09 Daily health check" on ${when(d.digest.created_at)}.</p><p style="margin-top:8px;white-space:pre-line">${esc(d.digest.digest)}</p>`
@@ -69,4 +77,31 @@ const FLAG_KIND = { ask: 'Follow-up question', study_text: 'Study set-up text', 
 
 function kpi(v, label, bad = false) {
   return `<div class="card"><div class="kpi"><span class="big"${bad ? ' style="color:#c0362c"' : ''}>${Number(v).toLocaleString()}</span><span class="ci">${label}</span></div></div>`;
+}
+
+function dayChart(runs) {
+  const days = Array.from({ length: 14 }, (_, i) => { const t = new Date(); t.setHours(0, 0, 0, 0); t.setDate(t.getDate() - 13 + i); return t; });
+  const counts = days.map(t => { const end = +t + 864e5, rs = runs.filter(r => { const s = Date.parse(r.started_at); return s >= +t && s < end; });
+    return { ok: rs.filter(r => r.status !== 'failed').length, bad: rs.filter(r => r.status === 'failed').length }; });
+  const max = Math.max(1, ...counts.map(c => c.ok + c.bad));
+  return `<div class="adm-bars">${counts.map((c, i) => `<div class="adm-day" title="${days[i].toLocaleDateString()}: ${c.ok} worked, ${c.bad} failed">
+      <i style="height:${(c.ok / max) * 100}%;background:#171717"></i><i style="height:${(c.bad / max) * 100}%;background:#c0362c"></i></div>`).join('')}</div>
+    <div class="adm-days">${days.map((t, i) => `<span>${i % 2 ? '' : t.getDate() + '/' + (t.getMonth() + 1)}</span>`).join('')}</div>
+    <p class="note" style="margin-top:6px">Busiest day: ${max} runs.</p>`;
+}
+
+function costBars(customers) {
+  const top = [...customers].sort((a, b) => b.cost_pkr - a.cost_pkr).slice(0, 6).filter(c => c.cost_pkr > 0);
+  if (!top.length) return '<p class="note">No AI cost yet.</p>';
+  const max = top[0].cost_pkr;
+  return top.map(c => `<div class="hrow"><span title="${esc(c.email || c.uid)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc((c.email || c.uid).split('@')[0])}</span>
+    <div class="track"><i style="width:${(c.cost_pkr / max) * 100}%;background:#171717"></i></div><span class="v">${rs(c.cost_pkr)}</span></div>`).join('');
+}
+
+function stepBars(runs) {
+  const by = Object.keys(KIND).map(k => ({ k, ok: runs.filter(r => r.kind === k && r.status !== 'failed').length, bad: runs.filter(r => r.kind === k && r.status === 'failed').length })).filter(x => x.ok + x.bad);
+  if (!by.length) return '<p class="note">No runs recorded yet.</p>';
+  const max = Math.max(...by.map(x => x.ok + x.bad));
+  return by.map(x => `<div class="hrow"><span>${esc(KIND[x.k])}</span><div class="track"><i style="width:${(x.ok / max) * 100}%;background:#171717"></i><i style="width:${(x.bad / max) * 100}%;background:#c0362c"></i></div>
+    <span class="v">${x.ok + x.bad}${x.bad ? ` <span class="err">(${x.bad})</span>` : ''}</span></div>`).join('');
 }

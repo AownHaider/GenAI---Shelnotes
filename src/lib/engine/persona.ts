@@ -89,7 +89,7 @@ export const CHANNELS: Record<Channel, { label: string; time: number; scene: str
   online: { label: "Online / quick commerce", time: 0.8, scene: "You are scrolling a shopping app; this pack appears as a product image in a list." },
 };
 
-export interface Depth { mode: "glance" | "considered"; motivation: number; ability: number; p_considered: number }
+export interface Depth { mode: "glance" | "considered"; motivation: number; ability: number; p_considered: number; channel?: Channel }
 
 /**
  * Elaboration Likelihood Model: central (considered) processing needs both
@@ -105,7 +105,7 @@ export function processingDepth(a: Agent, cat: CategoryPack, channel: Channel, p
   const motivation = clamp(0.45 * cat.involvement + 0.3 * nfc + 0.25 * pressure * priceStakes);
   const ability = clamp(0.55 * edu + 0.45 * CHANNELS[channel].time);
   const p = 1 / (1 + Math.exp(-6 * ((motivation + ability) / 2 - 0.42)));
-  return { mode: rng.next() < p ? "considered" : "glance", motivation: r3(motivation), ability: r3(ability), p_considered: r3(p) };
+  return { mode: rng.next() < p ? "considered" : "glance", motivation: r3(motivation), ability: r3(ability), p_considered: r3(p), channel };
 }
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v));

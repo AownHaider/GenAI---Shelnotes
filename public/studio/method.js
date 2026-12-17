@@ -5,12 +5,13 @@ export async function methodView(main) {
   const val = v.validation, markets = v.markets || [];
   main.innerHTML = `<section class="st-page method">
   <h1 class="st-h1">How ShelfNotes works</h1>
-  <p class="lede">Every step below is a standard technique from survey research, consumer behaviour or statistics. The same method is used for every market; only the survey data and weights change.</p>
+  <p class="lede">Each step is a standard technique from survey research, consumer behaviour or statistics. Every market uses the same method.</p>
   <div class="method-grid"><nav class="method-toc" aria-label="On this page"></nav><article>
 
   <h2 class="st-h2">Start from real people in each market</h2>
   <p>Each market is built from the World Values Survey (wave 7), a face-to-face or online survey run to the same design in over 60 countries. It asks a representative sample of adults about their lives, not just their age and income: how happy and healthy they are, how secure their finances feel, what worries them, how much they trust companies and the media, how religious they are, how much control they feel over their lives, where they get information, and what they value. Those answers are what makes psychographics possible without collecting new data.</p>
-  <p>The respondents are weighted so the sample matches the country's adult population. Every survey team supplies its own calibration weight; for Pakistan and the United States we also rake to census tables on age, sex, urban or rural, and region. From the weighted sample we generate synthetic consumers: each takes the profile of a real weighted respondent, and each of their answers is borrowed from one of their nearest neighbours with the same segment and demographics. No real person's record is copied, and the raw survey data never leaves our build pipeline, as the survey's licence requires.</p>
+  <p><b>Weighting.</b> Some groups answer surveys more than others, so respondents are weighted to match the country's adults. Every survey team supplies its own weights. For Pakistan and the United States we could also get census tables, so we adjust those two further until age, sex, urban or rural, and region match the census exactly. That is why the market pages say "weighted to the census" for two countries and "the survey's own weights" for the rest.</p>
+  <p><b>Synthetic consumers.</b> Each one takes the profile of a real weighted respondent, and each answer is borrowed from a similar respondent in the same segment. No real person's record is copied, and the raw survey data never leaves our build pipeline, as the survey's licence requires.</p>
 
   <h2 class="st-h2">Psychographics: from survey answers to indices</h2>
   <p>Psychographics describe how people think and live: their values, attitudes, worries and habits, as opposed to demographics, which describe who they are on paper. We measure them by grouping related survey questions into indices. For example:</p>
@@ -41,26 +42,29 @@ export async function methodView(main) {
   <p>Every score comes with a 95% interval. Differences between designs are tested for significance, drivers of purchase intent come from regression, and open answers are grouped by meaning, with every quote linked to the consumer who gave it.</p>
 
   <h2 class="st-h2">Checked against real shoppers</h2>
-  <p>Real shoppers can take the same test through a link. They answer the same survey questions the segments are built from, so each is placed in a segment and paired with their closest synthetic twin. The gap between synthetic and real answers in each segment is then used to correct the synthetic results, borrowing strength across segments when a segment has few real shoppers (empirical Bayes).</p>
+  <p>Real shoppers can take the same test through a link. They first answer 12 of the survey questions, which places each one in a segment and pairs them with the most similar synthetic consumer.</p>
+  <p>Then we compare. If real shoppers in a segment score a design lower than the synthetic ones did, that segment's synthetic scores are moved down by the gap. With only a few real shoppers in a segment, the correction is kept small and leans on the overall gap, so one unusual person cannot swing the result. (Statisticians call this empirical Bayes shrinkage.)</p>
 
   <h2 class="st-h2">Validation</h2>
   ${val ? `${valSummary(val)}${valTable(val)}<p class="note">${esc(val.note || '')}</p>`
     : `<p>Synthetic consumers answer survey questions they were not given, and their answers are compared with what the real respondents in the same segment said. The comparison includes a plain "chat persona" that only gets a demographic description, random answers, and resampled real answers as the best possible. Results will appear here after the validation run.</p>`}
 
   <h2 class="st-h2">Where the pipeline runs</h2>
-  <p>The research pipeline runs as five n8n workflows. The website samples the consumers, stores results and shows them; n8n does the work in between.</p>
+  <p>The research pipeline runs as n8n workflows. The website samples the consumers, stores results and shows them; n8n does the work in between.</p>
   <table class="tbl"><tr><th style="width:150px">Workflow</th><th>What it does</th></tr>
     <tr><td>Fieldwork batch</td><td>Builds each consumer's first-look interview, calls the model, builds the follow-up on claims and needs, calls the model again, then scores every answer with semantic similarity rating</td></tr>
     <tr><td>Analyse study</td><td>Scores with confidence intervals, the claim funnel, purchase drivers, need-states, segment results, themes and the verdict</td></tr>
     <tr><td>Ask your market</td><td>Chooses who answers, reminds each consumer of their own interview, collects answers and writes a faithful summary</td></tr>
     <tr><td>Score real shopper</td><td>Places a real shopper in a value segment, scores their open answers and finds their synthetic twin</td></tr>
-    <tr><td>Synthetic vs real</td><td>Coverage by segment, calibration of synthetic scores against real shoppers, and how closely synthetic answers match real ones</td></tr></table>
+    <tr><td>Synthetic vs real</td><td>Coverage by segment, correction of synthetic scores using real shoppers, and how closely synthetic answers match real ones</td></tr>
+    <tr><td>Check packaging</td><td>Checks that each uploaded image is product packaging before a study can start</td></tr>
+    <tr><td>Daily health check</td><td>Every morning, summarises the last day's runs, failures and cost for the owner</td></tr></table>
   <p>The Code nodes in these workflows run the same code that was tested in the app, so results do not depend on where a step ran.</p>
 
   <h2 class="st-h2">Markets available</h2>
-  <table class="tbl"><tr><th>Market</th><th class="num">Survey respondents</th><th class="num">Value segments</th><th class="num">Segment stability</th><th class="num">Design effect</th><th>Weighting</th></tr>
-    ${markets.map(m => `<tr><td>${esc(m.name)}</td><td class="num">${m.n.toLocaleString()}</td><td class="num">${m.k}</td><td class="num">${m.ari}${m.ari < 0.7 ? ' (below 0.70 target)' : ''}</td><td class="num">${m.deff}</td><td>${m.census ? 'Raked to census' : 'Survey weight'}</td></tr>`).join('')}</table>
-  <p class="note">Segment stability is the adjusted Rand index across resamples (1 = identical every time). Where no number of segments reached 0.70, the most stable was used and segment boundaries should be read as soft.</p>
+  <table class="tbl"><tr><th>Market</th><th class="num">Survey respondents</th><th class="num">Value segments</th><th class="num">Segment stability</th><th>Weighting</th></tr>
+    ${markets.map(m => `<tr><td>${esc(m.name)}</td><td class="num">${m.n.toLocaleString()}</td><td class="num">${m.k}</td><td class="num">${m.ari}${m.ari < 0.7 ? ' (soft)' : ''}</td><td>${m.census ? 'Census' : 'Survey\'s own'}</td></tr>`).join('')}</table>
+  <p class="note">Stability: how often the same segments come back when the data are resampled (1 = every time). Below 0.70, read segment boundaries as soft.</p>
   <h3 class="st-h3" style="margin-top:20px">How markets are chosen</h3>
   <p>Any of the 66 countries in the survey could be added, so we screen them with fixed rules before building one. A country needs a recent wave (2017 or later), at least 1,000 respondents, nearly all the questions the indices and the real-shopper screener use (the UK survey did not ask about social class), usable age, sex and education data, and value segments that come out about the same when the data are resampled (adjusted Rand index of about 0.55 or more). We then picked countries that matter as packaged-goods markets and cover different regions. Nigeria and Brazil were screened and left out because their segments were not stable enough; Germany passed but was not added yet. India is a borderline case (0.54 in the final build), so its segment boundaries should be read as soft.</p>
 

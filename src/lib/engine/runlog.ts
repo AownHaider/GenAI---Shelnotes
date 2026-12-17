@@ -6,7 +6,7 @@ import { store } from "./store";
 import type { Usage } from "./llm";
 
 export const RUNS = "v2_runs";
-export type RunKind = "fieldwork" | "analyse" | "ask" | "shopper" | "compare";
+export type RunKind = "fieldwork" | "analyse" | "ask" | "shopper" | "compare" | "check";
 
 /** Who a run is for: the study, and the account it is billed to (the study's owner, also for public shopper links). */
 export interface RunCtx { study_id: string; owner_uid: string | null; owner_email: string | null; public?: boolean }

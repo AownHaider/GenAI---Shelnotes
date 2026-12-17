@@ -304,7 +304,27 @@ return [{ json: SN.compareHumans(input) }];`),
 ], [["Webhook", "Compare synthetic and real"], ["Compare synthetic and real", "Respond"], ...errorLinks(["Compare synthetic and real"])]);
 
 // ---------------------------------------------------------------------------
-// 6. Daily health check (scheduled): yesterday's runs, failures and cost, written up for the owner.
+// 6. Packaging check: is each upload really packaging? (one low-detail image call per design)
+// ---------------------------------------------------------------------------
+const check = workflow("G09 Check packaging", [
+  webhook("shelfnotes-v2-check"),
+  codeNode("Build packaging check", [220, 0], "one question per design: is this image product packaging?", `
+return SN.designCheckRequests(input).map(r => ({ json: r }));`),
+  ifNode("Demo mode?", [440, 0], "$json.demo_content !== undefined"),
+  openrouter("OpenRouter: packaging check", [660, 120], "chat/completions"),
+  codeNode("Read packaging check", [880, 0], "read each answer; a failed call lets the design through", `
+const reqs = $('Build packaging check').all().map(i => i.json);
+return [{ json: SN.designCheckRead(input, ${READ()}) }];`),
+  respond("Respond", [1100, 0]),
+  respond("Respond with error", [1100, 300], true),
+], [
+  ["Webhook", "Build packaging check"], ["Build packaging check", "Demo mode?"],
+  ["Demo mode?", "Read packaging check", 0], ["Demo mode?", "OpenRouter: packaging check", 1], ["OpenRouter: packaging check", "Read packaging check"],
+  ["Read packaging check", "Respond"], ...errorLinks(["Build packaging check", "Read packaging check"]),
+]);
+
+// ---------------------------------------------------------------------------
+// 7. Daily health check (scheduled): yesterday's runs, failures and cost, written up for the owner.
 // Only n8n's own nodes: a schedule (and a protected webhook to run it on demand), HTTP calls to the
 // site and to the model. The site endpoints check the same secret header the site sends to n8n.
 // ---------------------------------------------------------------------------
@@ -338,7 +358,7 @@ const health = workflow("G09 Daily health check", [
 
 const outDir = testDir ?? path.join(root, "n8n");
 fs.mkdirSync(outDir, { recursive: true });
-for (const [file, wf] of [["fieldwork", fieldwork], ["analyse", analyse], ["ask", ask], ["shopper", shopper], ["compare", compare], ["health", health]]) {
+for (const [file, wf] of [["fieldwork", fieldwork], ["analyse", analyse], ["ask", ask], ["shopper", shopper], ["compare", compare], ["check", check], ["health", health]]) {
   const p = path.join(outDir, `shelfnotes-v2-${file}.json`);
   fs.writeFileSync(p, JSON.stringify(wf, null, 1) + "\n");
   console.log(p, Math.round(fs.statSync(p).size / 1024) + " KB", wf.nodes.length + " nodes");

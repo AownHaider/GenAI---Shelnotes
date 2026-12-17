@@ -1,5 +1,5 @@
 import { body, chargeStudy, handle, user } from "@/lib/engine/api";
-import { GuardError, createStudy, listStudies, parseCreate } from "@/lib/engine/service";
+import { GuardError, assertPackaging, createStudy, listStudies, parseCreate } from "@/lib/engine/service";
 import { recordFlag } from "@/lib/engine/flags";
 
 export const runtime = "nodejs";
@@ -15,6 +15,7 @@ export function POST(request: Request) {
     let input;
     try { input = parseCreate(await body(request)); }
     catch (e) { if (e instanceof GuardError) await recordFlag({ kind: "study_text", verdict: "refused", reason: e.reason, text: e.text, uid: u.uid }); throw e; }
+    await assertPackaging(input.designs, input.category, u);
     await chargeStudy(u, input.n_per_design ?? 60, input.designs.length);
     return createStudy(input, u);
   }, 201);

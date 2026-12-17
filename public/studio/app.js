@@ -94,43 +94,37 @@ function landing(main, meta) {
   main.innerHTML = `<section class="st-page">
     <div class="st-hero">
       <h1>Test a package on a whole market<br><span>before you print it.</span></h1>
-      <p class="lede"><b>For brand and marketing teams at packaged-goods companies.</b> ShelfNotes fields your packaging designs to hundreds of synthetic shoppers built from real survey data in ${meta.markets.length} countries. You see what they notice, what they take away, what they believe and whether they would buy, with the uncertainty shown.</p>
+      <p class="lede">Show your packaging to hundreds of synthetic shoppers built from real survey data in ${meta.markets.length} countries. See what they notice, believe and would buy.</p>
       <div class="row">${cta}</div>
       <div class="seg-cast">${pak.segments.map((s, i) => `<figure style="--i:${i}">${blob(i, 70 + s.share * 160)}<figcaption><b>${esc(s.name)}</b>${pct(s.share)} of adults</figcaption></figure>`).join('')}</div>
       <p class="note">${esc(pak.name)}'s ${pak.segments.length} value segments, sized by their share of the adult population.</p>
     </div>
 
     <div class="landing-sec"><h2>How a study works</h2>
-      <p>The same steps a research agency follows for a packaging test, done in minutes instead of weeks.</p>
+      <p>A research agency's packaging test, in minutes instead of weeks.</p>
       <div class="how">
-        <div><h3>Describe the product</h3><p>Upload one or more packaging designs, list the claims, and write the message you want shoppers to take away. That message is kept from the shoppers.</p></div>
-        <div><h3>Choose the market</h3><p>Pick one of ${meta.markets.length} countries and narrow the audience by segment, age, sex, area, region, education or income.</p></div>
-        <div><h3>Run the test</h3><p>Each synthetic shopper sees one design, either at a glance or up close depending on who they are and where they shop, then answers in their own words.</p></div>
-        <div><h3>Read and ask</h3><p>Scores with confidence intervals, a claim funnel, what drives purchase, results by segment, and follow-up questions to the same shoppers.</p></div>
+        <div><h3>Describe the product</h3><p>Upload your designs, list the claims and write the message shoppers should take away.</p></div>
+        <div><h3>Choose the market</h3><p>Pick one of ${meta.markets.length} countries. Narrow it by age, sex, area, region, education or income if you want.</p></div>
+        <div><h3>Run the test</h3><p>Each shopper sees one design, at a glance or up close depending on who they are and where they shop, and answers in their own words.</p></div>
+        <div><h3>Read and ask</h3><p>Scores with margins of error, which claims land, what drives purchase, which segments respond best, and follow-up questions.</p></div>
       </div></div>
 
     <div class="landing-sec"><h2>Pricing</h2>
-      <p>Start free, upgrade when you need larger samples. Test mode: no payment is taken.</p>
+      <p>Start free. Upgrade for more studies and larger samples.</p>
       <div class="grid2" style="margin-top:20px">
         <div class="card"><h3 class="st-h3">Free: Rs 0 a month</h3><p class="note">${meta.plans.free.studies_per_30d} studies every 30 days, up to ${meta.plans.free.max_per_design} consumers per design, ${meta.plans.free.asks_per_study} follow-up questions per study.</p></div>
         <div class="card"><h3 class="st-h3">Pro: Rs ${meta.plans.pro.price_pkr.toLocaleString('en-US')} a month</h3><p class="note">${meta.plans.pro.studies_per_30d} studies every 30 days, up to ${meta.plans.pro.max_per_design} consumers per design, ${meta.plans.pro.asks_per_study} follow-up questions per study.</p></div>
       </div>
       <p style="margin-top:12px"><a href="#/pricing">See full pricing</a></p></div>
 
-    <div class="landing-sec"><h2>Two kinds of segments</h2>
-      <p>Shoppers differ in who they are and in what they want from a product. ShelfNotes measures both.</p>
-      <div class="grid2" style="margin-top:20px">
-        <div class="card"><h3 class="st-h3">Value segments: who people are</h3><p class="note">Found once per country from the World Values Survey: money worries, religiosity, trust in institutions, optimism, media use and more. They stay the same across categories, like any market segmentation, and let you compare studies.</p></div>
-        <div class="card"><h3 class="st-h3">Need-states: what they want here</h3><p class="note">Found fresh in every study from what each shopper says matters to them in that category, such as taste and price, or health and low sugar. A protein bar study and a detergent study produce different need-states.</p></div>
-      </div></div>
 
     <div class="landing-sec"><h2>Built on real people</h2>
-      <p>Every synthetic shopper is grounded in survey answers, not in a made-up persona.</p>
-      <table class="tbl mkt-tbl" style="margin-top:20px"><colgroup><col style="width:18%"><col class="hide-sm" style="width:13%"><col class="hide-sm" style="width:24%"><col style="width:11%"><col></colgroup>
-        <tr><th>Market</th><th class="num hide-sm">Respondents</th><th class="hide-sm">Weighting</th><th class="num">Segments</th><th>Segment sizes</th></tr>
-        ${meta.markets.map(m => `<tr><td><a href="#/markets/${m.code}">${esc(m.name)}</a></td><td class="num hide-sm">${m.n.toLocaleString()}</td><td class="hide-sm">${m.census ? 'Census age, sex, area and region' : 'Survey weights'}</td><td class="num">${m.segments.length}</td>
+      <p>Every synthetic shopper is built from a real survey respondent, weighted to match the country's adults.</p>
+      <table class="tbl mkt-tbl" style="margin-top:20px"><colgroup><col style="width:20%"><col class="hide-sm" style="width:16%"><col style="width:12%"><col></colgroup>
+        <tr><th>Market</th><th class="num hide-sm">Respondents</th><th class="num">Segments</th><th>Segment sizes</th></tr>
+        ${meta.markets.map(m => `<tr><td><a href="#/markets/${m.code}">${esc(m.name)}</a></td><td class="num hide-sm">${m.n.toLocaleString()}</td><td class="num">${m.segments.length}</td>
         <td>${shareBar(m.segments.map((s, i) => ({ label: s.name, value: s.share, color: SEG_COLORS[i] })), { compact: true })}</td></tr>`).join('')}</table>
-      <p class="note" style="margin-top:14px">You can also send a link to real shoppers. They answer the same questions, are placed in the same segments, and their answers are used to check and correct the synthetic results.</p></div>
+      <p class="note" style="margin-top:14px">You can also send a link to real shoppers. Their answers check and correct the synthetic results.</p></div>
 
   </section>`;
 }
@@ -145,33 +139,36 @@ route(/^\/markets\/([A-Z]{3})$/, async (main, code) => {
   const draw = () => {
     main.innerHTML = `<section class="st-page">
     <div class="spread"><div><h1 class="st-h1">${esc(m.name)}</h1>
-      <p class="lede">${m.segments.length} value segments found in ${m.source.used_n.toLocaleString()} World Values Survey respondents, ${Object.keys(m.calibration.margins).length ? 'weighted to the census' : 'using the survey\'s own weights'}. Each dot on the map is a synthetic consumer you can field a study on.</p></div>
+      <p class="lede">${m.segments.length} groups of shoppers, found in ${m.source.used_n.toLocaleString()} real survey respondents. Each dot on the map is a synthetic consumer.</p></div>
       <div class="field" style="min-width:220px"><label for="mkt-pick">Market</label><select id="mkt-pick">${meta.markets.map(x => `<option value="${x.code}" ${x.code === code ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div></div>
     <div class="grid2 section" style="margin-top:24px">
-      <div class="card"><h3 class="st-h3">Market map</h3><p class="note">Consumers placed on the first two principal components of their values (PC1 explains ${pct(m.pca.explained[0])}, PC2 ${pct(m.pca.explained[1])}). Select a segment to highlight it.</p>
+      <div class="card"><h3 class="st-h3">Market map</h3><p class="note">People close together think alike. Select a segment to highlight it.</p>
         ${marketMap(m.map, m.segments.map(s => s.name), { highlight: focus })}
         <div class="chips" style="margin-top:10px">${m.segments.map((s, i) => `<button class="chip" data-seg="${i}" aria-pressed="${focus === i}"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${SEG_COLORS[i]};margin-right:6px"></span>${esc(s.name)}</button>`).join('')}</div></div>
-      <div class="card"><h3 class="st-h3">How this population was built</h3>
-        <table class="tbl"><tr><td>Source</td><td>${esc(m.source.survey)}</td></tr>
+      <div class="card"><h3 class="st-h3">Segments at a glance</h3><p class="note">Share of the country's adults in each segment.</p>
+        <div style="margin:10px 0 18px">${m.segments.map((s, i) => `<div class="hrow" style="grid-template-columns:minmax(0,1.4fr) 1fr 44px"><span>${esc(s.name)}</span><div class="track"><i style="width:${(s.share / Math.max(...m.segments.map(x => x.share))) * 100}%;background:${SEG_COLORS[i]}"></i></div><span class="v">${pct(s.share)}</span></div>`).join('')}</div>
+        <h3 class="st-h3">How this population was built</h3>
+        <p class="note">Built from the ${esc(m.source.survey.split('(')[0].trim())}. ${Object.keys(m.calibration.margins).length ? 'Weighted so its age, sex, area and region match the census.' : 'Weighted with the survey\'s own weights, which match the adult population.'} The <a href="#/method">Method page</a> explains each step.</p>
+        <details style="margin-top:10px"><summary class="note">Technical details</summary><table class="tbl"><tr><td>Source</td><td>${esc(m.source.survey)}</td></tr>
         <tr><td>Calibration</td><td>${esc(m.calibration.method)}; design effect ${m.calibration.design_effect}, effective n ${m.calibration.effective_n.toLocaleString()}</td></tr>
         ${Object.keys(m.calibration.margins).length ? `<tr><td>Census targets</td><td>${esc(m.source.census)}</td></tr>` : ''}
-        <tr><td>Segmentation</td><td>${esc(m.segmentation.method)}. k = ${m.segmentation.k}; bootstrap stability (ARI) ${m.segmentation.stability_ari}; silhouette ${m.segmentation.silhouette}.</td></tr></table>
+        <tr><td>Segmentation</td><td>${esc(m.segmentation.method)}. k = ${m.segmentation.k}; bootstrap stability (ARI) ${m.segmentation.stability_ari}; silhouette ${m.segmentation.silhouette}.</td></tr>
+        <tr><td>Map axes</td><td>First two principal components (${pct(m.pca.explained[0])} and ${pct(m.pca.explained[1])} of variance)</td></tr></table></details>
         ${Object.keys(m.calibration.margins).length ? `<details style="margin-top:12px"><summary class="note">Census fit: sample, weighted and census shares</summary>
         <table class="tbl"><tr><th>Group</th><th class="num">Sample</th><th class="num">Weighted</th><th class="num">Census</th></tr>
         ${Object.entries(m.calibration.margins).flatMap(([dim, cats]) => Object.entries(cats).map(([c, v]) => `<tr><td>${esc(dim.replace('_', ' '))}: ${esc(c)}</td><td class="num">${pct(v.sample, 1)}</td><td class="num">${pct(v.weighted, 1)}</td><td class="num">${pct(v.target, 1)}</td></tr>`)).join('')}</table></details>` : ''}
       </div></div>
     <h2 class="st-h2 section">Value segments</h2>
-    <p class="note" style="max-width:760px">These describe who people are: their values, worries and circumstances. They are the same for every study in this market. What people want from a particular category (taste, price, health and so on) is found separately in each study as need-states, shown in the study's Segments tab.</p>
-    <p class="note" style="margin-top:6px">Bars show how each segment differs from the market average, in standard deviations, on the indices it was built from.</p>
+    <p class="note" style="max-width:760px">Who people are: their values, worries and circumstances. The same for every study here. What they want from a category is found in each study as need-states. Bars show how far each segment sits above or below the market average.</p>
     <div class="seg-cards" style="margin-top:16px">${m.segments.map((s, i) => `<div class="card seg-card">
       <div class="seg-head">${blob(i, 54)}<div><div class="seg-share">${pct(s.share)}</div><span class="note">of adults · ${s.n_respondents} respondents</span></div></div>
       <h3 class="st-h3">${esc(s.name)}</h3><p class="note">${esc(s.summary || s.descriptor)}</p>
       ${traitBars(m.features.map(f => ({ label: m.indices[f].label, z: s.index_z[f] })))}
       <details><summary class="note">Who they are</summary>${demoTable(s.demographics)}</details></div>`).join('')}</div>
-    <h2 class="st-h2 section">Indices</h2>
+    <details class="section"><summary class="note">How the segment bars are measured</summary>
     <table class="tbl" style="margin-top:12px"><tr><th>Index</th><th>WVS items</th><th>What it captures</th><th class="num">Cronbach α</th></tr>
     ${Object.entries(m.indices).map(([k, v]) => `<tr><td>${esc(v.label)}${m.features.includes(k) ? '' : ' <span class="note">(trait)</span>'}</td><td>${esc(v.items.join(', '))}</td><td>${esc(v.note)}</td><td class="num">${v.alpha ?? '1 item'}</td></tr>`).join('')}</table>
-    <p class="note" style="margin-top:8px">These are proxy indices built from WVS items, not validated consumer scales. Low alphas are reported, not hidden. They are common for religiosity in very religious countries, where almost everyone answers at the top of the scale, so the items barely vary. Validated short scales are used in the real-shopper screener.</p>
+    <p class="note" style="margin-top:8px">These are proxy indices built from WVS items, not validated consumer scales. Low alphas are reported, not hidden. They are common for religiosity in very religious countries, where almost everyone answers at the top of the scale, so the items barely vary. Validated short scales are used in the real-shopper screener.</p></details>
     </section>`;
   };
   draw();
