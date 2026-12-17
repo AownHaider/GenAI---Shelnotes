@@ -104,7 +104,7 @@ function landing(main, meta) {
         <td>${shareBar(m.segments.map((s, i) => ({ label: s.name, value: s.share, color: SEG_COLORS[i] })), { compact: true })}</td></tr>`).join('')}</table>
       <p class="note" style="margin-top:14px">You can also send a link to real shoppers. They answer the same questions, are placed in the same segments, and their answers are used to check and correct the synthetic results.</p></div>
 
-    ${signedIn ? '' : `<div class="card auth-card landing-sec" id="auth" style="border-top:0"><h2 class="st-h2">Sign in to start</h2><p class="note" style="margin-bottom:16px">Use Google or an email and password. The free plan includes 5 studies a month.</p>
+    ${signedIn ? '' : `<div class="card auth-card landing-sec" id="auth" style="border-top:0"><h2 class="st-h2">Sign in to start</h2><p class="note" style="margin-bottom:16px">Use Google or an email and password. The free plan includes 20 studies a month.</p>
       ${state.setupError ? `<p class="err">${esc(state.setupError)}</p>` : `
       <button class="button outline" style="width:100%" data-act="google">Continue with Google</button>
       <div class="field" style="margin-top:16px"><label for="auth-email">Email</label><input id="auth-email" type="email" autocomplete="email"></div>

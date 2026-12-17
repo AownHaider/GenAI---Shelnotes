@@ -36,7 +36,7 @@ export async function body(request: Request, max = 4_000_000): Promise<Record<st
 // Plans and usage limits
 // ---------------------------------------------------------------------------
 export const PLANS = {
-  free: { label: "Free", studies_per_30d: 5, max_per_design: 60, max_designs: 3, asks_per_study: 15, human_responses: 100 },
+  free: { label: "Free", studies_per_30d: 20, max_per_design: 100, max_designs: 3, asks_per_study: 50, human_responses: 300 },
   pro: { label: "Pro", studies_per_30d: 40, max_per_design: 200, max_designs: 3, asks_per_study: 100, human_responses: 300 },
   owner: { label: "Owner", studies_per_30d: 1000, max_per_design: 200, max_designs: 3, asks_per_study: 1000, human_responses: 300 },
 } as const;
