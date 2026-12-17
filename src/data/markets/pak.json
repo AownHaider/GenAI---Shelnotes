@@ -342,6 +342,36 @@
    ],
    "reverse": true
   },
+  "Q154": {
+   "text": "If you had to choose, which one of these would you say is most important?",
+   "options": [
+    "Maintaining order in the nation",
+    "Giving people more say in important government decisions",
+    "Fighting rising prices",
+    "Protecting freedom of speech"
+   ],
+   "scale": [
+    1,
+    4
+   ],
+   "reverse": false,
+   "nominal": true
+  },
+  "Q155": {
+   "text": "And which would be the next most important?",
+   "options": [
+    "Maintaining order in the nation",
+    "Giving people more say in important government decisions",
+    "Fighting rising prices",
+    "Protecting freedom of speech"
+   ],
+   "scale": [
+    1,
+    4
+   ],
+   "reverse": false,
+   "nominal": true
+  },
   "Q158": {
    "text": "Science and technology are making our lives healthier, easier, and more comfortable. (1 completely disagree - 10 completely agree)",
    "options": null,
@@ -559,9 +589,9 @@
   "postmaterialism": {
    "label": "Post-materialism",
    "items": [
-    "Y001"
+    "Y002"
    ],
-   "note": "Inglehart 12-item post-materialism index (0-5)",
+   "note": "Inglehart 4-item post-materialism index (Y002, derived from Q154/Q155: materialist, mixed, post-materialist)",
    "alpha": null,
    "flip": []
   },
@@ -640,13 +670,13 @@
   "economic_anxiety",
   "scepticism",
   "religiosity",
-  "postmaterialism",
   "agency",
   "science_optimism",
   "digital",
   "leisure"
  ],
  "traits": [
+  "postmaterialism",
   "eco_priority",
   "thrift",
   "independence"
@@ -672,10 +702,6 @@
    "mean": 0.84529,
    "sd": 0.13864
   },
-  "postmaterialism": {
-   "mean": 0.48921,
-   "sd": 0.19738
-  },
   "agency": {
    "mean": 0.72983,
    "sd": 0.29371
@@ -700,7 +726,6 @@
    2e-05,
    -0.0,
    3e-05,
-   1e-05,
    -0.0,
    1e-05,
    -0.0,
@@ -708,482 +733,540 @@
   ],
   "components": [
    [
-    0.51782,
-    0.33292,
-    0.24551,
-    -0.2708,
-    0.22919,
-    -0.18034,
-    0.42297,
-    0.3607,
-    0.10902,
-    0.28544
+    0.53166,
+    0.36906,
+    0.20186,
+    -0.27746,
+    0.21771,
+    0.42524,
+    0.37203,
+    0.11772,
+    0.28795
    ],
    [
-    0.16027,
-    0.55339,
-    -0.50214,
-    -0.0254,
-    -0.08527,
-    0.48928,
-    -0.11,
-    -0.09322,
-    0.38411,
-    -0.01672
+    -0.03997,
+    0.37584,
+    -0.09873,
+    -0.17003,
+    0.17994,
+    -0.39291,
+    -0.39621,
+    0.66459,
+    0.18187
    ],
    [
-    -0.16765,
-    0.04048,
-    0.28191,
-    -0.24136,
-    0.30975,
-    -0.23124,
-    -0.40093,
-    -0.4001,
-    0.52817,
-    0.28864
+    -0.23306,
+    -0.45521,
+    0.61143,
+    -0.32542,
+    0.29472,
+    -0.14323,
+    -0.07195,
+    -0.05972,
+    0.37761
    ],
    [
-    0.13032,
-    0.1664,
-    -0.04285,
-    0.58678,
-    0.24962,
-    -0.43676,
-    0.10113,
-    -0.05471,
-    0.29407,
-    -0.50637
+    0.00157,
+    -0.12882,
+    -0.01197,
+    0.34377,
+    0.81617,
+    0.08674,
+    0.07837,
+    0.14687,
+    -0.40462
    ],
    [
-    -0.06644,
-    -0.23017,
-    -0.27757,
-    -0.20307,
-    0.83526,
-    0.25185,
-    0.02661,
-    0.09798,
-    -0.12922,
-    -0.19036
+    -0.014,
+    0.08793,
+    0.49846,
+    0.73857,
+    -0.25499,
+    0.02981,
+    0.0815,
+    0.29324,
+    0.19897
    ],
    [
-    -0.0292,
-    -0.03607,
-    -0.09084,
-    0.63627,
-    0.22052,
-    0.14061,
-    0.12581,
-    -0.11677,
-    -0.10498,
-    0.68983
+    0.04803,
+    -0.03336,
+    -0.39306,
+    0.32737,
+    0.24947,
+    0.16642,
+    -0.33327,
+    -0.30272,
+    0.66503
    ],
    [
-    -0.26083,
-    -0.04041,
-    0.38368,
-    0.23239,
-    0.01632,
-    0.3499,
-    -0.20474,
-    0.66659,
-    0.34284,
-    -0.05116
+    -0.37177,
+    -0.00817,
+    -0.31763,
+    0.03118,
+    0.06801,
+    -0.28811,
+    0.7527,
+    0.12041,
+    0.30196
    ]
   ],
   "eigenvalues": [
-   1.8725,
-   1.3214,
-   1.2559,
-   0.9996,
-   0.9229,
-   0.8559,
-   0.8191
+   1.8458,
+   1.2723,
+   1.1738,
+   0.949,
+   0.8836,
+   0.8491,
+   0.7539
   ],
   "explained": [
-   0.1872,
-   0.1321,
-   0.1256,
-   0.1,
-   0.0923,
-   0.0856,
-   0.0819,
-   0.0699,
-   0.068,
-   0.0574
+   0.2051,
+   0.1414,
+   0.1304,
+   0.1054,
+   0.0982,
+   0.0943,
+   0.0838,
+   0.0776,
+   0.0638
   ],
   "loadings": {
    "wellbeing": [
-    0.709,
-    0.184,
-    -0.188,
-    0.13,
-    -0.064,
-    -0.027,
-    -0.236
+    0.722,
+    -0.045,
+    -0.253,
+    0.002,
+    -0.013,
+    0.044,
+    -0.323
    ],
    "financial_security": [
-    0.456,
-    0.636,
-    0.045,
-    0.166,
-    -0.221,
-    -0.033,
-    -0.037
+    0.501,
+    0.424,
+    -0.493,
+    -0.125,
+    0.083,
+    -0.031,
+    -0.007
    ],
    "economic_anxiety": [
-    0.336,
-    -0.577,
-    0.316,
-    -0.043,
-    -0.267,
-    -0.084,
-    0.347
+    0.274,
+    -0.111,
+    0.662,
+    -0.012,
+    0.469,
+    -0.362,
+    -0.276
    ],
    "scepticism": [
-    -0.371,
-    -0.029,
-    -0.27,
-    0.587,
-    -0.195,
-    0.589,
-    0.21
+    -0.377,
+    -0.192,
+    -0.353,
+    0.335,
+    0.694,
+    0.302,
+    0.027
    ],
    "religiosity": [
-    0.314,
-    -0.098,
-    0.347,
-    0.25,
-    0.802,
-    0.204,
-    0.015
-   ],
-   "postmaterialism": [
-    -0.247,
-    0.562,
-    -0.259,
-    -0.437,
-    0.242,
-    0.13,
-    0.317
+    0.296,
+    0.203,
+    0.319,
+    0.795,
+    -0.24,
+    0.23,
+    0.059
    ],
    "agency": [
-    0.579,
-    -0.126,
-    -0.449,
-    0.101,
-    0.026,
-    0.116,
-    -0.185
+    0.578,
+    -0.443,
+    -0.155,
+    0.084,
+    0.028,
+    0.153,
+    -0.25
    ],
    "science_optimism": [
-    0.494,
-    -0.107,
-    -0.448,
-    -0.055,
-    0.094,
-    -0.108,
-    0.603
+    0.505,
+    -0.447,
+    -0.078,
+    0.076,
+    0.077,
+    -0.307,
+    0.654
    ],
    "digital": [
-    0.149,
-    0.442,
-    0.592,
-    0.294,
-    -0.124,
-    -0.097,
-    0.31
+    0.16,
+    0.75,
+    -0.065,
+    0.143,
+    0.276,
+    -0.279,
+    0.105
    ],
    "leisure": [
     0.391,
-    -0.019,
-    0.323,
-    -0.506,
-    -0.183,
-    0.638,
-    -0.046
+    0.205,
+    0.409,
+    -0.394,
+    0.187,
+    0.613,
+    0.262
    ]
   }
  },
  "segmentation": {
   "method": "Gaussian mixture (full covariance) on weighted PCA scores; k = largest of 3-6 that is bootstrap-stable (ARI >= 0.70 over 5 resamples) with every segment >= 8% of the weighted market",
-  "k": 3,
-  "silhouette": 0.082,
-  "stability_ari": 0.715,
+  "k": 4,
+  "silhouette": 0.076,
+  "stability_ari": 0.629,
   "trials": [
    {
     "k": 2,
-    "bic": 120718.2,
-    "min_share": 0.475,
-    "silhouette": 0.117,
-    "stability_ari": 0.663
+    "bic": 116909.2,
+    "min_share": 0.458,
+    "silhouette": 0.109,
+    "stability_ari": 0.779
    },
    {
     "k": 3,
-    "bic": 118913.8,
-    "min_share": 0.235,
-    "silhouette": 0.082,
-    "stability_ari": 0.715
+    "bic": 110602.6,
+    "min_share": 0.125,
+    "silhouette": 0.038,
+    "stability_ari": 0.575
    },
    {
     "k": 4,
-    "bic": 115052.6,
-    "min_share": 0.12,
-    "silhouette": 0.059,
-    "stability_ari": 0.363
+    "bic": 110277.7,
+    "min_share": 0.203,
+    "silhouette": 0.076,
+    "stability_ari": 0.629
    },
    {
     "k": 5,
-    "bic": 114962.9,
-    "min_share": 0.119,
-    "silhouette": 0.077,
-    "stability_ari": 0.412
+    "bic": 109418.6,
+    "min_share": 0.164,
+    "silhouette": 0.062,
+    "stability_ari": 0.415
    },
    {
     "k": 6,
-    "bic": 114146.8,
-    "min_share": 0.102,
-    "silhouette": 0.059,
-    "stability_ari": 0.382
+    "bic": 105421.8,
+    "min_share": 0.076,
+    "silhouette": 0.025,
+    "stability_ari": 0.479
    },
    {
     "k": 7,
-    "bic": 113936.5,
-    "min_share": 0.085,
-    "silhouette": 0.044,
-    "stability_ari": 0.356
+    "bic": 105188.8,
+    "min_share": 0.067,
+    "silhouette": 0.036,
+    "stability_ari": 0.354
    }
   ],
   "gmm": {
    "weights": [
-    0.40041,
-    0.38568,
-    0.21391
+    0.31754,
+    0.26825,
+    0.2155,
+    0.19872
    ],
    "means": [
     [
-     0.25213,
-     0.12018,
-     0.79285,
-     0.19814,
-     0.14204,
-     0.02735,
-     0.31816
+     -0.66372,
+     -0.10749,
+     -0.82963,
+     -0.24654,
+     -0.48195,
+     0.21419,
+     0.1867
     ],
     [
-     -0.79183,
-     0.39259,
-     -0.44059,
-     -0.12301,
-     -0.14922,
-     -0.03779,
-     -0.33401
+     -0.44747,
+     -0.15816,
+     0.66417,
+     0.03527,
+     0.25275,
+     0.00195,
+     -0.08289
     ],
     [
-     0.95735,
-     -0.89345,
-     -0.69958,
-     -0.12794,
-     -0.11308,
-     -0.04867,
-     0.04992
+     0.74278,
+     1.32372,
+     -0.00911,
+     0.37028,
+     0.38223,
+     -0.44937,
+     0.13739
+    ],
+    [
+     0.86664,
+     -1.03208,
+     0.39165,
+     -0.12183,
+     0.09967,
+     0.03221,
+     -0.39573
     ]
    ],
    "covariances": [
     [
      [
-      1.636894,
-      0.556148,
-      -0.228238,
-      0.157509,
-      -0.180796,
-      -0.223142,
-      0.036403
+      1.641225,
+      0.016191,
+      -0.094695,
+      0.10833,
+      -0.160742,
+      0.248268,
+      0.077843
      ],
      [
-      0.556148,
-      1.167517,
-      0.181012,
-      0.132454,
-      -0.161021,
-      -0.139686,
-      0.213167
+      0.016191,
+      0.803189,
+      -0.040075,
+      -0.122043,
+      -0.17176,
+      0.089661,
+      -0.082768
      ],
      [
-      -0.228238,
-      0.181012,
-      0.872045,
-      -0.043002,
-      -0.09492,
-      -0.005863,
-      -0.080694
+      -0.094695,
+      -0.040075,
+      1.139864,
+      -0.036118,
+      -0.051443,
+      -0.135105,
+      0.01808
      ],
      [
-      0.157509,
-      0.132454,
-      -0.043002,
-      1.069223,
-      -0.219011,
-      0.008116,
-      0.039661
+      0.10833,
+      -0.122043,
+      -0.036118,
+      1.22463,
+      -0.287163,
+      0.208664,
+      0.12256
      ],
      [
-      -0.180796,
-      -0.161021,
-      -0.09492,
-      -0.219011,
-      0.535192,
-      -0.023848,
-      -0.083446
+      -0.160742,
+      -0.17176,
+      -0.051443,
+      -0.287163,
+      0.864416,
+      -0.054445,
+      -0.100791
      ],
      [
-      -0.223142,
-      -0.139686,
-      -0.005863,
-      0.008116,
-      -0.023848,
-      0.751766,
-      -0.049072
+      0.248268,
+      0.089661,
+      -0.135105,
+      0.208664,
+      -0.054445,
+      1.060232,
+      0.102469
      ],
      [
-      0.036403,
-      0.213167,
-      -0.080694,
-      0.039661,
-      -0.083446,
-      -0.049072,
-      0.765519
+      0.077843,
+      -0.082768,
+      0.01808,
+      0.12256,
+      -0.100791,
+      0.102469,
+      0.74524
      ]
     ],
     [
      [
-      1.482395,
-      0.121446,
-      0.00146,
-      -0.048342,
-      0.088794,
-      0.155607,
-      -0.210949
+      1.36534,
+      -0.061964,
+      -0.275206,
+      -0.064773,
+      -0.1992,
+      0.053675,
+      0.126165
      ],
      [
-      0.121446,
-      1.369581,
-      -0.364034,
-      -0.072208,
-      0.171715,
-      0.119366,
-      -0.08161
+      -0.061964,
+      0.639516,
+      0.136351,
+      -0.104044,
+      -0.038737,
+      0.119134,
+      -0.180466
      ],
      [
-      0.00146,
-      -0.364034,
-      0.959617,
-      -0.113454,
-      -0.116128,
-      -0.099333,
-      -0.200578
+      -0.275206,
+      0.136351,
+      0.703085,
+      -0.073768,
+      -0.321205,
+      0.174885,
+      0.222459
      ],
      [
-      -0.048342,
-      -0.072208,
-      -0.113454,
-      0.930432,
-      0.142166,
-      0.000478,
-      -0.1726
+      -0.064773,
+      -0.104044,
+      -0.073768,
+      0.76742,
+      -0.037895,
+      -0.022399,
+      -0.075318
      ],
      [
-      0.088794,
-      0.171715,
-      -0.116128,
-      0.142166,
-      1.356664,
-      0.078899,
-      -0.034505
+      -0.1992,
+      -0.038737,
+      -0.321205,
+      -0.037895,
+      0.788798,
+      0.15703,
+      0.070361
      ],
      [
-      0.155607,
-      0.119366,
-      -0.099333,
-      0.000478,
-      0.078899,
-      1.028775,
-      -0.039384
+      0.053675,
+      0.119134,
+      0.174885,
+      -0.022399,
+      0.15703,
+      0.676078,
+      -0.099159
      ],
      [
-      -0.210949,
-      -0.08161,
-      -0.200578,
-      -0.1726,
-      -0.034505,
-      -0.039384,
-      0.945314
+      0.126165,
+      -0.180466,
+      0.222459,
+      -0.075318,
+      0.070361,
+      -0.099159,
+      0.848112
      ]
     ],
     [
      [
-      0.848003,
-      0.213076,
-      0.183089,
-      -0.302643,
-      0.030115,
-      -0.029394,
-      -0.266877
+      1.544337,
+      -0.291639,
+      -0.289546,
+      -0.189753,
+      -0.033229,
+      -0.091824,
+      -0.020135
      ],
      [
-      0.213076,
-      0.511213,
-      -0.093432,
-      -0.106213,
-      -0.042101,
-      -0.008411,
-      0.033164
+      -0.291639,
+      0.757268,
+      0.148464,
+      -0.10813,
+      -0.022065,
+      0.121129,
+      -0.055101
      ],
      [
-      0.183089,
-      -0.093432,
-      0.300968,
-      -0.203715,
-      0.106325,
-      0.110516,
-      -0.172563
+      -0.289546,
+      0.148464,
+      0.616159,
+      -0.110533,
+      -0.17386,
+      0.071528,
+      0.060752
      ],
      [
-      -0.302643,
-      -0.106213,
-      -0.203715,
-      0.935264,
-      0.064985,
-      -0.046633,
-      0.052012
+      -0.189753,
+      -0.10813,
+      -0.110533,
+      0.580779,
+      0.1251,
+      -0.00886,
+      -0.018394
      ],
      [
-      0.030115,
-      -0.042101,
-      0.106325,
-      0.064985,
-      0.735622,
-      -0.131037,
-      0.049519
+      -0.033229,
+      -0.022065,
+      -0.17386,
+      0.1251,
+      0.654481,
+      0.013673,
+      0.118783
      ],
      [
-      -0.029394,
-      -0.008411,
-      0.110516,
-      -0.046633,
-      -0.131037,
-      0.75852,
-      0.05447
+      -0.091824,
+      0.121129,
+      0.071528,
+      -0.00886,
+      0.013673,
+      0.689556,
+      -0.023553
      ],
      [
-      -0.266877,
-      0.033164,
-      -0.172563,
-      0.052012,
-      0.049519,
-      0.05447,
-      0.319745
+      -0.020135,
+      -0.055101,
+      0.060752,
+      -0.018394,
+      0.118783,
+      -0.023553,
+      0.539448
+     ]
+    ],
+    [
+     [
+      0.826218,
+      0.187444,
+      -0.027174,
+      -0.277694,
+      -0.225425,
+      0.015082,
+      0.211478
+     ],
+     [
+      0.187444,
+      0.366335,
+      0.041008,
+      -0.110513,
+      -0.117539,
+      0.249561,
+      -0.219531
+     ],
+     [
+      -0.027174,
+      0.041008,
+      0.598512,
+      -0.056074,
+      -0.289627,
+      0.244793,
+      0.13597
+     ],
+     [
+      -0.277694,
+      -0.110513,
+      -0.056074,
+      0.902055,
+      0.042391,
+      -0.034586,
+      -0.124647
+     ],
+     [
+      -0.225425,
+      -0.117539,
+      -0.289627,
+      0.042391,
+      0.619489,
+      0.232106,
+      0.067674
+     ],
+     [
+      0.015082,
+      0.249561,
+      0.244793,
+      -0.034586,
+      0.232106,
+      0.684304,
+      -0.088178
+     ],
+     [
+      0.211478,
+      -0.219531,
+      0.13597,
+      -0.124647,
+      0.067674,
+      -0.088178,
+      0.670059
      ]
     ]
    ]
@@ -1192,240 +1275,315 @@
  "segments": [
   {
    "id": "PAK-S1",
-   "share": 0.408,
-   "n_respondents": 805,
-   "descriptor": "high digital media reliance, high religiosity, high economic anxiety",
+   "share": 0.3001,
+   "n_respondents": 601,
+   "descriptor": "low economic anxiety, low religiosity, low leisure orientation",
    "index_z": {
-    "wellbeing": -0.13,
-    "financial_security": 0.09,
-    "economic_anxiety": 0.327,
-    "scepticism": -0.079,
-    "religiosity": 0.499,
-    "postmaterialism": -0.134,
-    "agency": -0.274,
-    "science_optimism": -0.087,
-    "digital": 0.648,
-    "leisure": 0.196
+    "wellbeing": -0.182,
+    "financial_security": 0.088,
+    "economic_anxiety": -1.177,
+    "scepticism": 0.114,
+    "religiosity": -0.437,
+    "agency": -0.168,
+    "science_optimism": -0.123,
+    "digital": -0.296,
+    "leisure": -0.328
    },
    "index_mean": {
-    "wellbeing": 0.726,
-    "financial_security": 0.537,
-    "economic_anxiety": 0.896,
-    "scepticism": 0.529,
-    "religiosity": 0.914,
-    "postmaterialism": 0.463,
-    "agency": 0.649,
-    "science_optimism": 0.725,
-    "digital": 0.467,
-    "leisure": 0.744
+    "wellbeing": 0.717,
+    "financial_security": 0.536,
+    "economic_anxiety": 0.476,
+    "scepticism": 0.576,
+    "religiosity": 0.785,
+    "agency": 0.681,
+    "science_optimism": 0.716,
+    "digital": 0.134,
+    "leisure": 0.614
    },
    "traits": {
-    "eco_priority": 0.486,
-    "thrift": 0.246,
-    "independence": 0.186
+    "postmaterialism": 0.465,
+    "eco_priority": 0.423,
+    "thrift": 0.235,
+    "independence": 0.177
    },
    "demographics": {
     "age_band": {
-     "18-29": 0.418,
-     "30-44": 0.315,
-     "45-59": 0.167,
-     "60+": 0.099
+     "18-29": 0.347,
+     "30-44": 0.372,
+     "45-59": 0.186,
+     "60+": 0.096
     },
     "sex": {
-     "female": 0.406,
-     "male": 0.594
+     "female": 0.582,
+     "male": 0.418
     },
     "urban": {
-     "rural": 0.546,
-     "urban": 0.454
+     "rural": 0.605,
+     "urban": 0.395
     },
     "education": {
-     "higher": 0.155,
-     "lower": 0.441,
-     "middle": 0.404
+     "higher": 0.092,
+     "lower": 0.595,
+     "middle": 0.313
     },
     "income": {
-     "high": 0.169,
-     "low": 0.306,
-     "middle": 0.525
+     "high": 0.242,
+     "low": 0.234,
+     "middle": 0.524
     },
     "region": {
-     "Balochistan": 0.051,
-     "Khyber Pakhtunkhwa": 0.162,
-     "Punjab (incl. ICT)": 0.591,
-     "Sindh": 0.196
+     "Balochistan": 0.1,
+     "Khyber Pakhtunkhwa": 0.115,
+     "Punjab (incl. ICT)": 0.432,
+     "Sindh": 0.353
     },
     "employment": {
-     "full-time": 0.367,
-     "homemaker": 0.29,
-     "part-time": 0.077,
-     "retired": 0.029,
-     "self-employed": 0.116,
-     "student": 0.05,
-     "unemployed": 0.07
+     "full-time": 0.183,
+     "homemaker": 0.512,
+     "part-time": 0.081,
+     "retired": 0.046,
+     "self-employed": 0.122,
+     "student": 0.02,
+     "unemployed": 0.036
     }
    },
-   "mean_posterior": 0.843,
-   "name": "Connected Devout Strivers",
-   "summary": "Younger, more male and more urban than average; the most online segment, highly religious, and worried about jobs and children's schooling while feeling less in control."
+   "mean_posterior": 0.931,
+   "name": "Settled Pragmatists",
+   "summary": "Least worried about jobs or schooling, lighter on religious practice and leisure, slightly more female; practical shoppers who are not under pressure."
   },
   {
    "id": "PAK-S2",
-   "share": 0.3573,
-   "n_respondents": 707,
-   "descriptor": "low economic anxiety, low religiosity, low science optimism",
+   "share": 0.2913,
+   "n_respondents": 588,
+   "descriptor": "high economic anxiety, low financial security, low felt control",
    "index_z": {
-    "wellbeing": -0.149,
-    "financial_security": 0.009,
-    "economic_anxiety": -0.761,
-    "scepticism": 0.175,
-    "religiosity": -0.581,
-    "postmaterialism": 0.365,
-    "agency": -0.198,
-    "science_optimism": -0.368,
-    "digital": -0.324,
-    "leisure": -0.318
+    "wellbeing": -0.29,
+    "financial_security": -0.437,
+    "economic_anxiety": 0.535,
+    "scepticism": 0.123,
+    "religiosity": 0.103,
+    "agency": -0.337,
+    "science_optimism": -0.145,
+    "digital": -0.309,
+    "leisure": 0.1
    },
    "index_mean": {
-    "wellbeing": 0.723,
-    "financial_security": 0.524,
-    "economic_anxiety": 0.592,
-    "scepticism": 0.591,
-    "religiosity": 0.765,
-    "postmaterialism": 0.561,
-    "agency": 0.672,
-    "science_optimism": 0.659,
-    "digital": 0.125,
-    "leisure": 0.616
+    "wellbeing": 0.697,
+    "financial_security": 0.452,
+    "economic_anxiety": 0.954,
+    "scepticism": 0.578,
+    "religiosity": 0.86,
+    "agency": 0.631,
+    "science_optimism": 0.711,
+    "digital": 0.13,
+    "leisure": 0.72
    },
    "traits": {
-    "eco_priority": 0.425,
-    "thrift": 0.22,
-    "independence": 0.166
-   },
-   "demographics": {
-    "age_band": {
-     "18-29": 0.342,
-     "30-44": 0.374,
-     "45-59": 0.183,
-     "60+": 0.101
-    },
-    "sex": {
-     "female": 0.61,
-     "male": 0.39
-    },
-    "urban": {
-     "rural": 0.567,
-     "urban": 0.433
-    },
-    "education": {
-     "higher": 0.084,
-     "lower": 0.599,
-     "middle": 0.317
-    },
-    "income": {
-     "high": 0.215,
-     "low": 0.244,
-     "middle": 0.541
-    },
-    "region": {
-     "Balochistan": 0.092,
-     "Khyber Pakhtunkhwa": 0.136,
-     "Punjab (incl. ICT)": 0.451,
-     "Sindh": 0.321
-    },
-    "employment": {
-     "full-time": 0.181,
-     "homemaker": 0.531,
-     "part-time": 0.086,
-     "retired": 0.029,
-     "self-employed": 0.109,
-     "student": 0.023,
-     "unemployed": 0.041
-    }
-   },
-   "mean_posterior": 0.885,
-   "name": "Settled Pragmatists",
-   "summary": "More female and Sindh-heavy; the least economically anxious and least religious-practising segment, leaning post-materialist, wary of institutions and unimpressed by science claims."
-  },
-  {
-   "id": "PAK-S3",
-   "share": 0.2347,
-   "n_respondents": 474,
-   "descriptor": "high felt control, high science optimism, low digital media reliance",
-   "index_z": {
-    "wellbeing": 0.453,
-    "financial_security": -0.171,
-    "economic_anxiety": 0.591,
-    "scepticism": -0.13,
-    "religiosity": 0.018,
-    "postmaterialism": -0.323,
-    "agency": 0.778,
-    "science_optimism": 0.71,
-    "digital": -0.634,
-    "leisure": 0.143
-   },
-   "index_mean": {
-    "wellbeing": 0.832,
-    "financial_security": 0.495,
-    "economic_anxiety": 0.969,
-    "scepticism": 0.517,
-    "religiosity": 0.848,
-    "postmaterialism": 0.425,
-    "agency": 0.958,
-    "science_optimism": 0.909,
-    "digital": 0.015,
-    "leisure": 0.731
-   },
-   "traits": {
-    "eco_priority": 0.373,
-    "thrift": 0.284,
+    "postmaterialism": 0.419,
+    "eco_priority": 0.446,
+    "thrift": 0.245,
     "independence": 0.167
    },
    "demographics": {
     "age_band": {
-     "18-29": 0.339,
-     "30-44": 0.303,
-     "45-59": 0.234,
-     "60+": 0.123
+     "18-29": 0.344,
+     "30-44": 0.338,
+     "45-59": 0.194,
+     "60+": 0.124
     },
     "sex": {
-     "female": 0.438,
-     "male": 0.562
+     "female": 0.555,
+     "male": 0.445
     },
     "urban": {
-     "rural": 0.694,
-     "urban": 0.306
+     "rural": 0.592,
+     "urban": 0.408
     },
     "education": {
-     "higher": 0.059,
-     "lower": 0.649,
-     "middle": 0.293
+     "higher": 0.094,
+     "lower": 0.59,
+     "middle": 0.316
     },
     "income": {
-     "high": 0.113,
-     "low": 0.503,
-     "middle": 0.384
+     "high": 0.087,
+     "low": 0.435,
+     "middle": 0.479
     },
     "region": {
-     "Balochistan": 0.029,
-     "Khyber Pakhtunkhwa": 0.231,
-     "Punjab (incl. ICT)": 0.583,
-     "Sindh": 0.157
+     "Balochistan": 0.033,
+     "Khyber Pakhtunkhwa": 0.149,
+     "Punjab (incl. ICT)": 0.629,
+     "Sindh": 0.189
     },
     "employment": {
-     "full-time": 0.414,
-     "homemaker": 0.341,
-     "part-time": 0.062,
-     "retired": 0.022,
-     "self-employed": 0.09,
-     "student": 0.017,
-     "unemployed": 0.054
+     "full-time": 0.321,
+     "homemaker": 0.428,
+     "part-time": 0.072,
+     "retired": 0.01,
+     "self-employed": 0.063,
+     "student": 0.028,
+     "unemployed": 0.077
     }
    },
-   "mean_posterior": 0.83,
-   "name": "Hopeful Offline Households",
-   "summary": "Rural, lower-income and lower-education; rarely online, yet the happiest and most in control, strongly optimistic about science, but anxious about jobs and education costs."
+   "mean_posterior": 0.82,
+   "name": "Squeezed Households",
+   "summary": "Lower income, low financial security and low felt control, highly anxious about jobs and children's education; every rupee is weighed."
+  },
+  {
+   "id": "PAK-S3",
+   "share": 0.206,
+   "n_respondents": 399,
+   "descriptor": "high digital media reliance, high financial security, high religiosity",
+   "index_z": {
+    "wellbeing": 0.234,
+    "financial_security": 0.625,
+    "economic_anxiety": 0.272,
+    "scepticism": -0.182,
+    "religiosity": 0.468,
+    "agency": -0.147,
+    "science_optimism": 0.013,
+    "digital": 1.526,
+    "leisure": 0.16
+   },
+   "index_mean": {
+    "wellbeing": 0.792,
+    "financial_security": 0.623,
+    "economic_anxiety": 0.88,
+    "scepticism": 0.504,
+    "religiosity": 0.91,
+    "agency": 0.687,
+    "science_optimism": 0.748,
+    "digital": 0.776,
+    "leisure": 0.735
+   },
+   "traits": {
+    "postmaterialism": 0.419,
+    "eco_priority": 0.513,
+    "thrift": 0.231,
+    "independence": 0.182
+   },
+   "demographics": {
+    "age_band": {
+     "18-29": 0.465,
+     "30-44": 0.318,
+     "45-59": 0.118,
+     "60+": 0.099
+    },
+    "sex": {
+     "female": 0.295,
+     "male": 0.705
+    },
+    "urban": {
+     "rural": 0.5,
+     "urban": 0.5
+    },
+    "education": {
+     "higher": 0.21,
+     "lower": 0.299,
+     "middle": 0.491
+    },
+    "income": {
+     "high": 0.252,
+     "low": 0.173,
+     "middle": 0.575
+    },
+    "region": {
+     "Balochistan": 0.066,
+     "Khyber Pakhtunkhwa": 0.189,
+     "Punjab (incl. ICT)": 0.548,
+     "Sindh": 0.197
+    },
+    "employment": {
+     "full-time": 0.393,
+     "homemaker": 0.181,
+     "part-time": 0.102,
+     "retired": 0.033,
+     "self-employed": 0.16,
+     "student": 0.075,
+     "unemployed": 0.056
+    }
+   },
+   "mean_posterior": 0.885,
+   "name": "Connected Devout Aspirers",
+   "summary": "Younger, more male, urban and educated; by far the most online segment, financially better off and strongly religious."
+  },
+  {
+   "id": "PAK-S4",
+   "share": 0.2026,
+   "n_respondents": 398,
+   "descriptor": "high felt control, high economic anxiety, low digital media reliance",
+   "index_z": {
+    "wellbeing": 0.448,
+    "financial_security": -0.138,
+    "economic_anxiety": 0.696,
+    "scepticism": -0.16,
+    "religiosity": 0.023,
+    "agency": 0.882,
+    "science_optimism": 0.377,
+    "digital": -0.669,
+    "leisure": 0.179
+   },
+   "index_mean": {
+    "wellbeing": 0.831,
+    "financial_security": 0.5,
+    "economic_anxiety": 0.999,
+    "scepticism": 0.509,
+    "religiosity": 0.848,
+    "agency": 0.989,
+    "science_optimism": 0.832,
+    "digital": 0.003,
+    "leisure": 0.739
+   },
+   "traits": {
+    "postmaterialism": 0.41,
+    "eco_priority": 0.371,
+    "thrift": 0.278,
+    "independence": 0.173
+   },
+   "demographics": {
+    "age_band": {
+     "18-29": 0.357,
+     "30-44": 0.285,
+     "45-59": 0.257,
+     "60+": 0.1
+    },
+    "sex": {
+     "female": 0.441,
+     "male": 0.559
+    },
+    "urban": {
+     "rural": 0.647,
+     "urban": 0.353
+    },
+    "education": {
+     "higher": 0.042,
+     "lower": 0.662,
+     "middle": 0.296
+    },
+    "income": {
+     "high": 0.115,
+     "low": 0.476,
+     "middle": 0.409
+    },
+    "region": {
+     "Balochistan": 0.035,
+     "Khyber Pakhtunkhwa": 0.257,
+     "Punjab (incl. ICT)": 0.559,
+     "Sindh": 0.148
+    },
+    "employment": {
+     "full-time": 0.406,
+     "homemaker": 0.359,
+     "part-time": 0.049,
+     "retired": 0.019,
+     "self-employed": 0.097,
+     "student": 0.015,
+     "unemployed": 0.055
+    }
+   },
+   "mean_posterior": 0.963,
+   "name": "Hopeful Offline Strivers",
+   "summary": "Lower education and mostly offline, yet happy, in control of their lives and optimistic about science, while still worried about money for jobs and schooling."
   }
  ]
 }

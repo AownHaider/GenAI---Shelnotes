@@ -63,6 +63,8 @@ ITEMS = {
     "Q111": dict(text="Which comes closer to your view: protecting the environment should be given priority, or economic growth and jobs should be the top priority?", options=["Protecting the environment", "Economic growth and jobs"], scale=(1, 2), reverse=True),
     "Q142": dict(text="How much do you worry about losing your job or not finding a job?", options=["Very much", "A good deal", "Not much", "Not at all"], scale=(1, 4), reverse=True),
     "Q143": dict(text="How much do you worry about not being able to give your children a good education?", options=["Very much", "A good deal", "Not much", "Not at all"], scale=(1, 4), reverse=True),
+    "Q154": dict(text="If you had to choose, which one of these would you say is most important?", options=["Maintaining order in the nation", "Giving people more say in important government decisions", "Fighting rising prices", "Protecting freedom of speech"], scale=(1, 4), reverse=False, nominal=True),
+    "Q155": dict(text="And which would be the next most important?", options=["Maintaining order in the nation", "Giving people more say in important government decisions", "Fighting rising prices", "Protecting freedom of speech"], scale=(1, 4), reverse=False, nominal=True),
     "Q158": dict(text="Science and technology are making our lives healthier, easier, and more comfortable. (1 completely disagree - 10 completely agree)", options=None, scale=(1, 10), reverse=False),
     "Q159": dict(text="Because of science and technology, there will be more opportunities for the next generation. (1 completely disagree - 10 completely agree)", options=None, scale=(1, 10), reverse=False),
     "Q163": dict(text="All things considered, is the world better off or worse off because of science and technology? (1 a lot worse off - 10 a lot better off)", options=None, scale=(1, 10), reverse=False),
@@ -85,7 +87,7 @@ INDICES = {
     "economic_anxiety": dict(label="Economic anxiety", items=["Q142", "Q143"], note="Worry about jobs and children's education"),
     "scepticism": dict(label="Institutional scepticism", items=["Q57", "Q66", "Q67", "Q77"], flip=["Q57", "Q66", "Q67", "Q77"], note="Low interpersonal trust and low confidence in press, TV and major companies (proxy for ad/claim scepticism)"),
     "religiosity": dict(label="Religiosity", items=["Q6", "Q164", "Q171"], note="Importance of religion and God, attendance"),
-    "postmaterialism": dict(label="Post-materialism", items=["Y001"], note="Inglehart 12-item post-materialism index (0-5)"),
+    "postmaterialism": dict(label="Post-materialism", items=["Y002"], note="Inglehart 4-item post-materialism index (Y002, derived from Q154/Q155: materialist, mixed, post-materialist)"),
     "agency": dict(label="Felt control", items=["Q48"], note="Freedom of choice and control over one's life"),
     "science_optimism": dict(label="Science optimism", items=["Q158", "Q159", "Q163"], note="Belief that science and technology improve life"),
     "digital": dict(label="Digital media reliance", items=["Q206", "Q207"], note="Internet and social media as information sources"),
@@ -96,8 +98,9 @@ INDICES = {
     "independence": dict(label="Values independence", items=["Q8", "Q11"], note="Names independence / imagination as key values"),
 }
 GMM_FEATURES = ["wellbeing", "financial_security", "economic_anxiety", "scepticism", "religiosity",
-                "postmaterialism", "agency", "science_optimism", "digital", "leisure"]
-TRAITS = ["eco_priority", "thrift", "independence"]
+                "agency", "science_optimism", "digital", "leisure"]
+# coarse (<= 3 level) indices: profile descriptors only, never segmentation features
+TRAITS = ["postmaterialism", "eco_priority", "thrift", "independence"]
 
 US_REGION = {
     "Northeast": "CT ME MA NH RI VT NJ NY PA",
@@ -140,8 +143,9 @@ def clean(series):
 
 def item01(df, code):
     """Rescale item to 0-1 where 1 = the 'more' end (after reverse)."""
-    if code == "Y001":
-        return clean(df["Y001"]) / 5.0
+    if code == "Y002":
+        v = clean(df["Y002"])
+        return (v.where((v >= 1) & (v <= 3)) - 1) / 2.0
     spec = ITEMS[code]
     lo, hi = spec["scale"]
     s = clean(df[code])
@@ -283,7 +287,7 @@ def build(market_code, wvs_dir, out_dir, census_dir, n_agents=1500):
         df["region"] = st.map(reg)
 
     # ---- items and indices
-    item_cols = list(ITEMS.keys()) + ["Y001"]
+    item_cols = list(ITEMS.keys()) + ["Y002"]
     items01 = pd.DataFrame({c: item01(raw, c) for c in item_cols if c in raw})
     index_meta = {}
     for name, spec in INDICES.items():
