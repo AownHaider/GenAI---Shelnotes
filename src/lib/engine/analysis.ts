@@ -105,14 +105,19 @@ function needStates(cfg: StudyConfig, market: MarketPack, agents: Map<string, Ag
   }
   if (!pick) return null;
   const scoredBy = new Map(scored.map(s => [s.agent_id + "|" + s.design_id, s]));
+  // Most people rank the same few benefits on top (taste, value), so groups are named by what sets them
+  // apart: the benefits they rate higher than the average consumer in this study does.
+  const avg = ben.map((_, b) => mean(X.map(x => x[b])));
+  const short = (b: number) => ben[b].label.split(/ \/ | or | and /)[0];
   const states = pick.centres.map((c, j) => {
     const idx = rows.map((_, i) => i).filter(i => pick!.labels[i] === j);
     const order = c.map((v, b) => [v, b] as const).sort((a, b) => b[0] - a[0]);
     const top = order.slice(0, 2).map(([, b]) => ben[b].label.split(/ \/ | or /)[0]);
     const low = order.slice(-2).map(([, b]) => ben[b].label.split(/ \/ | or /)[0]);
+    const apart = c.map((v, b) => [v - avg[b], b] as const).sort((a, b) => b[0] - a[0]).slice(0, 2).map(([, b]) => short(b));
     const sc = idx.map(i => scoredBy.get(rows[i].agent_id + "|" + rows[i].design_id)).filter(Boolean) as ScoredResponse[];
     return {
-      id: j, name: `${top[0]} & ${top[1].toLowerCase()} seekers`, share: Math.round((idx.length / rows.length) * 1000) / 1000, n: idx.length,
+      id: j, name: `${apart[0]} & ${apart[1].toLowerCase()} focused`, stands_out: apart, share: Math.round((idx.length / rows.length) * 1000) / 1000, n: idx.length,
       agent_ids: [...new Set(idx.map(i => rows[i].agent_id))], // lets "Ask your market" question one need-state
       centre: c.map(v => Math.round(v * 1000) / 1000), // in rescaled (ipsatized) units: real shoppers are matched to the nearest
       cares_most: top, cares_least: low,
