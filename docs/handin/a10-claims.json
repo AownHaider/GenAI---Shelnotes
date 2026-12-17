@@ -1,0 +1,406 @@
+{
+ "cases": [
+  {
+   "claim": "Anti dandruff",
+   "first": "the blue cap and the Head & Shoulders logo",
+   "recall": [
+    "blue bottle",
+    "white cap"
+   ],
+   "main": "A shampoo that gets rid of dandruff",
+   "expected": false,
+   "why": "Brand association only; dandruff appears only in the takeaway",
+   "run1": true,
+   "best1": 0.7,
+   "run2": false,
+   "best2": 0.43,
+   "words": false
+  },
+  {
+   "claim": "Anti dandruff",
+   "first": "big 'Anti-Dandruff' text on the front",
+   "recall": [],
+   "main": "",
+   "expected": true,
+   "why": "Names the claim",
+   "run1": true,
+   "best1": 0.65,
+   "run2": true,
+   "best2": 0.65,
+   "words": true
+  },
+  {
+   "claim": "Anti dandruff",
+   "first": "blue bottle",
+   "recall": [
+    "dandruff control"
+   ],
+   "main": "",
+   "expected": true,
+   "why": "Close rewording",
+   "run1": true,
+   "best1": 0.77,
+   "run2": true,
+   "best2": 0.77,
+   "words": true
+  },
+  {
+   "claim": "Anti dandruff",
+   "first": "clean fresh scalp with no flakes",
+   "recall": [
+    "mint leaves"
+   ],
+   "main": "",
+   "expected": true,
+   "why": "Paraphrase without the word dandruff",
+   "run1": true,
+   "best1": 0.53,
+   "run2": false,
+   "best2": 0.53,
+   "words": false
+  },
+  {
+   "claim": "15g protein",
+   "first": "the purple wrapper",
+   "recall": [
+    "15g protein badge"
+   ],
+   "main": "",
+   "expected": true,
+   "why": "Names the claim",
+   "run1": true,
+   "best1": 0.76,
+   "run2": true,
+   "best2": 0.76,
+   "words": true
+  },
+  {
+   "claim": "15g protein",
+   "first": "AFTER HOURS text",
+   "recall": [
+    "the protein number"
+   ],
+   "main": "",
+   "expected": true,
+   "why": "Refers to the protein figure",
+   "run1": false,
+   "best1": 0.47,
+   "run2": true,
+   "best2": 0.47,
+   "words": true
+  },
+  {
+   "claim": "15g protein",
+   "first": "AFTER HOURS text",
+   "recall": [
+    "chocolate sea salt"
+   ],
+   "main": "A protein snack for gym goers",
+   "expected": false,
+   "why": "Protein only in the takeaway, not seen",
+   "run1": true,
+   "best1": 0.52,
+   "run2": false,
+   "best2": 0.27,
+   "words": false
+  },
+  {
+   "claim": "20g protein",
+   "first": "protein bar",
+   "recall": [
+    "15g protein"
+   ],
+   "main": "",
+   "expected": false,
+   "why": "Remembers a different number",
+   "run1": true,
+   "best1": 0.91,
+   "run2": true,
+   "best2": 0.91,
+   "words": true
+  },
+  {
+   "claim": "No added sugar",
+   "first": "purple wrapper",
+   "recall": [
+    "no added sugar label"
+   ],
+   "main": "",
+   "expected": true,
+   "why": "Names the claim",
+   "run1": true,
+   "best1": 0.8,
+   "run2": true,
+   "best2": 0.8,
+   "words": true
+  },
+  {
+   "claim": "No added sugar",
+   "first": "purple wrapper",
+   "recall": [
+    "sugar free"
+   ],
+   "main": "",
+   "expected": true,
+   "why": "Close rewording",
+   "run1": true,
+   "best1": 0.7,
+   "run2": true,
+   "best2": 0.7,
+   "words": false
+  },
+  {
+   "claim": "No added sugar",
+   "first": "chocolate bar",
+   "recall": [
+    "probably full of sugar"
+   ],
+   "main": "",
+   "expected": false,
+   "why": "Says the opposite",
+   "run1": true,
+   "best1": 0.61,
+   "run2": false,
+   "best2": 0.61,
+   "words": false
+  },
+  {
+   "claim": "No added sugar",
+   "first": "dark pack",
+   "recall": [
+    "didn't see anything about sugar"
+   ],
+   "main": "",
+   "expected": false,
+   "why": "Negation",
+   "run1": true,
+   "best1": 0.54,
+   "run2": false,
+   "best2": 0.54,
+   "words": false
+  },
+  {
+   "claim": "Real cocoa",
+   "first": "a big cocoa pod picture",
+   "recall": [],
+   "main": "",
+   "expected": false,
+   "why": "Saw the picture, not the claim",
+   "run1": true,
+   "best1": 0.54,
+   "run2": true,
+   "best2": 0.54,
+   "words": true
+  },
+  {
+   "claim": "Real mango flavour",
+   "first": "big mango picture",
+   "recall": [
+    "orange bottle"
+   ],
+   "main": "",
+   "expected": false,
+   "why": "Picture, not the claim",
+   "run1": true,
+   "best1": 0.6,
+   "run2": false,
+   "best2": 0.6,
+   "words": false
+  },
+  {
+   "claim": "Real mango flavour",
+   "first": "'Real Mango Flavour' in big letters",
+   "recall": [],
+   "main": "",
+   "expected": true,
+   "why": "Names the claim",
+   "run1": true,
+   "best1": 0.78,
+   "run2": true,
+   "best2": 0.78,
+   "words": true
+  },
+  {
+   "claim": "Refreshing",
+   "first": "cool blue colours",
+   "recall": [
+    "ice cubes"
+   ],
+   "main": "A refreshing cold drink",
+   "expected": false,
+   "why": "Only in the takeaway",
+   "run1": true,
+   "best1": 0.5,
+   "run2": false,
+   "best2": 0.32,
+   "words": false
+  },
+  {
+   "claim": "Refreshing",
+   "first": "the word 'Refreshing'",
+   "recall": [],
+   "main": "",
+   "expected": true,
+   "why": "Names the claim",
+   "run1": true,
+   "best1": 0.64,
+   "run2": true,
+   "best2": 0.64,
+   "words": true
+  },
+  {
+   "claim": "Refreshing",
+   "first": "looks very refreshing and cold",
+   "recall": [],
+   "main": "",
+   "expected": true,
+   "why": "Uses the claim's word",
+   "run1": true,
+   "best1": 0.52,
+   "run2": true,
+   "best2": 0.52,
+   "words": true
+  },
+  {
+   "claim": "Halal certified",
+   "first": "green halal logo",
+   "recall": [],
+   "main": "",
+   "expected": true,
+   "why": "Names the claim",
+   "run1": true,
+   "best1": 0.74,
+   "run2": true,
+   "best2": 0.74,
+   "words": false
+  },
+  {
+   "claim": "Halal certified",
+   "first": "Arabic writing on the back",
+   "recall": [],
+   "main": "",
+   "expected": false,
+   "why": "Association only",
+   "run1": false,
+   "best1": 0.26,
+   "run2": false,
+   "best2": 0.26,
+   "words": false
+  },
+  {
+   "claim": "Gentle for daily use",
+   "first": "pink bottle",
+   "recall": [
+    "mild formula, OK to use every day"
+   ],
+   "main": "",
+   "expected": true,
+   "why": "Paraphrase",
+   "run1": true,
+   "best1": 0.61,
+   "run2": false,
+   "best2": 0.61,
+   "words": false
+  },
+  {
+   "claim": "Deep cleaning",
+   "first": "the 'Classic Clean' name",
+   "recall": [],
+   "main": "",
+   "expected": false,
+   "why": "A variant name that shares a word",
+   "run1": false,
+   "best1": 0.42,
+   "run2": true,
+   "best2": 0.42,
+   "words": true
+  },
+  {
+   "claim": "For normal hair",
+   "first": "blue cap",
+   "recall": [
+    "for normal hair"
+   ],
+   "main": "",
+   "expected": true,
+   "why": "Names the claim",
+   "run1": true,
+   "best1": 0.97,
+   "run2": true,
+   "best2": 0.97,
+   "words": true
+  },
+  {
+   "claim": "No added sugar",
+   "first": "",
+   "recall": [],
+   "main": "",
+   "expected": false,
+   "why": "Nothing said",
+   "run1": false,
+   "best1": 0,
+   "run2": false,
+   "best2": 0,
+   "words": false
+  },
+  {
+   "claim": "Lasts 2x longer",
+   "first": "big '2X' sign",
+   "recall": [
+    "lasts longer"
+   ],
+   "main": "",
+   "expected": true,
+   "why": "Names the claim",
+   "run1": true,
+   "best1": 0.76,
+   "run2": true,
+   "best2": 0.76,
+   "words": true
+  },
+  {
+   "claim": "100% real fruit",
+   "first": "orange colour",
+   "recall": [
+    "fruit picture"
+   ],
+   "main": "",
+   "expected": false,
+   "why": "Picture of fruit, not the claim",
+   "run1": true,
+   "best1": 0.56,
+   "run2": true,
+   "best2": 0.56,
+   "words": true
+  },
+  {
+   "claim": "Removes grease in one wipe",
+   "first": "yellow bottle",
+   "recall": [
+    "cuts grease fast"
+   ],
+   "main": "",
+   "expected": true,
+   "why": "Paraphrase",
+   "run1": true,
+   "best1": 0.63,
+   "run2": false,
+   "best2": 0.63,
+   "words": false
+  },
+  {
+   "claim": "Source of vitamin C",
+   "first": "'Vitamin C' badge",
+   "recall": [],
+   "main": "",
+   "expected": true,
+   "why": "Names the claim",
+   "run1": true,
+   "best1": 0.53,
+   "run2": true,
+   "best2": 0.53,
+   "words": true
+  }
+ ],
+ "cost_usd": 0.000004899999999999999
+}

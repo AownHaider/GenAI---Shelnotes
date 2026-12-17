@@ -30,9 +30,16 @@ const STOP = new Set(["the", "and", "with", "for", "from", "your", "our", "you",
 const words = (t: string) => (t.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
 const claimWords = (text: string) => words(text).filter(w => w.length > 2 && !STOP.has(w));
 const sameWord = (a: string, b: string) => a === b || (a.length > 4 && b.length > 4 && (a.startsWith(b.slice(0, 5)) || b.startsWith(a.slice(0, 5))));
+// A claim with a figure ("20g protein") does not count when the consumer gives a different figure ("15g protein").
+export function numbersClash(claim: string, text: string) {
+  const num = (t: string): string[] => t.match(/\d+(\.\d+)?/g) ?? [];
+  const c = num(claim), t = num(text);
+  return c.length > 0 && t.length > 0 && !c.some(n => t.includes(n));
+}
 export function claimInWords(claim: string, text: string) {
   const cw = claimWords(claim), ws = words(text);
   if (!cw.length || !ws.length) return false;
+  if (numbersClash(claim, text)) return false;
   const hits = cw.filter(w => ws.some(x => sameWord(w, x))).length;
   const key = [...cw].sort((a, b) => b.length - a.length)[0];
   return hits >= Math.max(1, Math.ceil(cw.length * 0.6)) || (key.length >= 5 && ws.some(x => sameWord(key, x)));
@@ -77,7 +84,7 @@ export async function scoreResponses(cfg: StudyConfig, agents: Map<string, Agent
         const a = r.aided.claims.find(x => x.claim_id === c.id);
         // What they saw (first noticed + remembered), not their main message: that is measured as the takeaway.
         const texts = recallTexts[i], first = r.unaided.first_noticed ? 0 : -1;
-        const hit = (k: number) => claimInWords(c.text, texts[k]) || cosine(rv[k], claimVecs[j]) >= MATCH.claim;
+        const hit = (k: number) => !numbersClash(c.text, texts[k]) && (claimInWords(c.text, texts[k]) || cosine(rv[k], claimVecs[j]) >= MATCH.claim);
         const unaided = texts.some((_, k) => hit(k));
         return {
           claim_id: c.id,

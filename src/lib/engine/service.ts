@@ -12,16 +12,21 @@ import { backendName, runAnalysis, runFieldwork } from "./runner";
 import { addUsage, emptyUsage, llmConfig, llmMode, type Usage } from "./llm";
 import { scoreResponses, type ScoredResponse } from "./analysis";
 import { Rng, hashSeed } from "./rng";
+import { screenStudyText } from "./guard";
 import { store, StoreError } from "./store";
 
 export const COL = "v2_studies";
 export const BATCH_SIZE = 6;
+// Every study runs the same interviews and analysis (claims, message, segments, need-states);
+// the type only sets how many designs are tested. "redesign" and "claims" are kept so older
+// studies still show a label, but new studies choose between the first two.
 export const OBJECTIVES = {
-  communication: "Communication check: does the pack say what we intend?",
-  pick_winner: "Which design wins? (monadic + forced choice)",
-  redesign: "Redesign vs current pack",
-  claims: "Claim test: which claims land and are believed?",
+  communication: "Test one design",
+  pick_winner: "Compare designs",
+  redesign: "Compare designs (current vs new)",
+  claims: "Test one design",
 } as const;
+export const WIZARD_OBJECTIVES = ["communication", "pick_winner"] as const;
 export type Objective = keyof typeof OBJECTIVES;
 
 export interface PlanItem { agent_id: string; design_id: string; depth: Depth; segment: number }
@@ -38,6 +43,10 @@ export interface StudyDoc {
 
 export class StudyError extends Error {
   constructor(message: string, readonly status = 400) { super(message); }
+}
+/** A study refused by the guardrail: the reason and text are logged for the owner. */
+export class GuardError extends StudyError {
+  constructor(message: string, readonly reason: string, readonly text: string) { super(message, 422); }
 }
 
 const s = (v: unknown, max: number, name: string) => {
@@ -76,6 +85,9 @@ export function parseCreate(body: Record<string, unknown>): CreateInput {
   const n = Math.round(Number(body.n_per_design ?? 60));
   const aud = (body.audience && typeof body.audience === "object" ? body.audience : {}) as AudienceFilter;
   const arr = (v: unknown) => (Array.isArray(v) ? v.filter(x => typeof x === "string" || typeof x === "number").slice(0, 20) as never[] : undefined);
+  // Guardrail: set-up text goes into every consumer's prompt, so markup and instructions aimed at the model are refused.
+  const bad = screenStudyText({ title: String(body.title ?? ""), product_name: String(body.product_name ?? ""), intended_message: String(body.intended_message ?? ""), claims, competitors: Array.isArray(body.competitors) ? body.competitors.map(String) : [] });
+  if (bad) throw new GuardError(bad.message, bad.reason, `${bad.field}: ${JSON.stringify(body[bad.field] ?? "").slice(0, 300)}`);
   return {
     title: s(body.title ?? body.product_name, 80, "Title"), objective, market: body.market, category: body.category,
     product_name: s(body.product_name, 80, "Product name"), price, price_shown, channel: body.channel as Channel,
