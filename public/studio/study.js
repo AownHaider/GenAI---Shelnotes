@@ -162,7 +162,7 @@ function vsTable(ps, rows, first = 'Measure') {
     ${rows.map(([lab, get, f]) => `<tr><td>${lab}</td>${ps.map(x => `<td class="num">${f(get(x)?.value ?? get(x) ?? null)}</td>`).join('')}${ps.length === 2 ? `<td>${typeof get(ps[0]) === 'object' && get(ps[0]) ? lead(get(ps[0]), get(ps[1])) : ''}</td>` : ''}</tr>`).join('')}</tbody></table>`;
 }
 const twoCols = (ps, cell) => `<div class="grid2" style="margin-top:10px">${ps.map((x, k) => `<div><b>${esc(x.label)}${k ? '' : ' (you)'}</b>${cell(x)}</div>`).join('')}</div>`;
-const themeLines = (t, n = 3) => (t || []).length ? t.slice(0, n).map(th => `<div class="theme"><span class="count">${th.count}</span><div>${esc(th.label)}</div></div>`).join('') : '<p class="note">Nothing came up.</p>';
+const themeLines = (t, n = 3) => (t || []).length ? t.slice(0, n).map(th => `<div class="theme"><span class="count">${th.count} ${th.count === 1 ? 'shopper' : 'shoppers'}</span><div>${esc(th.label)}</div></div>`).join('') : '<p class="note">Nothing came up.</p>';
 const closeNote = '<p class="note" style="margin-top:8px">"Too close to call" means the two 95% ranges overlap, so the gap could be chance.</p>';
 
 function vsSummary(d, r, st) {
@@ -192,7 +192,7 @@ function vsSegments(d, r, st) {
   ${segs.map(s => `<tr><td>${esc(s.name)}</td><td class="num">${s.n}</td>${ps.map(x => `<td class="num">${pct(s.shares[idx(x)])}</td>`).join('')}${ps.map(x => `<td class="num">${num(x.segments[s.segment]?.purchase_intent, 2)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
   ${ns ? `<div class="card section"><h3 class="st-h3">By what shoppers want from the category</h3><p class="note">Shoppers grouped by the benefits that matter most to them in this category.</p>
   <table class="tbl"><thead><tr><th>Shoppers who care most about</th><th class="num">n</th>${ps.map(x => `<th class="num">Would buy ${esc(x.label)}</th>`).join('')}</tr></thead><tbody>
-  ${ns.states.map(g => `<tr><td>${esc(g.stands_out ? g.stands_out.map(lc).join(' and ') : g.name)}</td><td class="num">${g.n}</td>${ps.map(x => { const b = g.by_design.find(y => y.design_id === x.design_id); return `<td class="num">${b ? num(b.purchase_intent, 2) : 'n/a'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>` : ''}`;
+  ${ns.states.map(g => `<tr><td>${esc((t => t[0].toUpperCase() + t.slice(1))(g.stands_out ? g.stands_out.map(lc).join(' and ') : g.name))}</td><td class="num">${g.n}</td>${ps.map(x => { const b = g.by_design.find(y => y.design_id === x.design_id); return `<td class="num">${b ? num(b.purchase_intent, 2) : 'n/a'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>` : ''}`;
 }
 
 function vsWhy(d, r, st) {
