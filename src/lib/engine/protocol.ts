@@ -129,7 +129,8 @@ export function stage1Request(x: Assignment, cfg: StudyConfig, seed: number): Ch
       "main_message: the main thing this pack is telling you, in your own words;",
       "appeal_text: how you feel about this pack overall;",
       "clarity_text: how clear it is what this product is and what it offers you;",
-      "uniqueness_text: how different it seems from other products you know;",
+      // Named competitors anchor the comparison; without them consumers compare with whatever they know.
+      `uniqueness_text: how different it seems from other products you know${cfg.competitors?.length ? `, such as ${cfg.competitors.slice(0, 5).join(", ")}` : ""};`,
       shown ? `value_text: what you think of the price of ${price} for this;` : "value_text: whether it looks like good value for money for what it is, and what you would expect to pay;",
       shown ? "purchase_text: whether you would buy it at that price, and why;" : "purchase_text: whether you would buy it, and why;",
       "likes: what you like most (or 'nothing');",

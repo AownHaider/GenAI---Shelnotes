@@ -130,7 +130,7 @@ export async function wizardView(main, from, draftId) {
   function stepDesigns() {
     const comp = W.objective === 'competitor';
     const max = W.objective === 'pick_winner' || comp ? 3 : 1;
-    const names = comp ? ['Your packaging', 'Competitor', 'Second competitor'] : ['Design A', 'Design B', 'Design C'];
+    const names = comp ? ['Your packaging', 'Bullseye competitor', 'Another competitor'] : ['Design A', 'Design B', 'Design C'];
     // Competitor slots: find the pack in the open product databases, or upload it.
     const finder = i => `<div class="design-slot comp-find">${blob(i, 32)}<b>${esc(names[i])}${i === 2 ? ' <span class="note">(optional)</span>' : ''}</b>
       <input type="text" id="cf-brand-${i}" maxlength="60" placeholder="Brand, e.g. Nestle" value="${esc(i === 1 ? (W.competitors.split(',')[0] || '').trim() : '')}">
@@ -144,7 +144,7 @@ export async function wizardView(main, from, draftId) {
     <div class="label">Claims on the packaging, most important first</div>
     <div id="claims" style="margin-top:8px">${W.claims.map((c, i) => `<div class="claim-row"><b>${i + 1}</b><input type="text" data-claim="${i}" maxlength="${MAX.claim}" value="${esc(c)}" placeholder="${esc(ex().claims[i] || 'Another claim')}"><button class="button quiet small" data-cup="${i}" aria-label="Move up">↑</button><button class="button quiet small" data-crm="${i}" aria-label="Remove">✕</button></div>`).join('')}</div>
     ${W.claims.length < 6 ? '<button class="button outline small" data-cadd>Add claim</button>' : ''}
-    <div class="field" style="margin-top:18px"><label for="w-comp">Main competitors on the shelf (optional)</label><input id="w-comp" type="text" maxlength="${MAX.competitors}" value="${esc(W.competitors)}" placeholder="e.g. ${esc(ex().competitors)}"></div>`;
+    ${comp ? '' : `<div class="field" style="margin-top:18px"><label for="w-comp">Main competitors on the shelf (optional)</label><input id="w-comp" type="text" maxlength="${MAX.competitors}" value="${esc(W.competitors)}" placeholder="e.g. ${esc(ex().competitors)}"><small>Consumers think of these when they judge how different your packaging looks.</small></div>`}`;
   }
 
   function stepAudience(meta, m, limit) {
@@ -210,7 +210,7 @@ export async function wizardView(main, from, draftId) {
     const v = id => $(id)?.value;
     if ($('#w-title')) { W.title = v('#w-title'); W.product_name = v('#w-product'); W.price = v('#w-price'); W.price_shown = !$('#w-noprice')?.checked; }
     if ($('#w-msg')) {
-      W.intended_message = v('#w-msg'); W.competitors = v('#w-comp');
+      W.intended_message = v('#w-msg'); if ($('#w-comp')) W.competitors = v('#w-comp');
       $$('[data-claim]').forEach(el => (W.claims[+el.dataset.claim] = el.value));
       $$('[data-dlabel]').forEach(el => { if (W.designs[+el.dataset.dlabel]) W.designs[+el.dataset.dlabel].label = el.value; });
     }
@@ -278,7 +278,7 @@ export async function wizardView(main, from, draftId) {
         const m = await loadMarket(W.market);
         const st = await api('/api/v2/studies', {
           title: W.title.trim() || W.product_name, objective: W.objective, market: W.market, product_name: W.product_name, category: W.category, price: W.price_shown ? parsePrice(W.price, cur()) : null, price_shown: W.price_shown, channel: W.channels[0], channels: W.channels,
-          intended_message: W.intended_message, claims: W.claims.map(c => c.trim()).filter(Boolean), competitors: W.competitors.split(',').map(s => s.trim()).filter(Boolean),
+          intended_message: W.intended_message, claims: W.claims.map(c => c.trim()).filter(Boolean), competitors: W.objective === 'competitor' ? W.designs.filter(x => x.competitor).map(x => x.label.trim()).filter(Boolean) : W.competitors.split(',').map(s => s.trim()).filter(Boolean),
           designs: W.designs.map(x => ({ label: x.label, image: x.image, glance_image: x.glance_image, competitor: !!x.competitor, source: x.source })), audience: W.audience, audience_label: audienceLabel(m),
           n_per_design: W.n_per_design, parent_id: W.parent_id || undefined,
         });
@@ -370,7 +370,7 @@ export async function wizardView(main, from, draftId) {
         for (const [side, q] of [[1024, 0.82], [1024, 0.7], [900, 0.62], [768, 0.55]]) { image = toDataUrl(img, side, q); if (image.length <= MAX_IMAGE) break; }
         if (image.length > MAX_IMAGE) return toast('That image could not be made small enough. Try a simpler or smaller copy.');
         const comp = W.objective === 'competitor' && i > 0;
-        const names = W.objective === 'competitor' ? ['Your packaging', 'Competitor', 'Second competitor'] : ['Design A', 'Design B', 'Design C'];
+        const names = W.objective === 'competitor' ? ['Your packaging', 'Bullseye competitor', 'Another competitor'] : ['Design A', 'Design B', 'Design C'];
         const brand = comp ? ($(`#cf-brand-${i}`)?.value || '').trim() : '';
         W.designs[i] = { label: W.designs[i]?.label || (brand ? `${brand} ${($(`#cf-prod-${i}`)?.value || '').trim()}`.trim().slice(0, 60) : names[i]), image, glance_image: toDataUrl(img, 220, 0.7, 1.2), ...(comp ? { competitor: true } : {}) };
         W.designs = W.designs.filter(Boolean);
