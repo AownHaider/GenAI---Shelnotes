@@ -371,7 +371,10 @@ function verdict(cfg: StudyConfig, designs: DesignResult[], choice: { overall: {
   const f2 = (v: number | null | undefined) => (v == null ? "n/a" : v.toFixed(2));
   const pct = (v: number | null | undefined) => (v == null ? "n/a" : Math.round(v * 100) + "%");
   const best = choice ? [...choice.overall].sort((a, b) => (b.share.value ?? 0) - (a.share.value ?? 0))[0] : null;
-  const lead = designs.find(d => d.design_id === best?.design_id) ?? designs[0];
+  // The fixes are for the customer's own pack: the winner's, except in a competitor study, where the
+  // winner may be the competitor and the advice must still be about the customer's design.
+  const own = cfg.designs.find(d => !d.competitor)?.id;
+  const lead = (cfg.designs.some(d => d.competitor) ? designs.find(d => d.design_id === own) : designs.find(d => d.design_id === best?.design_id)) ?? designs[0];
   const actions: { title: string; detail: string; metric: string }[] = [];
   const weakNotice = [...lead.claims].sort((a, b) => (a.noticed.value ?? 0) - (b.noticed.value ?? 0))[0];
   if (weakNotice && (weakNotice.noticed.value ?? 0) < 0.5) actions.push({ title: `Make "${weakNotice.text}" easier to see`, detail: `Only ${pct(weakNotice.noticed.value)} of shoppers noticed it. Move it up the visual hierarchy, enlarge it, or turn it into a badge or icon.`, metric: "noticed" });
@@ -387,7 +390,9 @@ function verdict(cfg: StudyConfig, designs: DesignResult[], choice: { overall: {
   const segs = [...lead.segments].filter(s => s.n >= 5).sort((a, b) => (b.purchase_top2 ?? 0) - (a.purchase_top2 ?? 0));
   return {
     lead_design: lead.design_id,
-    headline: designs.length > 1 && best
+    headline: own && cfg.designs.some(d => d.competitor) && best
+      ? `${best.design_id === own ? `Your pack wins against the competition` : `${best.label} wins`}: ${pct(best.share.value)} would choose it. Your pack, ${lead.label}: purchase intent ${f2(lead.kpis.purchase_intent.mean.value)}/5.`
+      : designs.length > 1 && best
       ? `${best.label} wins: ${pct(best.share.value)} would choose it; purchase intent ${f2(lead.kpis.purchase_intent.mean.value)}/5.`
       : `Purchase intent ${f2(lead.kpis.purchase_intent.mean.value)}/5: ${pct(lead.kpis.purchase_intent.top2.value)} would probably or definitely buy, and ${pct(lead.message_match.matched.value)} took away your intended message.`,
     strongest_segment: segs[0]?.name ?? null, weakest_segment: segs[segs.length - 1]?.name ?? null,
