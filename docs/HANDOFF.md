@@ -44,7 +44,8 @@ Plan:
 4. Re-run analysis on existing competitor study 0539ff83-5659-46b1-bec2-4525ba2d8051 (Pro tester) to check.
 5. Update PROJECT_STATE and the report (docs/handin/final/G09-report.html, rebuild pdf/docx, stays 12 pages).
 
-## Still pending after that
+## Still pending (as of 18 Dec night): recording link on the report cover; peer evaluations on LMS. Test plan, workflows zip, report and slides are done.
+## Older list
 - Serper (Google Images API) was discussed: 2,500 free searches, ~$1 per 1,000. Not built; user has not signed up.
 - Slides remake later (G09-slides.html in docs/handin/final).
 - Report placeholders: roll numbers, who built what, recording link, final-run results.
