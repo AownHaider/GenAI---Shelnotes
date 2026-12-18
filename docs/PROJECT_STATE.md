@@ -387,4 +387,4 @@
 8. Usage limits, owner dashboard auth.
 9. Deploy.
 10. Docs for the report.
-- 18 Dec: competitor web fallback now also reads product photos from pages with no preview-image tag (brand sites such as selsunblue.com): it takes the first non-logo <img> whose address or alt text names the brand. Web search asks for 8 results and reads up to 8 pages. All 9 workflows redeployed; sim check identical.
+- 18 Dec: competitor web fallback now also reads product photos from pages with no preview-image tag (brand sites such as selsunblue.com): it takes the first non-logo <img> whose address or alt text names the brand. Web search asks for 8 results and reads up to 8 pages. All 9 workflows redeployed; sim check identical. It skips benefit, award and thumbnail images, prefers images naming the product, and the photo download refuses images under 300 px.

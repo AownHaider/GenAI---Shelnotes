@@ -611,16 +611,19 @@ export function competitorWebPages(res: unknown): string[] {
 }
 
 /** Pages without a preview image: the first <img> whose address or description names the brand, skipping logos and icons. */
-function productImg(html: string, brand: string): string | undefined {
-  const bw = words(brand);
+function productImg(html: string, brand: string, product: string): string | undefined {
+  const bw = words(brand), pw = words(product);
+  let best: string | undefined, top = 0;
   for (const tag of html.match(/<img\b[^>]{0,800}>/gi) ?? []) {
     const src = /\s(?:data-src|src)=["']([^"']+)["']/i.exec(tag)?.[1];
-    if (!src || /logo|icon|sprite|favicon|badge|banner|\.svg/i.test(src + " " + (/class=["']([^"']*)/i.exec(tag)?.[1] ?? ""))) continue;
+    if (!src || /logo|icon|sprite|favicon|badge|banner|benefit|statement|award|swatch|thumb|\.svg/i.test(src + " " + (/class=["']([^"']*)/i.exec(tag)?.[1] ?? ""))) continue;
     const text = words(`${src} ${/alt=["']([^"']*)/i.exec(tag)?.[1] ?? ""} ${/title=["']([^"']*)/i.exec(tag)?.[1] ?? ""}`);
     const w = Number(/width=["']?(\d+)/i.exec(tag)?.[1] ?? 0);
-    if (bw.some(b => text.some(t => t.includes(b))) && (!w || w >= 200)) return src;
+    const has = (ws: string[]) => ws.filter(b => text.some(t => t.includes(b))).length;
+    const score = has(bw) ? 1 + has(pw) + (/front|pack|bottle|product|main|hero/i.test(src) ? 1 : 0) : 0;
+    if (score > top && (!w || w >= 300)) { top = score; best = src; }
   }
-  return undefined;
+  return best;
 }
 
 /** Reads one product page for its main photo (the page's preview image or its product data) and title. */
@@ -630,7 +633,7 @@ export function competitorFromPage(input: CompetitorFindInput, url: string, html
   const head = html.slice(0, 400_000);
   const meta = (k: string) => head.match(new RegExp(`<meta[^>]+(?:property|name)=["']${k}["'][^>]*content=["']([^"']+)["']`, "i"))?.[1]
     ?? head.match(new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["']${k}["']`, "i"))?.[1];
-  let img = meta("og:image") ?? meta("og:image:url") ?? meta("twitter:image") ?? head.match(/"image"\s*:\s*\[?\s*"(https?:[^"]+)"/)?.[1] ?? productImg(head, brand);
+  let img = meta("og:image") ?? meta("og:image:url") ?? meta("twitter:image") ?? head.match(/"image"\s*:\s*\[?\s*"(https?:[^"]+)"/)?.[1] ?? productImg(head, brand, product);
   if (!img) return null;
   img = absUrl(img.replace(/&amp;/g, "&"), url) ?? undefined;
   if (!img) return null;

@@ -17,6 +17,8 @@ export function POST(request: Request) {
     try { buf = await fetchPublicImage(url); }
     catch { throw new StudyError("The competitor's photo could not be downloaded. Try another one, or upload it yourself.", 502); }
     const sharp = (await import("sharp")).default;
+    const meta = await sharp(buf).metadata().catch(() => null);
+    if (meta?.width && meta?.height && Math.max(meta.width, meta.height) < 300) throw new StudyError("That photo is too small to test. Pick another one, or upload it yourself.", 422);
     try {
       const out = await sharp(buf).rotate().flatten({ background: "#ffffff" }).resize(1024, 1024, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer();
       return { image: "data:image/jpeg;base64," + out.toString("base64") };
