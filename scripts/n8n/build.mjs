@@ -347,7 +347,7 @@ return [{ json: SN.redesignRead(input, $input.all().map(i => i.json)) }];`),
 // ---------------------------------------------------------------------------
 const competitors = workflow("G09 Find competitor packaging", [
   webhook("shelfnotes-v2-competitors"),
-  codeNode("Search product databases", [220, 0], "search the open product databases (three tries each, then a brand search), rank by name, build one photo check per candidate", `
+  codeNode("Search product databases", [220, 0], "search the open product databases (three tries each, then a brand search); if they have too little, ask for a web search", `
 const found = [];
 const pause = ms => new Promise(ok => (typeof setTimeout === 'function' ? setTimeout(ok, ms) : ok()));
 for (const s of SN.competitorSearches(input)) {
@@ -364,18 +364,34 @@ for (const s of SN.competitorSearches(input)) {
   }
   found.push(body || {});
 }
-return SN.competitorChecks(input, found).map(r => ({ json: r }));`),
-  ifNode("Nothing to check?", [440, 0], "$json.skip === true || $json.demo_content !== undefined"),
-  openrouter("OpenRouter: check competitor photos", [660, 120], "chat/completions"),
-  codeNode("Rank competitor photos", [880, 0], "keep front-of-pack photos of that product, best match first", `
-const reqs = $('Search product databases').all().map(i => i.json);
+const db = SN.competitorDbCandidates(input, found);
+const need_web = db.length < 3 && !input.demo;
+return [{ json: { db, need_web, ...(need_web ? SN.competitorWebRequest(input) : { index: 0 }) } }];`),
+  ifNode("Enough found already?", [440, 0], "$json.need_web !== true"),
+  openrouter("OpenRouter: web search for product pages", [660, 120], "chat/completions", 1),
+  codeNode("Read product pages, build photo checks", [880, 0], "take the main photo from each product page the web search found, then one photo check per candidate", `
+const s = $('Search product databases').first().json;
+let cands = s.db || [];
+if (s.need_web) {
+  const pages = SN.competitorWebPages($input.first().json);
+  const html = await Promise.all(pages.map(url => this.helpers.httpRequest({ url, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ShelfNotes-research/1.0)' }, timeout: 10000 }).then(r => (typeof r === 'string' ? r : '')).catch(() => '')));
+  cands = cands.concat(pages.map((u, i) => SN.competitorFromPage(input, u, html[i])).filter(Boolean));
+}
+return SN.competitorChecks(input, cands).map(r => ({ json: r }));`),
+  ifNode("Nothing to check?", [1100, 0], "$json.skip === true || $json.demo_content !== undefined"),
+  openrouter("OpenRouter: check competitor photos", [1320, 120], "chat/completions"),
+  codeNode("Rank competitor photos", [1540, 0], "keep front-of-pack photos of that product, best match first", `
+const reqs = $('Read product pages, build photo checks').all().map(i => i.json);
 return [{ json: SN.competitorRank(input, reqs, ${READ()}) }];`),
-  respond("Respond", [1100, 0]),
-  respond("Respond with error", [1100, 300], true),
+  respond("Respond", [1760, 0]),
+  respond("Respond with error", [1760, 300], true),
 ], [
-  ["Webhook", "Search product databases"], ["Search product databases", "Nothing to check?"],
+  ["Webhook", "Search product databases"], ["Search product databases", "Enough found already?"],
+  ["Enough found already?", "Read product pages, build photo checks", 0], ["Enough found already?", "OpenRouter: web search for product pages", 1],
+  ["OpenRouter: web search for product pages", "Read product pages, build photo checks"],
+  ["Read product pages, build photo checks", "Nothing to check?"],
   ["Nothing to check?", "Rank competitor photos", 0], ["Nothing to check?", "OpenRouter: check competitor photos", 1], ["OpenRouter: check competitor photos", "Rank competitor photos"],
-  ["Rank competitor photos", "Respond"], ...errorLinks(["Search product databases", "Rank competitor photos"]),
+  ["Rank competitor photos", "Respond"], ...errorLinks(["Search product databases", "Read product pages, build photo checks", "Rank competitor photos"]),
 ]);
 
 // ---------------------------------------------------------------------------

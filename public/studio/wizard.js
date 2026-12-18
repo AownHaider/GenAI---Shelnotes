@@ -139,7 +139,7 @@ export async function wizardView(main, from, draftId) {
       <div id="cf-res-${i}" class="cf-res"></div></div>`;
     return `<div class="label" style="margin-bottom:8px">Packaging design${max > 1 ? 's' : ''} ${W.parent_id && !W.designs.length ? '<span class="note">(upload again: images are not copied between versions)</span>' : ''}</div>
     <div class="designs">${Array.from({ length: max }, (_, i) => { const d = W.designs[i]; if (!d && comp && i > 0) return i <= W.designs.length ? finder(i) : ''; return `<div class="design-slot">${d ? `<img src="${d.image}" alt="Design ${i + 1}"><input type="text" data-dlabel="${i}" maxlength="${MAX.label}" value="${esc(d.label)}">${d.source ? `<a class="note" href="${esc(d.source)}" target="_blank" rel="noopener">Photo source</a>` : ''}<button class="button quiet small" data-drm="${i}">Remove</button>` : `${blob(i, 40)}<button class="button outline small" data-dadd="${i}">Upload ${esc(names[i])}</button><span class="note">PNG, JPEG or WebP, front of the package</span>`}</div>`; }).join('')}</div>
-    ${comp ? '<p class="note" style="margin-top:10px">Consumers are not told which pack is yours. Competitor photos come from Open Food Facts, Open Beauty Facts and Open Products Facts, open databases of product photos; they are used only inside this study.</p>' : ''}
+    ${comp ? '<p class="note" style="margin-top:10px">Consumers are not told which pack is yours. Competitor photos come from open product databases (Open Food Facts, Open Beauty Facts, Open Products Facts) or, when those do not have the product, from its own web pages found by a web search. They are used only inside this study.</p>' : ''}
     <div class="field" style="margin-top:20px"><label for="w-msg">The one message ${comp ? 'your' : 'the'} packaging should land</label><textarea id="w-msg" maxlength="${MAX.message}" placeholder="${esc(ex().message)}">${esc(W.intended_message)}</textarea><small>Withheld from consumers. We measure how close their own takeaway comes to this.</small></div>
     <div class="label">Claims on the packaging, most important first</div>
     <div id="claims" style="margin-top:8px">${W.claims.map((c, i) => `<div class="claim-row"><b>${i + 1}</b><input type="text" data-claim="${i}" maxlength="${MAX.claim}" value="${esc(c)}" placeholder="${esc(ex().claims[i] || 'Another claim')}"><button class="button quiet small" data-cup="${i}" aria-label="Move up">↑</button><button class="button quiet small" data-crm="${i}" aria-label="Remove">✕</button></div>`).join('')}</div>
@@ -326,13 +326,13 @@ export async function wizardView(main, from, draftId) {
     const brand = ($(`#cf-brand-${i}`)?.value || '').trim(), product = ($(`#cf-prod-${i}`)?.value || '').trim();
     const out = $(`#cf-res-${i}`);
     if (brand.length < 2) { out.innerHTML = '<p class="note">Enter the competitor\'s brand name.</p>'; return; }
-    btn.disabled = true; btn.textContent = 'Searching, up to 30 seconds…';
+    btn.disabled = true; btn.textContent = 'Searching, up to a minute…';
     try {
       const r = await api('/api/v2/competitors/search', { brand, product, category: W.category, market: W.market });
       found[i] = { brand, product, list: r.candidates || [] };
       out.innerHTML = found[i].list.length
-        ? `<p class="note">Is one of these their pack? Choose the one that matches what is on the shelf.</p><div class="cf-grid">${found[i].list.map((c, k) => `<button class="cf-pick" data-cuse="${i}" data-k="${k}"><img src="${esc(c.thumb)}" alt="${esc(c.title)}" loading="lazy"><span>${esc(c.title)}</span><span class="note">${esc(c.source)}</span></button>`).join('')}</div>`
-        : '<p class="note">We could not find a clear front-of-pack photo of that product in the open product databases. Check the spelling, try the brand alone, or upload a photo of it.</p>';
+        ? `<p class="note">Is one of these their pack? Choose the one that matches what is on the shelf.</p><div class="cf-grid">${found[i].list.map((c, k) => `<button class="cf-pick" data-cuse="${i}" data-k="${k}"><img src="${esc(c.thumb)}" alt="${esc(c.title)}" loading="lazy" referrerpolicy="no-referrer"><span>${esc(c.title)}</span><span class="note">${esc(c.source)}</span></button>`).join('')}</div>`
+        : '<p class="note">We could not find a clear front-of-pack photo of that product in the open product databases or on the web. Check the spelling, try the brand alone, or upload a photo of it.</p>';
     } catch (e) { out.innerHTML = `<p class="note">${esc(e.message || 'The search did not work just now.')} You can upload a photo of their pack instead.</p>`; }
     btn.disabled = false; btn.textContent = 'Search again';
   }
@@ -341,7 +341,7 @@ export async function wizardView(main, from, draftId) {
     btn.disabled = true;
     try {
       let r = null;
-      for (const url of [c.image, c.thumb]) { try { r = await api('/api/v2/competitors/image', { url }); break; } catch { /* try the smaller photo */ } }
+      for (const [url, sig] of [[c.image, c.sig], [c.thumb, c.thumb_sig]]) { try { r = await api('/api/v2/competitors/image', { url, sig }); break; } catch { /* try the smaller photo */ } }
       if (!r) throw new Error('The photo could not be downloaded. Try another one, or upload it yourself.');
       const img = await new Promise((ok, no) => { const x = new Image(); x.onload = () => ok(x); x.onerror = no; x.src = r.image; });
       let image = '';

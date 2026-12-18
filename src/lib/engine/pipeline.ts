@@ -507,7 +507,7 @@ export function redesignRead(input: RedesignInput, responses: unknown[]) {
 // Competitor packaging: search the open product databases, then check each photo with the vision model
 // ---------------------------------------------------------------------------
 export interface CompetitorFindInput { brand: string; product: string; category: string; country: string; model: string; demo?: boolean }
-export interface CompetitorCandidate { title: string; brand: string; image: string; thumb: string; page: string; source: string; text_score: number }
+export interface CompetitorCandidate { title: string; brand: string; image: string; thumb: string; page: string; source: string; text_score: number; /** found on a web page, not in an open database */ web?: boolean }
 
 // Open Food Facts covers food and drink, Open Beauty Facts personal care, Open Products Facts household goods.
 // All three are open databases of product photos taken by shoppers, with no key needed.
@@ -533,8 +533,8 @@ export function competitorSearches(input: CompetitorFindInput): { url: string; f
     fallback: `https://${host}/api/v2/search?brands_tags=${encodeURIComponent(slug)}&page_size=50&fields=${fields}` }));
 }
 
-/** Ranks what the databases returned by name match (and the study's country), and builds one image check per candidate. */
-export function competitorChecks(input: CompetitorFindInput, responses: unknown[]): (WireRequest & { candidate?: CompetitorCandidate; skip?: boolean })[] {
+/** What the databases returned, ranked by name match (and the study's country). */
+export function competitorDbCandidates(input: CompetitorFindInput, responses: unknown[]): CompetitorCandidate[] {
   const { brand, product, country } = cleanFind(input);
   const searches = competitorSearches(input);
   const bw = words(brand), pw = words(product).filter(w => !bw.includes(w));
@@ -555,7 +555,64 @@ export function competitorChecks(input: CompetitorFindInput, responses: unknown[
         source: searches[k]?.source ?? "Open Food Facts", text_score: Math.round((brandHit + prodHit * 1.5 + local) * 100) / 100 });
     }
   });
-  const top = found.sort((a, b) => b.text_score - a.text_score).slice(0, 6);
+  return found.sort((a, b) => b.text_score - a.text_score);
+}
+
+/** How well a name or address matches the brand (required) and the product. */
+function matchScore(brand: string, product: string, text: string) {
+  const bw = words(brand), pw = words(product).filter(w => !bw.includes(w)), t = words(text);
+  const brandHit = bw.length ? bw.filter(w => t.includes(w)).length / bw.length : 0;
+  const prodHit = pw.length ? pw.filter(w => t.some(x => x === w || (w.length > 3 && x.startsWith(w.slice(0, 4))))).length / pw.length : 1;
+  return { brandHit, score: Math.round((brandHit + prodHit * 1.5) * 100) / 100 };
+}
+
+/**
+ * Web search fallback, for brands the open databases do not have: one model call with OpenRouter's web search,
+ * asking for product pages (the brand's own site or retailers). Pages are then read for their product photo.
+ */
+export function competitorWebRequest(input: CompetitorFindInput): WireRequest {
+  const { brand, product } = cleanFind(input);
+  return { index: 0, body: {
+    model: input.model, plugins: [{ id: "web", max_results: 6 }], max_tokens: 3000,
+    messages: [{ role: "user", content: `Find web pages that show the front of the package of: ${brand}${product ? ` ${product}` : ""}${input.country ? ` (as sold in ${input.country}, or anywhere)` : ""}. List up to 6 URLs of product pages, from the brand's own site or retailers, one per line, nothing else.` }],
+  } };
+}
+
+/** The product page addresses from the web search answer (cited sources first, then any in the text). */
+export function competitorWebPages(res: unknown): string[] {
+  const b = ((res as { body?: unknown })?.body ?? res) as { choices?: { message?: { content?: string | null; annotations?: { url_citation?: { url?: string } }[] } }[] };
+  const m = b?.choices?.[0]?.message;
+  const urls = [...(m?.annotations ?? []).map(a => a?.url_citation?.url ?? ""), ...(String(m?.content ?? "").match(/https:\/\/[^\s<>"')\]]+/g) ?? [])];
+  const out: string[] = [];
+  for (const u of urls) {
+    try { const x = new URL(u.replace(/[.,;]+$/, "")); if (x.protocol === "https:" && !/(^|\.)(amazon|ebay|aliexpress)\./i.test(x.hostname)) { x.hash = ""; if (!out.includes(x.href)) out.push(x.href); } } catch { /* not an address */ }
+  }
+  return out.slice(0, 6);
+}
+
+/** Reads one product page for its main photo (the page's preview image or its product data) and title. */
+export function competitorFromPage(input: CompetitorFindInput, url: string, html: string): CompetitorCandidate | null {
+  const { brand, product } = cleanFind(input);
+  if (typeof html !== "string" || !html) return null;
+  const head = html.slice(0, 400_000);
+  const meta = (k: string) => head.match(new RegExp(`<meta[^>]+(?:property|name)=["']${k}["'][^>]*content=["']([^"']+)["']`, "i"))?.[1]
+    ?? head.match(new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["']${k}["']`, "i"))?.[1];
+  let img = meta("og:image") ?? meta("og:image:url") ?? meta("twitter:image") ?? head.match(/"image"\s*:\s*\[?\s*"(https?:[^"]+)"/)?.[1];
+  if (!img) return null;
+  try { img = new URL(img.replace(/&amp;/g, "&"), url).href; } catch { return null; }
+  if (!img.startsWith("https://") || /\.(svg|gif)(\?|$)/i.test(img) || /logo|icon|sprite|favicon/i.test(img)) return null;
+  const title = plainText((meta("og:title") ?? head.match(/<title[^>]*>([^<]{1,200})/i)?.[1] ?? "").replace(/&amp;/g, "&").replace(/&#39;|&#039;/g, "'"), 100);
+  const m = matchScore(brand, product, `${title} ${url}`);
+  if (m.brandHit < 0.5) return null;
+  const host = new URL(url).hostname.replace(/^www\./, "");
+  return { title: title || `${brand} ${product}`.trim(), brand, image: img, thumb: img, page: url, source: host, text_score: m.score - 0.2, web: true };
+}
+
+/** One photo check per candidate (at most six, database photos first when they match as well). */
+export function competitorChecks(input: CompetitorFindInput, candidates: CompetitorCandidate[]): (WireRequest & { candidate?: CompetitorCandidate; skip?: boolean })[] {
+  const { brand, product } = cleanFind(input);
+  const seen = new Set<string>();
+  const top = (Array.isArray(candidates) ? candidates : []).filter(c => c && !seen.has(c.image) && seen.add(c.image)).sort((a, b) => b.text_score - a.text_score).slice(0, 6);
   if (!top.length) return [{ index: 0, body: {}, skip: true }];
   const str = { type: "string" };
   return top.map((c, i) => ({ ...toWire(i, {
@@ -579,7 +636,7 @@ export function competitorRank(input: CompetitorFindInput, reqs: { candidate?: C
   const usage = emptyUsage();
   if (!reqs.length || reqs[0]?.skip) return { candidates: [] as (CompetitorCandidate & { checked: boolean; what: string | null })[], usage };
   const res = decode<{ what_it_shows: string; front_of_pack: boolean; same_product: boolean }>(results, reqs.length, usage);
-  const out = reqs.map((q, i) => ({ q, r: res[i] })).filter(x => x.q.candidate && (!x.r.ok || (x.r.value.front_of_pack && x.r.value.same_product)))
+  const out = reqs.map((q, i) => ({ q, r: res[i] })).filter(x => x.q.candidate && (x.r.ok ? x.r.value.front_of_pack && x.r.value.same_product : !x.q.candidate.web))
     .map(x => ({ ...x.q.candidate!, checked: x.r.ok, what: x.r.ok ? plainText(String(x.r.value.what_it_shows ?? ""), 80) : null }))
     .sort((a, b) => Number(b.checked) - Number(a.checked) || b.text_score - a.text_score).slice(0, 3);
   return { candidates: out, usage };

@@ -4,7 +4,7 @@
 // pipeline functions run here, with the same model calls.
 import {
   StepError, analyseStudy, askCollect, askFinish, askRequests, askSelect, askSummaryRequest, checkAnalysis, checkFieldwork,
-  compareHumans, decode, designCheckRead, designCheckRequests, redesignRead, redesignRequests, competitorSearches, competitorChecks, competitorRank, fieldworkAssemble, fieldworkStage1, fieldworkStage2, readChatResponse, scoreBatch, scoreShopper,
+  compareHumans, decode, designCheckRead, designCheckRequests, redesignRead, redesignRequests, competitorSearches, competitorDbCandidates, competitorWebRequest, competitorWebPages, competitorFromPage, competitorChecks, competitorRank, fieldworkAssemble, fieldworkStage1, fieldworkStage2, readChatResponse, scoreBatch, scoreShopper,
   type AnalysisInput, type AskInput, type DesignCheckInput, type CompactScored, type FieldworkInput, type HumanRec, type ShopperInput, type RedesignInput, type CompetitorFindInput, type WireRequest, type WireResult,
 } from "./pipeline";
 import type { AgentResponse, AidedAnswer, UnaidedAnswer } from "./protocol";
@@ -201,7 +201,16 @@ export async function runFindCompetitor(input: Omit<CompetitorFindInput, "model"
       }
       found.push(body ?? {});
     }
-    const reqs = competitorChecks(full, found);
+    let cands = competitorDbCandidates(full, found);
+    // Too little in the open databases: search the web for product pages and read their photos.
+    if (cands.length < 3) {
+      const web = await execWire([competitorWebRequest(full)]);
+      const raw = web[0]?.ok ? { choices: [{ message: { content: web[0].content } }] } : null;
+      const pages = raw ? competitorWebPages(raw) : [];
+      const got = await Promise.all(pages.map(u => fetch(u, { headers: { "User-Agent": "Mozilla/5.0 (compatible; ShelfNotes-research/1.0)" }, signal: AbortSignal.timeout(10_000) }).then(r => r.text()).catch(() => "")));
+      cands = cands.concat(pages.map((u, i) => competitorFromPage(full, u, got[i])).filter((c): c is NonNullable<typeof c> => !!c));
+    }
+    const reqs = competitorChecks(full, cands);
     if (reqs[0]?.skip) return competitorRank(full, reqs, []);
     return competitorRank(full, reqs, await execWire(reqs));
   });
