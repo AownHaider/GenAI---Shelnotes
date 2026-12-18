@@ -212,3 +212,5 @@ input[type=range]{width:100%}
 .hrow .track{height:10px;background:#ecebe6;border-radius:0 4px 4px 0;overflow:hidden;display:flex}.hrow .track i{display:block;height:100%}
 .hrow .v{text-align:right;color:var(--muted)}
 @media (max-width:700px){.tick-list{grid-template-columns:1fr}.cmp-row{grid-template-columns:1fr}.hrow{grid-template-columns:100px 1fr 60px}}
+.field label.check-row,.check-row{display:flex;align-items:center;gap:8px;margin:8px 0 4px;font-size:13px;font-weight:400;color:var(--ink);cursor:pointer}
+.check-row input[type=checkbox]{width:16px;height:16px;min-height:0;flex:none;margin:0;padding:0}

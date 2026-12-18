@@ -82,7 +82,7 @@ export async function wizardView(main, from, draftId) {
     return `<div class="field"><label for="w-title">Study name</label><input id="w-title" type="text" value="${esc(W.title)}" placeholder="e.g. ${esc(ex().title)}"></div>
     <div class="grid2"><div class="field"><label for="w-product">Product name</label><input id="w-product" type="text" value="${esc(W.product_name)}" placeholder="${esc(ex().product)}"></div>
     <div class="field"><label for="w-price">Shelf price (${esc(cur())})</label><input id="w-price" type="number" min="0" step="any" value="${esc(W.price)}" ${W.price_shown ? '' : 'disabled placeholder="Not shown"'}>
-      <label class="note" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="w-noprice" ${W.price_shown ? '' : 'checked'}> Judge the packaging without a price</label>
+      <label class="check-row" for="w-noprice"><input type="checkbox" id="w-noprice" ${W.price_shown ? '' : 'checked'}><span>Judge the packaging without a price</span></label>
       <small>${W.price_shown ? 'Consumers are told this price, as on a shelf label. Value for money and purchase intent are judged at it.' : 'Consumers are not told a price. They judge whether it looks like good value, and purchase intent tends to come out higher than with a price.'}</small></div></div>
     <div class="label" style="margin:8px 0">Category</div>
     <div class="choice-grid">${meta.categories.map(c => `<button class="choice" data-cat="${c.id}" aria-pressed="${W.category === c.id}"><b>${esc(c.label)}</b>${esc(c.examples)}<span class="note">Typical involvement: ${c.involvement < 0.35 ? 'low' : c.involvement < 0.5 ? 'medium' : 'higher'}</span></button>`).join('')}</div>
