@@ -343,6 +343,42 @@ return [{ json: SN.redesignRead(input, $input.all().map(i => i.json)) }];`),
 ]);
 
 // ---------------------------------------------------------------------------
+// 9. Find competitor packaging: open product databases, then a vision check of each photo
+// ---------------------------------------------------------------------------
+const competitors = workflow("G09 Find competitor packaging", [
+  webhook("shelfnotes-v2-competitors"),
+  codeNode("Search product databases", [220, 0], "search the open product databases (three tries each, then a brand search), rank by name, build one photo check per candidate", `
+const found = [];
+const pause = ms => new Promise(ok => (typeof setTimeout === 'function' ? setTimeout(ok, ms) : ok()));
+for (const s of SN.competitorSearches(input)) {
+  let body = null;
+  for (const url of [s.url, s.fallback]) {
+    for (let a = 0; a < 3 && !body; a++) {
+      try {
+        const r = await this.helpers.httpRequest({ url, headers: { 'User-Agent': 'ShelfNotes-research/1.0 (DISC 472 student project)' }, json: true, timeout: 20000 });
+        if (r && Array.isArray(r.products)) body = r;
+      } catch (e) { /* busy: try again */ }
+      if (!body) await pause(1500 * (a + 1));
+    }
+    if (body) break;
+  }
+  found.push(body || {});
+}
+return SN.competitorChecks(input, found).map(r => ({ json: r }));`),
+  ifNode("Nothing to check?", [440, 0], "$json.skip === true || $json.demo_content !== undefined"),
+  openrouter("OpenRouter: check competitor photos", [660, 120], "chat/completions"),
+  codeNode("Rank competitor photos", [880, 0], "keep front-of-pack photos of that product, best match first", `
+const reqs = $('Search product databases').all().map(i => i.json);
+return [{ json: SN.competitorRank(input, reqs, ${READ()}) }];`),
+  respond("Respond", [1100, 0]),
+  respond("Respond with error", [1100, 300], true),
+], [
+  ["Webhook", "Search product databases"], ["Search product databases", "Nothing to check?"],
+  ["Nothing to check?", "Rank competitor photos", 0], ["Nothing to check?", "OpenRouter: check competitor photos", 1], ["OpenRouter: check competitor photos", "Rank competitor photos"],
+  ["Rank competitor photos", "Respond"], ...errorLinks(["Search product databases", "Rank competitor photos"]),
+]);
+
+// ---------------------------------------------------------------------------
 // 7. Daily health check (scheduled): yesterday's runs, failures and cost, written up for the owner.
 // Only n8n's own nodes: a schedule (and a protected webhook to run it on demand), HTTP calls to the
 // site and to the model. The site endpoints check the same secret header the site sends to n8n.
@@ -377,7 +413,7 @@ const health = workflow("G09 Daily health check", [
 
 const outDir = testDir ?? path.join(root, "n8n");
 fs.mkdirSync(outDir, { recursive: true });
-for (const [file, wf] of [["fieldwork", fieldwork], ["analyse", analyse], ["ask", ask], ["shopper", shopper], ["compare", compare], ["check", check], ["redesign", redesign], ["health", health]]) {
+for (const [file, wf] of [["fieldwork", fieldwork], ["analyse", analyse], ["ask", ask], ["shopper", shopper], ["compare", compare], ["check", check], ["redesign", redesign], ["competitors", competitors], ["health", health]]) {
   const p = path.join(outDir, `shelfnotes-v2-${file}.json`);
   fs.writeFileSync(p, JSON.stringify(wf, null, 1) + "\n");
   console.log(p, Math.round(fs.statSync(p).size / 1024) + " KB", wf.nodes.length + " nodes");

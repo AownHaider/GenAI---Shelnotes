@@ -219,3 +219,11 @@ input[type=range]{width:100%}
 @media (max-width:700px){.tick-list{grid-template-columns:1fr}.cmp-row{grid-template-columns:1fr}.hrow{grid-template-columns:100px 1fr 60px}}
 .field label.check-row,.check-row{display:flex;align-items:center;gap:8px;margin:8px 0 4px;font-size:13px;font-weight:400;color:var(--ink);cursor:pointer}
 .check-row input[type=checkbox]{width:16px;height:16px;min-height:0;flex:none;margin:0;padding:0}
+.comp-find{gap:8px}
+.comp-find input{width:100%}
+.cf-res:empty{display:none}
+.cf-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin-top:6px}
+.cf-pick{display:grid;gap:4px;justify-items:center;padding:8px;border:1px solid #e4e4df;border-radius:10px;background:#fff;cursor:pointer;font:inherit;font-size:12px;text-align:center}
+.cf-pick:hover{border-color:var(--ink)}
+.cf-pick img{max-width:100%;height:80px;object-fit:contain}
+.rd-confirm{padding:14px 16px}

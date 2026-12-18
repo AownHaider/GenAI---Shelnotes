@@ -94,7 +94,7 @@ export async function ownerOverview(ownerEmails: string[]) {
 export async function dailyStats() {
   const since = new Date(Date.now() - 864e5).toISOString();
   const runs = await runsSince(since);
-  const kinds = ["fieldwork", "analyse", "ask", "shopper", "compare", "check", "redesign"] as const;
+  const kinds = ["fieldwork", "analyse", "ask", "shopper", "compare", "check", "redesign", "competitors"] as const;
   const studies = await (await store()).list<StudyRow>(COL, undefined, 5000, ["created_at", "status", "owner_uid"]);
   return {
     since, until: new Date().toISOString(),

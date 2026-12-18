@@ -3,7 +3,7 @@
 // who is not the owner, so this page only renders what that API returns.
 import { state, esc, $, api } from './core.js';
 
-const KIND = { fieldwork: 'Interviews', analyse: 'Analysis', ask: 'Follow-up question', shopper: 'Real shopper scored', compare: 'Real-shopper comparison', check: 'Packaging check', redesign: 'Suggested redesign' };
+const KIND = { fieldwork: 'Interviews', analyse: 'Analysis', ask: 'Follow-up question', shopper: 'Real shopper scored', compare: 'Real-shopper comparison', check: 'Packaging check', redesign: 'Suggested redesign', competitors: 'Competitor search' };
 const when = t => (t ? new Date(t).toLocaleString() : 'n/a');
 const day = t => (t ? new Date(t).toLocaleDateString() : 'n/a');
 const rs = v => 'Rs ' + (v < 10 ? v.toFixed(2) : Math.round(v).toLocaleString());

@@ -73,17 +73,6 @@ export async function wizardView(main, from, draftId) {
       market: c.market, objective: prev.study.objective, intended_message: c.intended_message, claims: c.claims.map(x => x.text), competitors: (c.competitors || []).join(', '),
       audience: prev.study.audience, n_per_design: prev.study.n_per_design, parent_id: from, step: 3 };
     history.replaceState(null, '', '#/new');
-    // "Test this redesign" on the results page: current design against the suggested one, same consumers.
-    try {
-      const rd = JSON.parse(sessionStorage.getItem('sn-redesign') || 'null');
-      if (rd?.from === from) {
-        sessionStorage.removeItem('sn-redesign');
-        const prep = async (label, url) => { const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
-          return { label, image: toDataUrl(img, 1024, 0.8), glance_image: toDataUrl(img, 220, 0.7, 1.2) }; };
-        W.designs = [...(rd.current ? [await prep('Current design', rd.current.image)] : []), await prep('Suggested redesign', rd.suggested)];
-        if (W.designs.length > 1) W.objective = 'pick_winner';
-      }
-    } catch { /* fall back to uploading */ }
   }
   const markets = {};
   const loadMarket = async code => (markets[code] ??= await (await fetch('/api/v2/markets/' + code)).json());
@@ -132,17 +121,26 @@ export async function wizardView(main, from, draftId) {
 
   function stepObjective(meta) {
     const help = { communication: 'Upload one design. See whether it gets your message across, which claims are noticed, understood and believed, and how each segment reacts.',
-      pick_winner: 'Upload two or three designs, for example your current packaging and a new one. Each consumer sees one design in full, then picks their favourite from all of them.' };
-    return `<div class="choice-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">${meta.objectives.map(o => `<button class="choice" data-obj="${o.id}" aria-pressed="${W.objective === o.id}"><b>${esc(o.label)}</b>${esc(help[o.id] || '')}</button>`).join('')}</div>
-    <p class="note" style="margin-top:12px">Both run the same full test: message, claims, segments, need-states and the design analysis. Comparing designs adds a head-to-head result.</p>`;
+      pick_winner: 'Upload two or three designs, for example your current packaging and a new one. Each consumer sees one design in full, then picks their favourite from all of them.',
+      competitor: 'Upload your design and name your main competitor. We find their packaging in open product databases and you confirm the photo. Each consumer sees one pack in full, then picks between yours and theirs.' };
+    return `<div class="choice-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${meta.objectives.map(o => `<button class="choice" data-obj="${o.id}" aria-pressed="${W.objective === o.id}"><b>${esc(o.label)}</b>${esc(help[o.id] || '')}</button>`).join('')}</div>
+    <p class="note" style="margin-top:12px">All three run the same full test: message, claims, segments, need-states and the design analysis. Comparing adds a head-to-head result.</p>`;
   }
 
   function stepDesigns() {
-    const max = W.objective === 'pick_winner' ? 3 : 1;
-    const names = ['Design A', 'Design B', 'Design C'];
+    const comp = W.objective === 'competitor';
+    const max = W.objective === 'pick_winner' || comp ? 3 : 1;
+    const names = comp ? ['Your packaging', 'Competitor', 'Second competitor'] : ['Design A', 'Design B', 'Design C'];
+    // Competitor slots: find the pack in the open product databases, or upload it.
+    const finder = i => `<div class="design-slot comp-find">${blob(i, 32)}<b>${esc(names[i])}${i === 2 ? ' <span class="note">(optional)</span>' : ''}</b>
+      <input type="text" id="cf-brand-${i}" maxlength="60" placeholder="Brand, e.g. Nestle" value="${esc(i === 1 ? (W.competitors.split(',')[0] || '').trim() : '')}">
+      <input type="text" id="cf-prod-${i}" maxlength="80" placeholder="Product, e.g. Fitness protein bar">
+      <span class="row" style="gap:8px;justify-content:center"><button class="button dark small" data-cfind="${i}">Find their packaging</button><button class="button quiet small" data-dadd="${i}">Upload it</button></span>
+      <div id="cf-res-${i}" class="cf-res"></div></div>`;
     return `<div class="label" style="margin-bottom:8px">Packaging design${max > 1 ? 's' : ''} ${W.parent_id && !W.designs.length ? '<span class="note">(upload again: images are not copied between versions)</span>' : ''}</div>
-    <div class="designs">${Array.from({ length: max }, (_, i) => { const d = W.designs[i]; return `<div class="design-slot">${d ? `<img src="${d.image}" alt="Design ${i + 1}"><input type="text" data-dlabel="${i}" maxlength="${MAX.label}" value="${esc(d.label)}"><button class="button quiet small" data-drm="${i}">Remove</button>` : `${blob(i, 40)}<button class="button outline small" data-dadd="${i}">Upload ${esc(names[i])}</button><span class="note">PNG, JPEG or WebP, front of the package</span>`}</div>`; }).join('')}</div>
-    <div class="field" style="margin-top:20px"><label for="w-msg">The one message the packaging should land</label><textarea id="w-msg" maxlength="${MAX.message}" placeholder="${esc(ex().message)}">${esc(W.intended_message)}</textarea><small>Withheld from consumers. We measure how close their own takeaway comes to this.</small></div>
+    <div class="designs">${Array.from({ length: max }, (_, i) => { const d = W.designs[i]; if (!d && comp && i > 0) return i <= W.designs.length ? finder(i) : ''; return `<div class="design-slot">${d ? `<img src="${d.image}" alt="Design ${i + 1}"><input type="text" data-dlabel="${i}" maxlength="${MAX.label}" value="${esc(d.label)}">${d.source ? `<a class="note" href="${esc(d.source)}" target="_blank" rel="noopener">Photo source</a>` : ''}<button class="button quiet small" data-drm="${i}">Remove</button>` : `${blob(i, 40)}<button class="button outline small" data-dadd="${i}">Upload ${esc(names[i])}</button><span class="note">PNG, JPEG or WebP, front of the package</span>`}</div>`; }).join('')}</div>
+    ${comp ? '<p class="note" style="margin-top:10px">Consumers are not told which pack is yours. Competitor photos come from Open Food Facts, Open Beauty Facts and Open Products Facts, open databases of product photos; they are used only inside this study.</p>' : ''}
+    <div class="field" style="margin-top:20px"><label for="w-msg">The one message ${comp ? 'your' : 'the'} packaging should land</label><textarea id="w-msg" maxlength="${MAX.message}" placeholder="${esc(ex().message)}">${esc(W.intended_message)}</textarea><small>Withheld from consumers. We measure how close their own takeaway comes to this.</small></div>
     <div class="label">Claims on the packaging, most important first</div>
     <div id="claims" style="margin-top:8px">${W.claims.map((c, i) => `<div class="claim-row"><b>${i + 1}</b><input type="text" data-claim="${i}" maxlength="${MAX.claim}" value="${esc(c)}" placeholder="${esc(ex().claims[i] || 'Another claim')}"><button class="button quiet small" data-cup="${i}" aria-label="Move up">↑</button><button class="button quiet small" data-crm="${i}" aria-label="Remove">✕</button></div>`).join('')}</div>
     ${W.claims.length < 6 ? '<button class="button outline small" data-cadd>Add claim</button>' : ''}
@@ -227,8 +225,9 @@ export async function wizardView(main, from, draftId) {
       if (W.price_shown) { const pe = priceError(W.price, mkt()); if (pe) e.push(pe); }
     }
     if (W.step === 3) {
-      const need = W.objective === 'pick_winner' ? 2 : 1;
-      if (W.designs.length < need) e.push(need > 1 ? 'Upload at least two designs to compare.' : 'Upload your design.');
+      const need = W.objective === 'pick_winner' || W.objective === 'competitor' ? 2 : 1;
+      if (W.objective === 'competitor' && (W.designs[0]?.competitor || !W.designs.some(x => x.competitor))) e.push('Add your packaging first, then at least one competitor\'s packaging.');
+      else if (W.designs.length < need) e.push(need > 1 ? 'Upload at least two designs to compare.' : 'Upload your design.');
       if (!W.intended_message?.trim()) e.push('Write the intended message.');
       const claims = W.claims.map(c => c.trim()).filter(Boolean);
       if (!claims.length) e.push('Add at least one claim.');
@@ -254,6 +253,8 @@ export async function wizardView(main, from, draftId) {
       t.setAttribute('aria-pressed', String(W.audience[key].includes(val))); save(); return refreshAudience();
     }
     if (d.dadd !== undefined) return pickImage(Number(d.dadd));
+    if (d.cfind !== undefined) return findCompetitor(Number(d.cfind), t);
+    if (d.cuse !== undefined) return useCompetitor(Number(d.cuse), Number(d.k), t);
     if (d.drm !== undefined) { collect(); W.designs.splice(Number(d.drm), 1); return draw(); }
     if (d.cadd !== undefined) { collect(); W.claims.push(''); return draw(); }
     if (d.crm !== undefined) { collect(); W.claims.splice(Number(d.crm), 1); if (!W.claims.length) W.claims.push(''); return draw(); }
@@ -278,7 +279,7 @@ export async function wizardView(main, from, draftId) {
         const st = await api('/api/v2/studies', {
           title: W.title.trim() || W.product_name, objective: W.objective, market: W.market, product_name: W.product_name, category: W.category, price: W.price_shown ? parsePrice(W.price, cur()) : null, price_shown: W.price_shown, channel: W.channels[0], channels: W.channels,
           intended_message: W.intended_message, claims: W.claims.map(c => c.trim()).filter(Boolean), competitors: W.competitors.split(',').map(s => s.trim()).filter(Boolean),
-          designs: W.designs.map(x => ({ label: x.label, image: x.image, glance_image: x.glance_image })), audience: W.audience, audience_label: audienceLabel(m),
+          designs: W.designs.map(x => ({ label: x.label, image: x.image, glance_image: x.glance_image, competitor: !!x.competitor, source: x.source })), audience: W.audience, audience_label: audienceLabel(m),
           n_per_design: W.n_per_design, parent_id: W.parent_id || undefined,
         });
         if (W.draft_id) removeDraft(W.draft_id);
@@ -319,6 +320,39 @@ export async function wizardView(main, from, draftId) {
     $('#wiz-err').innerHTML = 'We couldn\'t check your images just now. The AI service is busy.<span class="row" style="margin-top:10px;gap:10px"><button class="button outline small" data-w="recheck" style="color:var(--ink)">Check again</button><button class="button quiet small" data-w="skipcheck" style="color:var(--ink)">Continue without checking</button></span>';
   }
 
+  // Competitor packaging: search (n8n workflow "G09 Find competitor packaging"), then the customer confirms a photo.
+  const found = {};
+  async function findCompetitor(i, btn) {
+    const brand = ($(`#cf-brand-${i}`)?.value || '').trim(), product = ($(`#cf-prod-${i}`)?.value || '').trim();
+    const out = $(`#cf-res-${i}`);
+    if (brand.length < 2) { out.innerHTML = '<p class="note">Enter the competitor\'s brand name.</p>'; return; }
+    btn.disabled = true; btn.textContent = 'Searching, up to 30 seconds…';
+    try {
+      const r = await api('/api/v2/competitors/search', { brand, product, category: W.category, market: W.market });
+      found[i] = { brand, product, list: r.candidates || [] };
+      out.innerHTML = found[i].list.length
+        ? `<p class="note">Is one of these their pack? Choose the one that matches what is on the shelf.</p><div class="cf-grid">${found[i].list.map((c, k) => `<button class="cf-pick" data-cuse="${i}" data-k="${k}"><img src="${esc(c.thumb)}" alt="${esc(c.title)}" loading="lazy"><span>${esc(c.title)}</span><span class="note">${esc(c.source)}</span></button>`).join('')}</div>`
+        : '<p class="note">We could not find a clear front-of-pack photo of that product in the open product databases. Check the spelling, try the brand alone, or upload a photo of it.</p>';
+    } catch (e) { out.innerHTML = `<p class="note">${esc(e.message || 'The search did not work just now.')} You can upload a photo of their pack instead.</p>`; }
+    btn.disabled = false; btn.textContent = 'Search again';
+  }
+  async function useCompetitor(i, k, btn) {
+    const f = found[i], c = f?.list?.[k]; if (!c) return;
+    btn.disabled = true;
+    try {
+      let r = null;
+      for (const url of [c.image, c.thumb]) { try { r = await api('/api/v2/competitors/image', { url }); break; } catch { /* try the smaller photo */ } }
+      if (!r) throw new Error('The photo could not be downloaded. Try another one, or upload it yourself.');
+      const img = await new Promise((ok, no) => { const x = new Image(); x.onload = () => ok(x); x.onerror = no; x.src = r.image; });
+      let image = '';
+      for (const [side, q] of [[1024, 0.82], [900, 0.7], [768, 0.6]]) { image = toDataUrl(img, side, q); if (image.length <= MAX_IMAGE) break; }
+      collect();
+      W.designs[i] = { label: `${f.brand} ${f.product}`.trim().slice(0, 60), image, glance_image: toDataUrl(img, 220, 0.7, 1.2), competitor: true, source: c.page };
+      W.designs = W.designs.filter(Boolean);
+      draw();
+    } catch (e) { btn.disabled = false; toast(e.message || 'That photo could not be used.'); }
+  }
+
   function pickImage(i) {
     const inp = document.createElement('input');
     inp.type = 'file'; inp.accept = 'image/png,image/jpeg,image/webp';
@@ -335,8 +369,10 @@ export async function wizardView(main, from, draftId) {
         let image = '';
         for (const [side, q] of [[1024, 0.82], [1024, 0.7], [900, 0.62], [768, 0.55]]) { image = toDataUrl(img, side, q); if (image.length <= MAX_IMAGE) break; }
         if (image.length > MAX_IMAGE) return toast('That image could not be made small enough. Try a simpler or smaller copy.');
-        const names = ['Design A', 'Design B', 'Design C'];
-        W.designs[i] = { label: W.designs[i]?.label || names[i], image, glance_image: toDataUrl(img, 220, 0.7, 1.2) };
+        const comp = W.objective === 'competitor' && i > 0;
+        const names = W.objective === 'competitor' ? ['Your packaging', 'Competitor', 'Second competitor'] : ['Design A', 'Design B', 'Design C'];
+        const brand = comp ? ($(`#cf-brand-${i}`)?.value || '').trim() : '';
+        W.designs[i] = { label: W.designs[i]?.label || (brand ? `${brand} ${($(`#cf-prod-${i}`)?.value || '').trim()}`.trim().slice(0, 60) : names[i]), image, glance_image: toDataUrl(img, 220, 0.7, 1.2), ...(comp ? { competitor: true } : {}) };
         W.designs = W.designs.filter(Boolean);
         draw();
       } catch { toast('That image could not be read.'); }

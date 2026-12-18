@@ -4,8 +4,8 @@
 // pipeline functions run here, with the same model calls.
 import {
   StepError, analyseStudy, askCollect, askFinish, askRequests, askSelect, askSummaryRequest, checkAnalysis, checkFieldwork,
-  compareHumans, decode, designCheckRead, designCheckRequests, redesignRead, redesignRequests, fieldworkAssemble, fieldworkStage1, fieldworkStage2, readChatResponse, scoreBatch, scoreShopper,
-  type AnalysisInput, type AskInput, type DesignCheckInput, type CompactScored, type FieldworkInput, type HumanRec, type ShopperInput, type RedesignInput, type WireRequest, type WireResult,
+  compareHumans, decode, designCheckRead, designCheckRequests, redesignRead, redesignRequests, competitorSearches, competitorChecks, competitorRank, fieldworkAssemble, fieldworkStage1, fieldworkStage2, readChatResponse, scoreBatch, scoreShopper,
+  type AnalysisInput, type AskInput, type DesignCheckInput, type CompactScored, type FieldworkInput, type HumanRec, type ShopperInput, type RedesignInput, type CompetitorFindInput, type WireRequest, type WireResult,
 } from "./pipeline";
 import type { AgentResponse, AidedAnswer, UnaidedAnswer } from "./protocol";
 import type { ScoredResponse } from "./analysis";
@@ -13,11 +13,11 @@ import type { MarketPack } from "./markets";
 import { emptyUsage, llmConfig, llmMode, type Usage } from "./llm";
 import { recorded, type RunCtx } from "./runlog";
 
-export type Step = "fieldwork" | "analyse" | "ask" | "shopper" | "compare" | "check" | "redesign";
+export type Step = "fieldwork" | "analyse" | "ask" | "shopper" | "compare" | "check" | "redesign" | "competitors";
 export const STEP_PATH: Record<Step, string> = {
   fieldwork: "shelfnotes-v2-fieldwork", analyse: "shelfnotes-v2-analyse", ask: "shelfnotes-v2-ask",
   shopper: "shelfnotes-v2-shopper", compare: "shelfnotes-v2-compare", check: "shelfnotes-v2-check",
-  redesign: "shelfnotes-v2-redesign",
+  redesign: "shelfnotes-v2-redesign", competitors: "shelfnotes-v2-competitors",
 };
 
 export function n8nBase() {
@@ -32,7 +32,7 @@ export const backendName = () => (n8nBase() ? "n8n" : "local");
 const STEP_NAME: Record<Step, string> = {
   fieldwork: "The interview service", analyse: "The analysis service", ask: "The follow-up question service",
   shopper: "The scoring service for real shoppers", compare: "The real-shopper comparison", check: "The packaging check",
-  redesign: "The redesign service",
+  redesign: "The redesign service", competitors: "The competitor search",
 };
 const TRY_AGAIN = "Nothing you entered was lost. Please try again in a minute.";
 
@@ -179,5 +179,30 @@ export async function runRedesign(input: Omit<RedesignInput, "demo">, ctx?: RunC
       headers: { Authorization: `Bearer ${cfg.key}`, "Content-Type": "application/json", "X-Title": "ShelfNotes" }, body: JSON.stringify(req.body),
     }).catch(() => null);
     return redesignRead(full, [{ statusCode: res?.status ?? 599, body: res ? await res.json().catch(() => null) : { error: { message: "no response" } } }]);
+  });
+}
+
+export type CompetitorOut = ReturnType<typeof competitorRank>;
+/** Finds a competitor's packaging (n8n workflow "G09 Find competitor packaging"). */
+export async function runFindCompetitor(input: Omit<CompetitorFindInput, "model" | "demo">, ctx?: RunCtx): Promise<CompetitorOut> {
+  return recorded("competitors", ctx, backendName(), async () => {
+    const full: CompetitorFindInput = { ...input, model: llmConfig().model, demo: llmMode() === "mock" };
+    if (n8nBase()) return viaN8n<CompetitorOut>("competitors", full, 120_000);
+    needModel();
+    const found = [];
+    for (const s of competitorSearches(full)) {
+      let body: unknown = null;
+      for (const url of [s.url, s.fallback]) {
+        for (let a = 0; a < 3 && !body; a++) {
+          const r = await fetch(url, { headers: { "User-Agent": "ShelfNotes-research/1.0 (DISC 472 student project)" }, signal: AbortSignal.timeout(20_000) }).then(x => x.json()).catch(() => null) as { products?: unknown[] } | null;
+          if (r && Array.isArray(r.products)) body = r; else await new Promise(ok => setTimeout(ok, 1500 * (a + 1)));
+        }
+        if (body) break;
+      }
+      found.push(body ?? {});
+    }
+    const reqs = competitorChecks(full, found);
+    if (reqs[0]?.skip) return competitorRank(full, reqs, []);
+    return competitorRank(full, reqs, await execWire(reqs));
   });
 }

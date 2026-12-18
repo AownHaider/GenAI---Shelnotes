@@ -10,7 +10,7 @@ import { CHANNELS, groundingText, type Channel, type Depth } from "./persona";
 import type { ChatRequest } from "./llm-pure";
 import { Rng, hashSeed } from "./rng";
 
-export interface StudyDesign { id: string; label: string; image: string; glance_image?: string }
+export interface StudyDesign { id: string; label: string; image: string; glance_image?: string; /** a competitor's pack, found or uploaded for a competitor study */ competitor?: boolean }
 export interface Claim { id: string; text: string }
 export interface StudyConfig {
   market: MarketCode;
@@ -156,13 +156,14 @@ export function stage2Request(x: Assignment, cfg: StudyConfig, unaided: UnaidedA
     system: systemPrompt(agent, cfg),
     user: [
       `Earlier you ${depth.mode === "glance" ? "glanced at" : "looked at"} this pack (shown again in the first image, as you saw it). You said its main message was: "${unaided.main_message}".`,
-      "The brand says the pack communicates these claims:",
+      // A competitor's pack is judged on the same claims: does their pack get these points across?
+      design.competitor ? "Here are some claims that products like this make. They may or may not be on this pack:" : "The brand says the pack communicates these claims:",
       ...cfg.claims.map(c => `- ${c.id}: ${c.text}`),
       "For each claim: noticed (did you notice it on the pack when you looked: yes / no / unsure; be honest, if you only glanced you probably missed small text),",
       "understood_as (what the claim means to you, in your words), belief_text (whether you believe it and why, in your words).",
       "ladder: think about the one feature of this product that matters most to you (attribute), what it does for you (consequence), and why that matters in your life (value_id from: " + VALUES.map(v => `${v.id} = ${v.label}`).join("; ") + "), with a short why.",
       "benefit_importance: when you buy " + cat.label.toLowerCase() + ", how important is each of these to you, 1 (not at all) to 5 (extremely): " + cat.benefits.map(b => `${b.id} = ${b.label}`).join("; ") + ".",
-      ...(multi ? [`choice: the remaining images show all the designs being considered, in this order: ${order.map(d => d.id + " = " + d.label).join(", ")}, ${cfg.price_shown !== false ? `all at ${price}` : "all at the same price"}. If you had to pick one, which design_id would you pick, and why?`] : []),
+      ...(multi ? [`choice: the remaining images show all the designs being considered, in this order: ${order.map(d => (cfg.designs.some(x => x.competitor) ? d.id : d.id + " = " + d.label)).join(", ")}, ${cfg.price_shown !== false ? `all at ${price}` : "all at the same price"}. If you had to pick one, which design_id would you pick, and why?`] : []),
     ].join("\n"),
     images: [{ url: img, detail: depth.mode === "glance" ? "low" : "auto" }, ...(multi ? order.map(d => ({ url: d.image, detail: "low" as const })) : [])],
     schemaName: "aided", schema: aidedSchema(cfg), seed: seed + 1,

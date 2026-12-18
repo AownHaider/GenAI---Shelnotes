@@ -25,8 +25,9 @@ export const OBJECTIVES = {
   pick_winner: "Compare designs",
   redesign: "Compare designs (current vs new)",
   claims: "Test one design",
+  competitor: "Compare with a competitor",
 } as const;
-export const WIZARD_OBJECTIVES = ["communication", "pick_winner"] as const;
+export const WIZARD_OBJECTIVES = ["communication", "pick_winner", "competitor"] as const;
 export type Objective = keyof typeof OBJECTIVES;
 
 export interface PlanItem { agent_id: string; design_id: string; depth: Depth; segment: number }
@@ -34,7 +35,7 @@ export interface StudyDoc {
   id: string; owner_uid: string; owner_email: string | null; created_at: string; updated_at: string;
   title: string; objective: Objective;
   status: "draft" | "fieldwork" | "analysing" | "complete" | "failed";
-  config: Omit<StudyConfig, "designs"> & { designs: { id: string; label: string }[] };
+  config: Omit<StudyConfig, "designs"> & { designs: { id: string; label: string; competitor?: boolean; source?: string | null }[] };
   audience: AudienceFilter; audience_label: string; n_per_design: number; seed: number;
   plan: PlanItem[]; n_planned?: number; batches_total: number; batches_done: number[]; failed: number;
   usage: Usage; llm_mode: string; model: string; parent_id?: string | null; version: number;
@@ -59,7 +60,7 @@ const money = (v: number, cur: string) => `${cur} ${v.toLocaleString("en-US", { 
 export interface CreateInput {
   title: string; objective: Objective; market: MarketCode; product_name: string; category: string; price: number; price_shown?: boolean;
   channel: Channel; channels: Channel[]; intended_message: string; claims: string[]; competitors?: string[];
-  designs: { label: string; image: string; glance_image?: string }[];
+  designs: { label: string; image: string; glance_image?: string; competitor?: boolean; source?: string }[];
   audience?: AudienceFilter; audience_label?: string; n_per_design?: number; parent_id?: string;
 }
 
@@ -93,8 +94,11 @@ export function parseCreate(body: Record<string, unknown>): CreateInput {
     const o = d as Record<string, unknown>;
     if (typeof o.image !== "string" || !/^data:image\/(png|jpeg|webp);base64,/.test(o.image) || o.image.length > MAX_IMAGE) throw new StudyError(`Design ${i + 1}: upload a PNG, JPEG or WebP under about 650 KB.`);
     const glance = typeof o.glance_image === "string" && /^data:image\//.test(o.glance_image) && o.glance_image.length < 200_000 ? o.glance_image : undefined;
-    return { label: typeof o.label === "string" && o.label.trim() ? o.label.trim().slice(0, 60) : `Design ${"ABC"[i]}`, image: o.image, glance_image: glance };
+    const source = typeof o.source === "string" && /^https:\/\/[^\s]{1,300}$/.test(o.source) ? o.source : undefined;
+    return { label: typeof o.label === "string" && o.label.trim() ? o.label.trim().slice(0, 60) : `Design ${"ABC"[i]}`, image: o.image, glance_image: glance, competitor: i > 0 && o.competitor === true, source };
   });
+  if (objective === "competitor" && (parsedDesigns.length < 2 || !parsedDesigns.some(d => d.competitor)))
+    throw new StudyError("Add your packaging first, then at least one competitor's packaging.");
   const n = Math.round(Number(body.n_per_design ?? 60));
   // NaN would slip past the plan limit check (NaN > 50 is false), so anything that is not a number is refused.
   if (!Number.isFinite(n) || n < 20 || n > 200) throw new StudyError("Choose between 20 and 200 consumers per design.");
@@ -138,7 +142,7 @@ export async function createStudy(input: CreateInput, owner: { uid: string; emai
   const id = randomUUID();
   const seed = input.parent_id ? ((await db.get<StudyDoc>(COL, input.parent_id))?.seed ?? hashSeed(id)) : hashSeed(id);
   const market = getMarket(input.market);
-  const designs: StudyDesign[] = input.designs.map((d, i) => ({ id: "ABC"[i], label: d.label, image: d.image, glance_image: d.glance_image }));
+  const designs: StudyDesign[] = input.designs.map((d, i) => ({ id: "ABC"[i], label: d.label, image: d.image, glance_image: d.glance_image, ...(d.competitor ? { competitor: true } : {}) }));
   const config: StudyConfig = {
     market: input.market, product_name: input.product_name, category: input.category as StudyConfig["category"], price: input.price, price_shown: input.price_shown !== false,
     currency: market.currency, channel: input.channels[0] ?? input.channel, channels: input.channels?.length ? input.channels : [input.channel], intended_message: input.intended_message,
@@ -165,7 +169,7 @@ export async function createStudy(input: CreateInput, owner: { uid: string; emai
   const now = new Date().toISOString();
   const doc: StudyDoc = {
     id, owner_uid: owner.uid, owner_email: owner.email, created_at: now, updated_at: now, title: input.title, objective: input.objective,
-    status: "draft", config: { ...config, designs: designs.map(d => ({ id: d.id, label: d.label })) },
+    status: "draft", config: { ...config, designs: designs.map((d, i) => ({ id: d.id, label: d.label, ...(d.competitor ? { competitor: true, source: input.designs[i].source ?? null } : {}) })) },
     audience: input.audience ?? {}, audience_label: input.audience_label ?? "Everyone", n_per_design: nPer, seed,
     plan, n_planned: plan.length, batches_total: Math.ceil(plan.length / BATCH_SIZE), batches_done: [], failed: 0, usage: emptyUsage(),
     llm_mode: llmMode(), model: llmConfig().model, parent_id: input.parent_id ?? null,
@@ -214,7 +218,7 @@ export async function loadConfig(doc: StudyDoc): Promise<StudyConfig> {
   for (const d of doc.config.designs) {
     const x = await db.get<{ image: string; glance_image: string | null }>(`${COL}/${doc.id}/designs`, d.id);
     if (!x) throw new StudyError("A design image is missing.", 500);
-    designs.push({ id: d.id, label: d.label, image: x.image, glance_image: x.glance_image ?? undefined });
+    designs.push({ id: d.id, label: d.label, image: x.image, glance_image: x.glance_image ?? undefined, ...(d.competitor ? { competitor: true } : {}) });
   }
   return { ...doc.config, designs };
 }

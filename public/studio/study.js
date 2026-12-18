@@ -294,11 +294,19 @@ async function bindRedesign(st, r) {
       <span class="row" style="gap:8px"><button class="button dark small" data-rd="test">Test this redesign</button><button class="button outline small" data-rd="make">Draw another</button><a class="button quiet small" download="${esc(st.title)} redesign.jpg" href="${rd.image}">Download</a></span></div>
       <div class="rd-pair">${now ? `<figure><img src="${now}" alt="Current design"><figcaption>Now</figcaption></figure>` : ''}<figure><img src="${rd.image}" alt="Suggested redesign"><figcaption>Suggested</figcaption></figure></div>
       <p class="note"><b>Changes asked for:</b> ${(rd.fixes || []).map(f => esc(f.title)).join('; ')}.${rd.notes?.length ? ` <b>The model says it:</b> ${rd.notes.map(esc).join(' ')}` : ''}</p>
-      <p class="note">A concept mock-up for discussion, not print-ready artwork. Any new wording is an example: check it is true before you print. Test this redesign runs it against your current design with the same consumers.</p>`;
+      <p class="note">A concept mock-up for discussion, not print-ready artwork. Any new wording is an example: check it is true before you print. Test this redesign runs it against your current design with this study's settings.</p>`;
+    // Runs straight away with this study's settings: one confirmation, then fieldwork.
     box.querySelector('[data-rd="test"]').onclick = () => {
-      try { sessionStorage.setItem('sn-redesign', JSON.stringify({ from: st.id, current: now ? { label: 'Current design', image: now } : null, suggested: rd.image })); }
-      catch { return toast('Your browser could not hold the images. Download the redesign and upload it in the next step.'); }
-      go(`#/new?from=${st.id}`);
+      const n = st.n_per_design;
+      const c = box.querySelector('.rd-confirm') || box.appendChild(Object.assign(document.createElement('div'), { className: 'rd-confirm card' }));
+      c.innerHTML = `<p>Run a new study: your current design against the suggested redesign, ${n} consumers each (${n * 2} in all), with this study's market, audience, places, price, message and claims. It counts as one study on your plan.</p>
+        <span class="row" style="gap:8px;margin-top:10px"><button class="button dark small" data-rd="go">Run it</button><button class="button quiet small" data-rd="cancel">Cancel</button></span>`;
+      c.querySelector('[data-rd="cancel"]').onclick = () => c.remove();
+      c.querySelector('[data-rd="go"]').onclick = async ev => {
+        const b = ev.currentTarget; b.disabled = true; b.textContent = 'Building the market…';
+        try { const ns = await api(`/api/v2/studies/${st.id}/redesign/${rd.id}`, {}); go('#/study/' + ns.id + '/fieldwork'); }
+        catch (e) { b.disabled = false; b.textContent = 'Run it'; c.querySelector('p').innerHTML = esc(e.message || 'The study could not be started.') + (e.status === 402 ? ' <a href="#/pricing">See pricing</a>' : ''); }
+      };
     };
     bindMake();
   };
