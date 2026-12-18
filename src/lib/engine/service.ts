@@ -108,9 +108,9 @@ export async function checkPackaging(designs: { label: string; image: string; gl
   const list = designs.slice(0, 3).map((d, i) => ({ id: "ABC"[i], label: d.label || `Design ${"ABC"[i]}`, image: d.glance_image || d.image }));
   try {
     const out = await runDesignCheck({ designs: list.map(d => ({ id: d.id, image: d.image })), category }, { study_id: "", owner_uid: owner.uid, owner_email: owner.email });
-    return list.map((d, i) => ({ id: d.id, label: d.label, ok: out.designs[i]?.ok !== false, what: out.designs[i]?.what ?? null }));
+    return list.map((d, i) => ({ id: d.id, label: d.label, ok: out.designs[i]?.ok !== false, what: out.designs[i]?.what ?? null, checked: out.designs[i]?.checked === true }));
   } catch {
-    return list.map(d => ({ id: d.id, label: d.label, ok: true, what: null }));
+    return list.map(d => ({ id: d.id, label: d.label, ok: true, what: null, checked: false }));
   }
 }
 

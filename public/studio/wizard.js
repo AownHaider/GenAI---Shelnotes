@@ -221,6 +221,8 @@ export async function wizardView(main, from, draftId) {
     if (d.crm !== undefined) { collect(); W.claims.splice(Number(d.crm), 1); if (!W.claims.length) W.claims.push(''); return draw(); }
     if (d.cup !== undefined) { collect(); const i = Number(d.cup); if (i > 0) [W.claims[i - 1], W.claims[i]] = [W.claims[i], W.claims[i - 1]]; return draw(); }
     if (d.w === 'back') { collect(); W.step--; return draw(); }
+    if (d.w === 'recheck') { $('#wiz-err').textContent = ''; if (await designsLookRight($('[data-w="next"]'))) { W.step++; save(); draw(); } return; }
+    if (d.w === 'skipcheck') { W.designs.forEach(x => (x.checked = true)); W.step++; save(); return draw(); }
     if (d.w === 'next') {
       collect(); if (!validate()) return;
       if (W.step === 3 && !(await designsLookRight(t))) return;
@@ -259,14 +261,19 @@ export async function wizardView(main, from, draftId) {
     try {
       const r = await api('/api/v2/designs/check', { category: W.category, designs: todo.map(x => ({ label: x.label, image: x.glance_image || x.image })) });
       const bad = r.designs.filter(x => !x.ok);
-      todo.forEach((x, i) => { if (r.designs[i]?.ok) x.checked = true; });
+      todo.forEach((x, i) => { if (r.designs[i]?.ok && r.designs[i]?.checked) x.checked = true; });
       if (bad.length) {
         $('#wiz-err').textContent = bad.map(x => `${x.label} does not look like product packaging${x.what ? ` (it looks like ${x.what.replace(/\.$/, '').toLowerCase()})` : ''}.`).join(' ') + ' Upload a photo or design of the front of the package.';
         return false;
       }
+      if (r.designs.some(x => !x.checked)) { unchecked(); return false; }
       return true;
-    } catch { return true; }
+    } catch { unchecked(); return false; }
     finally { btn.disabled = false; btn.textContent = 'Continue'; }
+  }
+  // The AI did not answer: say so, and let the user try again or choose to go on without the check.
+  function unchecked() {
+    $('#wiz-err').innerHTML = 'We couldn\'t check your images just now. The AI service is busy.<span class="row" style="margin-top:10px;gap:10px"><button class="button outline small" data-w="recheck">Check again</button><button class="button quiet small" data-w="skipcheck">Continue without checking</button></span>';
   }
 
   function pickImage(i) {
