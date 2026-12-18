@@ -296,8 +296,7 @@ function renderAsk(a) {
     ${a.answers.map(x => `<div class="answer">${blob(x.segment, 30)}<div><span class="who">${esc(x.who)} · ${esc(segs[x.segment]?.name || '')} · ${esc(x.stance)}</span><p>${esc(x.answer)}</p><a class="note" href="javascript:void 0" data-agent="${esc(x.agent_id)}">Open interview</a></div></div>`).join('')}</div>`;
 }
 async function bindAsk(st) {
-  const hist = await api(`/api/v2/studies/${st.id}/ask`).catch(() => []);
-  $('#ask-history').innerHTML = hist.map(renderAsk).join('');
+  // Bind the form first: if the past questions load slowly, pressing Ask must not reload the page.
   $('#ask-form').onsubmit = async e => {
     e.preventDefault();
     const q = $('#ask-q').value.trim(); if (!q) return;
@@ -306,6 +305,8 @@ async function bindAsk(st) {
     try { const a = await api(`/api/v2/studies/${st.id}/ask`, { question: q, n: Number($('#ask-n').value), ...(tgt === 'all' ? {} : tgt[0] === 'n' ? { need_state: Number(tgt.slice(1)) } : { segment: Number(tgt) }) }); $('#ask-out').innerHTML = renderAsk(a); $('#ask-q').value = ''; st.asks_used = (st.asks_used ?? 0) + 1; }
     catch (err) { $('#ask-out').innerHTML = `<p class="err">${esc(err.message)}</p><p class="note">Your question is still in the box: press Ask to try again.</p>`; }
   };
+  const hist = await api(`/api/v2/studies/${st.id}/ask`).catch(() => []);
+  if ($('#ask-history')) $('#ask-history').innerHTML = hist.map(renderAsk).join('');
 }
 
 const lc = t => t ? t[0].toLowerCase() + t.slice(1) : t; // sentence case that keeps 'I'
