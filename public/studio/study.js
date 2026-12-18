@@ -26,7 +26,7 @@ export async function studyView(main, id, tab = 'summary') {
   const header = `<div class="spread"><div><a class="note" href="#/studies">Back to your studies</a><h1 class="st-h1" style="font-size:46px">${esc(st.title)}</h1>
       <p class="note">${esc(cache.market.name)} · ${esc(st.audience_label)} · ${st.plan_summary.total} consumers · ${esc(meta.objective_labels?.[st.objective] || meta.objectives.find(o => o.id === st.objective)?.label || '')} ${st.version > 1 ? `· version ${st.version}` : ''}</p>
       <p style="margin-top:8px">${modeTag(st.llm_mode)}</p></div>
-    <div class="row"><a class="button outline small" href="#/new?from=${esc(id)}">Iterate (v${st.version + 1})</a><button class="button outline small" data-act2="export">Export report</button></div></div>
+    <div class="row"><a class="button outline small" href="#/new?from=${esc(id)}">Iterate (v${st.version + 1})</a><button class="button outline small" data-act2="export">Export report</button><button class="button quiet small" data-act2="delete">Delete</button></div></div>
     ${r.designs.length > 1 ? `<div class="chips" style="margin-top:14px">${r.designs.map((x, i) => `<button class="chip" data-design="${i}" aria-pressed="${i === cache.design}">${esc(x.label)}</button>`).join('')}</div>` : ''}
     <nav class="tabs" role="tablist">${TABS.map(([k, l]) => `<button role="tab" aria-selected="${k === tab}" data-tab="${k}">${l}</button>`).join('')}</nav>`;
   const views = { summary, claims, segments, why, verbatims, pack, ask, shoppers, method };
@@ -46,8 +46,20 @@ export async function studyView(main, id, tab = 'summary') {
     else if (t.dataset.agent) openRespondent(id, t.dataset.agent);
     else if (t.dataset.close !== undefined) $('.drawer')?.remove();
     else if (t.dataset.act2 === 'export') exportReport(st, r);
+    else if (t.dataset.act2 === 'delete') { if (await deleteStudy(id, st.title)) go('#/studies'); }
     else if (t.dataset.act2 === 'copylink') { navigator.clipboard?.writeText(location.origin + '/s/' + id); toast('Test link copied.'); }
   };
+}
+
+/** Asks first, then deletes one of the customer's studies. Returns true when it was deleted. */
+export async function deleteStudy(id, title) {
+  if (!confirm(`Delete "${title || 'this study'}"? This cannot be undone. It does not give back a study on your plan.`)) return false;
+  try { await api('/api/v2/studies/' + id, undefined, 'DELETE'); }
+  catch (e) { toast(e.message); return false; }
+  if (cache.id === id) cache = { id: null, data: null, market: null, design: 0, images: {}, humans: null };
+  try { if (state.user) sessionStorage.removeItem('sn-studies-' + state.user.uid); } catch { /* ignore */ }
+  toast('Study deleted.');
+  return true;
 }
 
 // ---------------------------------------------------------------- fieldwork

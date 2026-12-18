@@ -182,6 +182,14 @@ export async function getStudy(id: string, uid: string): Promise<StudyDoc> {
   return doc;
 }
 
+/** Deletes a customer's own study with its designs, responses, results, follow-up questions and real-shopper answers.
+ *  Not touched: the plan's 30-day study count (v2_users), run logs (v2_runs) and flags (v2_flags). */
+export async function deleteStudy(id: string, uid: string) {
+  await getStudy(id, uid); // same 404 for a missing study and someone else's
+  await (await store()).removeTree(COL, id);
+  return { deleted: id };
+}
+
 export async function loadConfig(doc: StudyDoc): Promise<StudyConfig> {
   const db = await store();
   const designs: StudyDesign[] = [];

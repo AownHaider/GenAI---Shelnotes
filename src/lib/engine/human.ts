@@ -20,7 +20,8 @@ export { SCREENER_ITEMS };
 export async function publicStudyInfo(id: string) {
   const db = await store();
   const doc = await db.get<StudyDoc>(COL, id);
-  if (!doc || doc.status !== "complete") throw new StudyError("This test link is not active.", 404);
+  if (!doc) throw new StudyError("This study is no longer available.", 404);
+  if (doc.status !== "complete") throw new StudyError("This test link is not active.", 404);
   const m = getMarket(doc.config.market);
   const humans = await db.list<{ design_id: string }>(`${COL}/${id}/humans`, undefined, 1000);
   // assign the design with the fewest human responses (balanced monadic)
@@ -43,7 +44,8 @@ const t = (v: unknown, max = 500) => (typeof v === "string" ? v.trim().slice(0, 
 export async function submitHuman(id: string, body: Record<string, unknown>) {
   const db = await store();
   const doc = await db.get<StudyDoc>(COL, id);
-  if (!doc || doc.status !== "complete") throw new StudyError("This test link is not active.", 404);
+  if (!doc) throw new StudyError("This study is no longer available.", 404);
+  if (doc.status !== "complete") throw new StudyError("This test link is not active.", 404);
   // The study owner's plan sets how many real shoppers one study can take.
   const [existing, owner] = await Promise.all([db.list(`${COL}/${id}/humans`, undefined, 1000, ["created_at"]), db.get<UserDoc>("v2_users", doc.owner_uid)]);
   if (existing.length >= PLANS[planId(owner, doc.owner_email)].human_responses) throw new StudyError("This study is not taking more responses. Thank you for your time.", 429);

@@ -10,6 +10,8 @@ export interface DocStore {
   list<T>(col: string, where?: { field: string; value: string }, limit?: number, fields?: string[]): Promise<(T & { _id: string })[]>;
   ids(col: string): Promise<string[]>;
   remove(col: string, id: string): Promise<void>;
+  /** Deletes a document and every subcollection under it. */
+  removeTree(col: string, id: string): Promise<void>;
 }
 
 const devRoot = path.join(process.cwd(), ".data");
@@ -42,6 +44,10 @@ const fileStore: DocStore = {
     return out.slice(0, limit);
   },
   async remove(col, id) { await rm(path.join(devRoot, safe(col), safe(id) + ".json"), { force: true }); },
+  async removeTree(col, id) {
+    await rm(path.join(devRoot, safe(col), safe(id)), { recursive: true, force: true }); // subcollections first, so a failure can be retried
+    await fileStore.remove(col, id);
+  },
   async ids(col) {
     try { return (await readdir(path.join(devRoot, safe(col)))).filter(f => f.endsWith(".json")).map(f => f.replace(/\.json$/, "")); } catch { return []; }
   },
@@ -65,6 +71,7 @@ async function firestoreStore(): Promise<DocStore> {
       return snap.docs.map(d => ({ ...(d.data() as object), _id: d.id }) as never);
     },
     async remove(col, id) { await db.collection(col).doc(id).delete(); },
+    async removeTree(col, id) { await db.recursiveDelete(db.collection(col).doc(id)); },
     async ids(col) { return (await db.collection(col).listDocuments()).map(d => d.id); },
   };
 }

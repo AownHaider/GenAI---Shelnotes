@@ -1,7 +1,7 @@
 import { state, esc, pct, num, $, api, getMeta, route, render, go, startAuth, onAuth, signOut, blob, SEG_COLORS, toast } from './core.js';
 import { installTooltip, marketMap, traitBars, shareBar } from './charts.js';
 import { wizardView, listDrafts, removeDraft } from './wizard.js';
-import { studyView } from './study.js';
+import { studyView, deleteStudy } from './study.js';
 import { methodView } from './method.js';
 import { adminView, ownerNav } from './admin.js';
 import { usagePanel } from './usage.js';
@@ -50,7 +50,15 @@ route(/^\/studies$/, async main => {
 });
 
 function drawStudies(main, meta, studies, me) {
-  main.onclick = e => { const b = e.target.closest('[data-discard]'); if (b) { removeDraft(b.dataset.discard); drawStudies(main, meta, studies, me); } };
+  main.onclick = async e => {
+    const b = e.target.closest('[data-discard]'); if (b) { removeDraft(b.dataset.discard); drawStudies(main, meta, studies, me); return; }
+    const del = e.target.closest('[data-delete]');
+    if (del) {
+      e.preventDefault(); e.stopPropagation(); // the button sits inside the study's link
+      const s = studies.find(x => x.id === del.dataset.delete);
+      if (s && await deleteStudy(s.id, s.title) && location.hash.replace(/^#/, '') === '/studies') drawStudies(main, meta, studies.filter(x => x.id !== s.id), me);
+    }
+  };
   const used = me.used.studies_30d, lim = me.limits.studies_per_30d;
   main.innerHTML = `<section class="st-page">
     <div class="spread"><div><h1 class="st-h1">Your studies</h1>
@@ -70,7 +78,8 @@ function drawStudies(main, meta, studies, me) {
         <h3 class="st-h3">${esc(s.title)}${s.version > 1 ? ` <span class="note">v${s.version}</span>` : ''}</h3>
         <span class="note">${esc(objLabel(meta, s.objective))}</span>
         <span class="note">${esc(meta.markets.find(x => x.code === s.market)?.name || s.market)} · ${s.designs} design${s.designs > 1 ? 's' : ''} · ${s.n} consumers · ${new Date(s.created_at).toLocaleDateString()}</span>
-        <span class="tag ${s.status === 'complete' ? 'live' : ''}">${s.status === 'complete' ? 'Complete' : 'In progress'}</span></a>`).join('')}
+        <span class="tag ${s.status === 'complete' ? 'live' : ''}">${s.status === 'complete' ? 'Complete' : 'In progress'}</span>
+        <button type="button" class="button quiet small" data-delete="${esc(s.id)}" style="align-self:flex-start;margin-top:auto">Delete</button></a>`).join('')}
     </div>
     <div id="usage"></div>
     <h2 class="st-h2 section">Markets</h2>
