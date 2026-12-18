@@ -18,7 +18,7 @@ The pitch: a standard agency pack test (the kind Nielsen or Kantar run) takes we
 
 At the 16 December presentation:
 
-- The feedback said the personas were hard-coded, had no real demographics or psychographics, and the metrics were rudimentary. He wanted personas rooted in consumer behaviour theory, region-specific demographics, an onboarding flow, more dynamic real-world use, a "this could replace Nielsen field staff" framing, and a way to map real human data onto the personas.
+- The feedback was that the personas were hard-coded, had no real demographics or psychographics, and the metrics were rudimentary. It asked for personas rooted in consumer behaviour theory, region-specific demographics, an onboarding flow, more dynamic real-world use, a "this could replace Nielsen field staff" framing, and a way to map real human data onto the personas.
 - It also expected more from the build and the n8n use.
 
 Constraints we kept: the base idea (AI-simulated shopper feedback on packaging) stays the same, and there is no primary data collection; everything comes from existing public data.

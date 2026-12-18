@@ -4,9 +4,7 @@
 
 ## 1. Situation
 - **Course:** DISC 472 (Generative AI and Business), Group 9: Murtaza Ihsan, Aown Haider, Mujtaba Ihsan.
-- **Presentation (16 Dec 2026) went badly:**
-  - The feedback called the project trivial, with hard-coded personas.
-  - The technical feedback "expected more; you stayed at the base idea".
+- **Presentation feedback (16 Dec 2026):** the personas were hard-coded and the build did not go much beyond the base idea.
 - **Final submission:** 18 Dec 2026, 11:55 pm. Target: tool done by early Friday 18 Dec.
 - **Base idea can't change:** packaging perception, i.e. the gap between the message a brand intends and the one shoppers take away.
 - **The fix:** turn it into a synthetic consumer research engine. Data-grounded population → theory-based segments → standard pack-test protocol on hundreds of agents → weighted, uncertainty-aware KPIs → human respondents mapped into segments for calibration.
