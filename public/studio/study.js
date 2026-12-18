@@ -142,9 +142,38 @@ function kpiCard(d, k) {
     <span class="ci">${pct(e.top2.value)} ${TOP2[k] ?? 'scored 4 or 5'} · 95% CI ${fmt2(e.mean.lo)} to ${fmt2(e.mean.hi)}</span></div>`;
 }
 
+const isCompetitorStudy = st => (st?.config?.designs || []).some(x => x.competitor);
+const clearGap = (a, b) => a && b && a.lo != null && b.lo != null && (a.lo > b.hi || b.lo > a.hi);
+
+// Competitor studies: the two packs compared directly, on what decides the shelf.
+function headToHead(r, st) {
+  const cd = st.config.designs, ownId = (cd.find(x => !x.competitor) || cd[0]).id;
+  const ds = [...r.designs].sort((a, b) => (b.design_id === ownId) - (a.design_id === ownId));
+  const own = ds[0];
+  const share = id => r.choice.overall.find(c => c.design_id === id)?.share;
+  const rows = [['Chosen when shown both', x => share(x.design_id), pct], ['Purchase intent', x => x.kpis.purchase_intent.mean, fmt2],
+    ...CONSTRUCT_ORDER.filter(k => k !== 'purchase_intent').map(k => [LABEL[k], x => x.kpis[k].mean, fmt2]),
+    ['Took away your intended message', x => x.message_match.matched, pct]];
+  const verdictCell = (a, b) => !clearGap(a, b) ? 'Too close to call' : (a.value > b.value ? 'You lead' : 'They lead');
+  const score = `<table class="tbl"><thead><tr><th>Measure</th>${ds.map(x => `<th>${esc(x.label)}</th>`).join('')}${ds.length === 2 ? '<th>Result</th>' : ''}</tr></thead><tbody>
+    ${rows.map(([lab, get, f]) => `<tr><td>${lab}</td>${ds.map(x => `<td>${f(get(x)?.value ?? null)}</td>`).join('')}${ds.length === 2 ? `<td>${verdictCell(get(own), get(ds[1]))}</td>` : ''}</tr>`).join('')}</tbody></table>
+    <p class="note">The message row uses your intended message for both packs: how well the competitor's pack occupies the position you want. "Too close to call" means the 95% ranges overlap.</p>`;
+  const segs = r.choice.by_segment.filter(s => s.n >= 5);
+  const who = segs.length ? `<div class="label" style="margin-top:16px">Who chooses which</div><table class="tbl"><thead><tr><th>Segment</th><th>n</th>${ds.map(x => `<th>${esc(x.label)}</th>`).join('')}</tr></thead><tbody>
+    ${segs.map(s => `<tr><td>${esc(s.name)}</td><td>${s.n}</td>${ds.map(x => `<td>${pct(s.shares[r.choice.overall.findIndex(c => c.design_id === x.design_id)])}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '';
+  const reasons = r.choice.reasons ? `<div class="label" style="margin-top:16px">Why they chose each pack</div><div class="grid2">${ds.map(x => {
+    const t = r.choice.reasons.find(z => z.design_id === x.design_id)?.themes || [];
+    return `<div><b>${esc(x.label)}</b>${t.length ? t.slice(0, 3).map(th => `<p class="note">${esc(th.label)} <b>(${th.count})</b></p>`).join('') : '<p class="note">Nobody chose it.</p>'}</div>`; }).join('')}</div>` : '';
+  const says = `<div class="label" style="margin-top:16px">What each pack says to shoppers</div><div class="grid2">${ds.map(x => `<div><b>${esc(x.label)}</b>
+    <p class="note">Noticed first: ${(x.themes.first_noticed || []).slice(0, 2).map(t => esc(lc(t.label))).join('; ') || 'n/a'}</p>
+    <p class="note">Main message they took: ${(x.themes.takeaways || []).slice(0, 2).map(t => esc(lc(t.label))).join('; ') || 'n/a'}</p>
+    <p class="note">Disliked: ${(x.themes.dislikes || []).slice(0, 2).map(t => esc(lc(t.label))).join('; ') || 'n/a'}</p></div>`).join('')}</div>`;
+  return `<div class="card section"><h3 class="st-h3">Head to head</h3><p class="note">Each pack was rated by its own group of consumers, then every consumer chose between the packs.</p>${score}${who}${reasons}${says}</div>`;
+}
+
 function summary(d, r, st) {
   const v = r.verdict;
-  const choice = r.choice ? `<div class="card"><h3 class="st-h3">Forced choice</h3><p class="note">After seeing their own design, every consumer chose between all of them.</p>
+  const choice = r.choice && isCompetitorStudy(st) ? headToHead(r, st) : r.choice ? `<div class="card"><h3 class="st-h3">Forced choice</h3><p class="note">After seeing their own design, every consumer chose between all of them.</p>
     ${ciRows(r.choice.overall.map((c, i) => ({ label: c.label, value: c.share.value, lo: c.share.lo, hi: c.share.hi, n: c.share.n, color: SEG_COLORS[i] })), { min: 0, max: 1, fmt: x => Math.round(x * 100) + '%', ref: 1 / r.choice.overall.length })}
     ${(r.comparison || []).map(c => `<p class="note">Purchase intent ${c.a} vs ${c.b}: difference ${fmt2(c.purchase.diff)} (permutation p = ${c.purchase.p}). ${c.purchase.p < 0.05 ? '<b>Significant.</b>' : 'Not significant at 5%.'}</p>`).join('')}</div>` : '';
   // "How closely they looked" goes under whichever card is shorter, so neither card leaves a gap.
@@ -155,7 +184,7 @@ function summary(d, r, st) {
   const takeaways = (d.message_match.took_away || []).map(t => ({ ...t, part: t.id !== 'intended' && t.id !== 'unclear' && (t.part_of_message ?? partOfMsg(t.label, st?.config?.intended_message)) }))
     .sort((a, b) => (b.id === 'intended') - (a.id === 'intended') || b.part - a.part || b.share - a.share);
   const partShare = d.message_match.partial?.value ?? takeaways.filter(t => t.part).reduce((s, t) => s + t.share, 0);
-  return `<div class="verdict" style="align-items:start"><div class="card"><h2 class="st-h2">${esc(v.headline)}</h2>
+  return `${isCompetitorStudy(st) && choice ? choice : ''}<div class="verdict" style="align-items:start"><div class="card"><h2 class="st-h2">${esc(v.headline)}</h2>
       <p class="note">Strongest with <b>${esc(v.strongest_segment || 'n/a')}</b>, weakest with <b>${esc(v.weakest_segment || 'n/a')}</b>.</p>
       <div style="margin-top:14px">${v.actions.length ? v.actions.map((a, i) => `<div class="action"><b class="n">${i + 1}</b><div><b>${esc(a.title)}</b><p class="note">${esc(a.detail)}</p></div></div>`).join('') : '<p class="note">No major issues flagged by the rules.</p>'}</div>
       ${v.actions.length && !isRedesignTest(st) ? '<div id="redesign" class="redesign"></div>' : ''}
@@ -169,7 +198,7 @@ function summary(d, r, st) {
     ${r.designs.length > 1 ? `<h3 class="st-h3 section" style="margin-bottom:0">Scores for ${esc(d.label)}</h3><p class="note">Each design was seen by its own group of consumers. Switch designs with the buttons above.</p>` : ''}
     <div class="grid3" style="margin-top:14px">${CONSTRUCT_ORDER.map(k => kpiCard(d, k)).join('')}</div>
     <p class="note" style="margin-top:8px">Each score is read from consumers' own words on a 1 to 5 scale. The ± range is the 95% margin of error.</p>
-    ${choice ? `<div class="section">${choice}</div>` : ''}`;
+    ${choice && !isCompetitorStudy(st) ? `<div class="section">${choice}</div>` : ''}`;
 }
 
 // Funnel rule: whoever named a claim unprompted also noticed it. Studies analysed since 18 Dec already count it

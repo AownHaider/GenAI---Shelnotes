@@ -339,7 +339,8 @@ export async function analyse(cfg: StudyConfig, market: MarketPack, agents: Map<
     }),
   }));
   // forced choice + design comparison
-  let choice: { overall: { design_id: string; label: string; share: ReturnType<typeof wilson> }[]; by_segment: { segment: number; name: string; n: number; shares: (number | null)[] }[] } | null = null;
+  let choice: { overall: { design_id: string; label: string; share: ReturnType<typeof wilson> }[]; by_segment: { segment: number; name: string; n: number; shares: (number | null)[] }[];
+    reasons?: { design_id: string; themes: Awaited<ReturnType<typeof themes>> }[] } | null = null;
   let comparison: unknown = null;
   if (cfg.designs.length > 1) {
     const picks = scored.filter(s => s.choice);
@@ -350,6 +351,11 @@ export async function analyse(cfg: StudyConfig, market: MarketPack, agents: Map<
         return { segment: si, name: segNames[si], n: sp.length, shares: cfg.designs.map(d => sp.length ? Math.round((sp.filter(p => p.choice === d.id).length / sp.length) * 1000) / 1000 : null) };
       }),
     };
+    // Competitor study: why consumers chose each pack, in their own words, grouped into themes.
+    if (cfg.designs.some(d => d.competitor)) {
+      choice.reasons = [];
+      for (const d of cfg.designs) choice.reasons.push({ design_id: d.id, themes: await themes(responses.filter(r => r.aided?.choice?.design_id === d.id && r.aided.choice.reason).map(r => ({ text: r.aided.choice!.reason, agent_id: r.agent_id })), usage, 4) });
+    }
     const [a, b] = cfg.designs;
     comparison = cfg.designs.slice(1).map(o => ({
       a: a.id, b: o.id,
