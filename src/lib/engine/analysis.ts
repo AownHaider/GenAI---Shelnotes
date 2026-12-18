@@ -373,10 +373,14 @@ export async function analyse(cfg: StudyConfig, market: MarketPack, agents: Map<
 
 type DesignResult = { design_id: string; label: string; kpis: ReturnType<typeof kpis>; claims: { claim_id: string; text: string; noticed: { value: number | null }; understood: { value: number | null }; believed: { value: number | null } }[]; message_match: { matched: { value: number | null } }; segments: { name: string; purchase_top2: number | null; n: number }[]; depth: { glance: number; considered: number }; by_depth: { mode: string; message_hit: number | null }[] };
 
-function verdict(cfg: StudyConfig, designs: DesignResult[], choice: { overall: { design_id: string; label: string; share: { value: number | null } }[] } | null) {
+function verdict(cfg: StudyConfig, designs: DesignResult[], choice: { overall: { design_id: string; label: string; share: { value: number | null; lo?: number | null; hi?: number | null } }[] } | null) {
   const f2 = (v: number | null | undefined) => (v == null ? "n/a" : v.toFixed(2));
   const pct = (v: number | null | undefined) => (v == null ? "n/a" : Math.round(v * 100) + "%");
   const best = choice ? [...choice.overall].sort((a, b) => (b.share.value ?? 0) - (a.share.value ?? 0))[0] : null;
+  // No winner is named when the top two shares' 95% ranges overlap: the difference could be chance.
+  const second = choice ? [...choice.overall].sort((a, b) => (b.share.value ?? 0) - (a.share.value ?? 0))[1] : null;
+  const unclear = !!(best && second && (best.share.lo ?? 0) <= (second.share.hi ?? 1));
+  const split = choice ? choice.overall.map(c => `${pct(c.share.value)} chose ${c.label}`).join(", ") : "";
   // The fixes are for the customer's own pack: the winner's, except in a competitor study, where the
   // winner may be the competitor and the advice must still be about the customer's design.
   const own = cfg.designs.find(d => !d.competitor)?.id;
@@ -397,9 +401,11 @@ function verdict(cfg: StudyConfig, designs: DesignResult[], choice: { overall: {
   return {
     lead_design: lead.design_id,
     headline: own && cfg.designs.some(d => d.competitor) && best
-      ? `${best.design_id === own ? `Your pack wins against the competition` : `${best.label} wins`}: ${pct(best.share.value)} would choose it. Your pack, ${lead.label}: purchase intent ${f2(lead.kpis.purchase_intent.mean.value)}/5.`
+      ? (unclear ? `No clear winner: ${split}. Your pack, ${lead.label}: purchase intent ${f2(lead.kpis.purchase_intent.mean.value)}/5.`
+        : `${best.design_id === own ? `Your pack wins against the competition` : `${best.label} wins`}: ${pct(best.share.value)} would choose it. Your pack, ${lead.label}: purchase intent ${f2(lead.kpis.purchase_intent.mean.value)}/5.`)
       : designs.length > 1 && best
-      ? `${best.label} wins: ${pct(best.share.value)} would choose it; purchase intent ${f2(lead.kpis.purchase_intent.mean.value)}/5.`
+      ? (unclear ? `No clear winner: ${split}; purchase intent ${f2(lead.kpis.purchase_intent.mean.value)}/5.`
+        : `${best.label} wins: ${pct(best.share.value)} would choose it; purchase intent ${f2(lead.kpis.purchase_intent.mean.value)}/5.`)
       : `Purchase intent ${f2(lead.kpis.purchase_intent.mean.value)}/5: ${pct(lead.kpis.purchase_intent.top2.value)} would probably or definitely buy, and ${pct(lead.message_match.matched.value)} took away your intended message.`,
     strongest_segment: segs[0]?.name ?? null, weakest_segment: segs[segs.length - 1]?.name ?? null,
     actions: actions.slice(0, 3),
