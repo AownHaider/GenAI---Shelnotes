@@ -273,7 +273,7 @@ export async function wizardView(main, from, draftId) {
   }
   // The AI did not answer: say so, and let the user try again or choose to go on without the check.
   function unchecked() {
-    $('#wiz-err').innerHTML = 'We couldn\'t check your images just now. The AI service is busy.<span class="row" style="margin-top:10px;gap:10px"><button class="button outline small" data-w="recheck">Check again</button><button class="button quiet small" data-w="skipcheck">Continue without checking</button></span>';
+    $('#wiz-err').innerHTML = 'We couldn\'t check your images just now. The AI service is busy.<span class="row" style="margin-top:10px;gap:10px"><button class="button outline small" data-w="recheck" style="color:var(--ink)">Check again</button><button class="button quiet small" data-w="skipcheck" style="color:var(--ink)">Continue without checking</button></span>';
   }
 
   function pickImage(i) {
