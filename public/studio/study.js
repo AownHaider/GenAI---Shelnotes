@@ -141,7 +141,7 @@ function kpiCard(d, k) {
     <span class="ci">${pct(e.top2.value)} ${TOP2[k] ?? 'scored 4 or 5'} · 95% CI ${fmt2(e.mean.lo)} to ${fmt2(e.mean.hi)}</span></div>`;
 }
 
-function summary(d, r) {
+function summary(d, r, st) {
   const v = r.verdict;
   const choice = r.choice ? `<div class="card"><h3 class="st-h3">Forced choice</h3><p class="note">After seeing their own design, every consumer chose between all of them.</p>
     ${ciRows(r.choice.overall.map((c, i) => ({ label: c.label, value: c.share.value, lo: c.share.lo, hi: c.share.hi, n: c.share.n, color: SEG_COLORS[i] })), { min: 0, max: 1, fmt: x => Math.round(x * 100) + '%', ref: 1 / r.choice.overall.length })}
@@ -150,14 +150,19 @@ function summary(d, r) {
   const depth = `<div class="label" style="margin-top:18px">How closely they looked</div><p class="note" style="margin-bottom:8px">Some shoppers only glance at a package; others take a closer look, depending on how much the category and price matter to them.</p>${shareBar([{ label: 'Glanced', value: d.depth.glance / d.n, color: '#ff821b' }, { label: 'Looked closely', value: d.depth.considered / d.n, color: '#2588fb' }])}
       ${d.by_depth.map(b => `<p class="note">${b.mode === 'glance' ? 'Glancers' : 'Close lookers'} (n=${b.n}): ${pct(b.message_hit ?? null)} got the message, clarity ${num(b.clarity, 2)}</p>`).join('')}`;
   const depthLeft = v.actions.length <= 1 && (d.message_match.took_away || []).length >= 2;
+  // Benefits that are one point of the intended message are labelled as such, after the full message.
+  const takeaways = (d.message_match.took_away || []).map(t => ({ ...t, part: t.id !== 'intended' && t.id !== 'unclear' && (t.part_of_message ?? partOfMsg(t.label, st?.config?.intended_message)) }))
+    .sort((a, b) => (b.id === 'intended') - (a.id === 'intended') || b.part - a.part || b.share - a.share);
+  const partShare = d.message_match.partial?.value ?? takeaways.filter(t => t.part).reduce((s, t) => s + t.share, 0);
   return `<div class="verdict" style="align-items:start"><div class="card"><h2 class="st-h2">${esc(v.headline)}</h2>
       <p class="note">Strongest with <b>${esc(v.strongest_segment || 'n/a')}</b>, weakest with <b>${esc(v.weakest_segment || 'n/a')}</b>.</p>
       <div style="margin-top:14px">${v.actions.length ? v.actions.map((a, i) => `<div class="action"><b class="n">${i + 1}</b><div><b>${esc(a.title)}</b><p class="note">${esc(a.detail)}</p></div></div>`).join('') : '<p class="note">No major issues flagged by the rules.</p>'}</div>
       ${depthLeft ? depth : ''}</div>
     <div class="card"><h3 class="st-h3">Did the message land?</h3><div class="kpi"><span class="big">${pct(d.message_match.matched.value)}</span>
       <span class="ci">took away your intended message (95% CI ${pct(d.message_match.matched.lo)} to ${pct(d.message_match.matched.hi)})</span></div>
+      ${partShare > 0 ? `<p class="note" style="margin-top:6px">Another ${pct(partShare)} took away one point of your message, not the whole of it.</p>` : ''}
       <p class="note" style="margin-top:10px">Consumers said in their own words what the packaging tells them. It counts as a match when that is closer to your message than to other typical messages in the category.</p>
-      ${(d.message_match.took_away || []).length ? `<div class="label" style="margin-top:12px">What they took away</div>${d.message_match.took_away.slice(0, 5).map(t => `<div class="takeaway"><span>${esc(t.label)}<span class="bar"><span style="width:${Math.round(t.share * 100)}%"></span></span></span><b>${pct(t.share)}</b></div>`).join('')}` : ''}
+      ${takeaways.length ? `<div class="label" style="margin-top:12px">What they took away</div>${takeaways.slice(0, 5).map(t => `<div class="takeaway"><span>${t.part ? `Part of your message: ${esc(lc(t.label))}` : esc(t.label)}<span class="bar"><span style="width:${Math.round(t.share * 100)}%"></span></span></span><b>${pct(t.share)}</b></div>`).join('')}` : ''}
       ${depthLeft ? '' : depth}</div></div>
     ${r.designs.length > 1 ? `<h3 class="st-h3 section" style="margin-bottom:0">Scores for ${esc(d.label)}</h3><p class="note">Each design was seen by its own group of consumers. Switch designs with the buttons above.</p>` : ''}
     <div class="grid3" style="margin-top:14px">${CONSTRUCT_ORDER.map(k => kpiCard(d, k)).join('')}</div>
@@ -165,10 +170,24 @@ function summary(d, r) {
     ${choice ? `<div class="section">${choice}</div>` : ''}`;
 }
 
+// Funnel rule: whoever named a claim unprompted also noticed it. Studies analysed since 18 Dec already count it
+// that way; for older ones the prompted figure is raised to the unprompted one (a lower bound on the true figure).
+const prompted = c => ((c.noticed?.value ?? 0) < (c.unaided?.value ?? 0) ? c.unaided : c.noticed);
+
+// Mirrors partOfMessage() in src/lib/engine/analysis.ts, for studies analysed before it existed.
+const STOPW = new Set(['the', 'and', 'with', 'for', 'from', 'your', 'our', 'you', 'per', 'real', 'more', 'less', 'no', 'all', 'new', 'of', 'a', 'an', 'in', 'on', 'to', 'is', 'it']);
+const GENERIC = new Set(['good', 'feel', 'feels', 'work', 'works', 'visible', 'results', 'makes', 'very', 'great']);
+const wordsOf = t => (String(t || '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || []);
+const sameStem = (w, x) => w === x || (w.length > 4 && x.length > 4 && (w.startsWith(x.slice(0, 5)) || x.startsWith(w.slice(0, 5)))) || (w.length >= 4 && x.length >= 4 && w.slice(0, 4) === x.slice(0, 4));
+function partOfMsg(label, msg) {
+  const ws = wordsOf(msg);
+  return String(label).split(/\s+or\s+|\s*\/\s*|,\s*|\s+and\s+/i).some(ph => wordsOf(ph).filter(w => w.length >= 4 && !STOPW.has(w) && !GENERIC.has(w)).some(w => ws.some(x => sameStem(w, x))));
+}
+
 function claims(d) {
-  return `<p class="lede">Each claim goes through a funnel: did shoppers <b>notice</b> it, did they <b>understand</b> it the way you meant, and do they <b>believe</b> it? <b>Noticed, unprompted</b> counts consumers who named the claim in their own words before seeing the list of claims. <b>Noticed, prompted</b> is their yes or no once the claim is shown to them. AI consumers say yes readily when prompted, so the unprompted figure is the stricter test.</p>
+  return `<p class="lede">Each claim goes through a funnel: did shoppers <b>notice</b> it, did they <b>understand</b> it the way you meant, and do they <b>believe</b> it? <b>Noticed, unprompted</b> counts consumers who named the claim in their own words before seeing the list of claims. <b>Noticed, prompted</b> adds those who said yes once the claim was shown, so it is never lower. AI consumers say yes readily when prompted, so the unprompted figure is the stricter test.</p>
   <div class="grid2 section" style="margin-top:18px">${d.claims.map(c => `<div class="card"><h3 class="st-h3">“${esc(c.text)}”</h3>
-    ${funnel([{ label: 'Noticed, unprompted', ...c.unaided }, { label: 'Noticed, prompted', ...c.noticed }, { label: 'Understood', ...c.understood }, { label: 'Believed', ...c.believed }])}
+    ${funnel([{ label: 'Noticed, unprompted', ...c.unaided }, { label: 'Noticed, prompted', ...prompted(c) }, { label: 'Understood', ...c.understood }, { label: 'Believed', ...c.believed }])}
     ${c.misreadings.length ? `<div class="label" style="margin-top:14px">How some read it instead</div>${c.misreadings.slice(0, 3).map(m => `<div class="quote">${esc(m.text)} <small><a href="javascript:void 0" data-agent="${esc(m.agent_id)}">See this consumer</a></small></div>`).join('')}` : ''}</div>`).join('')}</div>`;
 }
 
@@ -393,7 +412,7 @@ function exportReport(st, r) {
     L.push(`## ${d.label}`, '', '| Measure | Mean (1 to 5) | 95% CI | Share scoring 4 or 5 |', '|---|---|---|---|');
     for (const k of CONSTRUCT_ORDER) L.push(`| ${LABEL[k]} | ${fmt2(d.kpis[k].mean.value)} | ${fmt2(d.kpis[k].mean.lo)} to ${fmt2(d.kpis[k].mean.hi)} | ${pct(d.kpis[k].top2.value)} |`);
     L.push('', `Message match: ${pct(d.message_match.matched.value)} took away the intended message.`, '', '| Claim | Noticed, unprompted | Noticed, prompted | Understood | Believed |', '|---|---|---|---|---|');
-    for (const c of d.claims) L.push(`| ${c.text} | ${pct(c.unaided.value)} | ${pct(c.noticed.value)} | ${pct(c.understood.value)} | ${pct(c.believed.value)} |`);
+    for (const c of d.claims) L.push(`| ${c.text} | ${pct(c.unaided.value)} | ${pct(prompted(c).value)} | ${pct(c.understood.value)} | ${pct(c.believed.value)} |`);
     L.push('', '| Segment | n | Purchase intent | Would probably or definitely buy |', '|---|---|---|---|');
     for (const s of d.segments) L.push(`| ${s.name} | ${s.n} | ${fmt2(s.purchase_intent)} | ${pct(s.purchase_top2)} |`);
     L.push('');

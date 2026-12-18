@@ -111,7 +111,7 @@ A rule for answering: say what the theory says, how we used it, and where we sim
 
 **The funnel (noticed unprompted, noticed prompted, understood, believed).** It follows McGuire's (1976) information-processing chain: exposure, attention, comprehension, yielding (acceptance), retention, behaviour. A claim can fail at any step: not seen, seen but misunderstood, understood but not believed.
 
-**Recall versus recognition.** "Noticed, unprompted" is recall (harder); "noticed, prompted" is recognition (easier). Recognition overstates; people and AIs say yes easily (acquiescence or yea-saying; Krosnick, 1991, satisficing). That is why we treat the unprompted figure as the stricter test, and why we tightened how it is coded.
+**Recall versus recognition.** "Noticed, unprompted" is recall (harder); "noticed, prompted" is recognition (easier). Recognition overstates; people and AIs say yes easily (acquiescence or yea-saying; Krosnick, 1991, satisficing). That is why we treat the unprompted figure as the stricter test, and why we tightened how it is coded. As in any awareness funnel, someone who named a claim unprompted has noticed it, so the prompted figure counts them too and can never be lower than the unprompted one.
 
 **Believability.** Claim credibility drives persuasion; sceptical consumers discount claims. Our scepticism index lets you see who doubts which claim.
 

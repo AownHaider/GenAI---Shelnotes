@@ -45,6 +45,20 @@ export function claimInWords(claim: string, text: string) {
   return hits >= Math.max(1, Math.ceil(cw.length * 0.6)) || (key.length >= 5 && ws.some(x => sameWord(key, x)));
 }
 
+/**
+ * Is a category benefit ("High protein or filling") one of the points of the intended message? Each part of
+ * the label ("high protein", "filling") is checked against the message with the same word rule as claims.
+ * Such a benefit is shown as "part of your message": a consumer who took away only that point got part of it.
+ */
+const GENERIC = new Set(["good", "feel", "feels", "work", "works", "visible", "results", "makes", "very", "great"]);
+export function partOfMessage(benefitLabel: string, intended: string) {
+  const ws = words(intended);
+  // A benefit word matches a message word with the same stem: the claim rule, or the same first four letters ("tastes", "tasty").
+  const same = (w: string, x: string) => sameWord(w, x) || (w.length >= 4 && x.length >= 4 && w.slice(0, 4) === x.slice(0, 4));
+  return benefitLabel.split(/\s+or\s+|\s*\/\s*|,\s*|\s+and\s+/i).some(ph =>
+    claimWords(ph).filter(w => w.length >= 4 && !GENERIC.has(w)).some(w => ws.some(x => same(w, x))));
+}
+
 export async function scoreResponses(cfg: StudyConfig, agents: Map<string, Agent>, responses: AgentResponse[], usage: Usage): Promise<ScoredResponse[]> {
   const ok = responses.filter(r => !r.error && r.unaided && r.aided);
   const field: Record<Exclude<Construct, "believability">, (r: AgentResponse) => string> = {
@@ -247,6 +261,7 @@ export function packElements(cfg: StudyConfig, raws: AgentResponse[], rows: Scor
 export async function analyse(cfg: StudyConfig, market: MarketPack, agents: Map<string, Agent>, responses: AgentResponse[], scored: ScoredResponse[], usage: Usage, seed: number) {
   const segNames = market.segments.map(s => s.name ?? s.id);
   const cat = CATEGORIES[cfg.category];
+  const parts = new Set(cat.benefits.filter(b => partOfMessage(b.label, cfg.intended_message)).map(b => b.id));
   const respBy = new Map(responses.map(r => [r.agent_id + "|" + r.design_id, r]));
   const designs = [];
   for (const d of cfg.designs) {
@@ -254,12 +269,14 @@ export async function analyse(cfg: StudyConfig, market: MarketPack, agents: Map<
     const raws = rows.map(r => respBy.get(r.agent_id + "|" + r.design_id)!).filter(Boolean);
     const claims = cfg.claims.map(c => {
       const cs = rows.map(r => r.claims.find(x => x.claim_id === c.id)!).filter(Boolean);
-      const seen = cs.filter(x => x.noticed === 1);
+      // Awareness funnel rule: whoever named the claim unprompted also noticed it, so the prompted figure counts
+      // them too and can never be lower than the unprompted one. Understanding is then judged among all of them.
+      const seen = (x: (typeof cs)[number]) => x.noticed === 1 || x.unaided === 1;
       return {
         claim_id: c.id, text: c.text,
         unaided: wilson(cs.filter(x => x.unaided).length, cs.length),
-        noticed: wilson(seen.length, cs.length),
-        understood: wilson(cs.filter(x => x.noticed === 1 && x.understood).length, cs.length),
+        noticed: wilson(cs.filter(seen).length, cs.length),
+        understood: wilson(cs.filter(x => seen(x) && x.understood).length, cs.length),
         believed: bootMean(cs.map(x => x.believe.top2), seed + 11),
         misreadings: raws.map(r => ({ agent_id: r.agent_id, text: r.aided.claims.find(x => x.claim_id === c.id)?.understood_as ?? "" }))
           .filter((m, i) => cs[i] && !cs[i].understood && m.text).slice(0, 5),
@@ -287,8 +304,10 @@ export async function analyse(cfg: StudyConfig, market: MarketPack, agents: Map<
       kpis: kpis(rows, seed),
       message_match: {
         mean: bootMean(rows.map(r => r.message_match), seed + 3), matched: wilson(rows.filter(r => r.message_hit).length, rows.length),
+        // Took away only one point of the intended message (a benefit that is part of it), not the whole message.
+        partial: wilson(rows.filter(r => parts.has(r.took_away)).length, rows.length),
         took_away: [{ id: "intended", label: "Your intended message" }, ...cat.benefits, { id: "unclear", label: "Nothing clear" }]
-          .map(b => ({ id: b.id, label: b.label, share: rows.length ? Math.round((rows.filter(r => r.took_away === b.id).length / rows.length) * 1000) / 1000 : 0 }))
+          .map(b => ({ id: b.id, label: b.label, part_of_message: parts.has(b.id), share: rows.length ? Math.round((rows.filter(r => r.took_away === b.id).length / rows.length) * 1000) / 1000 : 0 }))
           .filter(b => b.share > 0).sort((a, b) => b.share - a.share),
       },
       claims, segments: bySeg, drivers: drv,
