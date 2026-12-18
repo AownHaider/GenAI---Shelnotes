@@ -39,6 +39,7 @@ export async function suggestRedesign(id: string, user: { uid: string; email: st
   const db = await store();
   const doc = await getStudy(id, user.uid) as StudyDoc & { redesigns_used?: number };
   if (doc.status !== "complete") throw new StudyError("The study has not finished yet.", 409);
+  if ((doc as { redesign_test?: boolean }).redesign_test) throw new StudyError("This study already tests a suggested redesign.", 409);
   if ((doc.redesigns_used ?? 0) >= plan.limits.redesigns_per_study) throw new StudyError(limitMessage(plan.plan, `${plan.limits.redesigns_per_study} suggested redesigns per study`), 402);
   const res = await db.get<{ results: { verdict?: { lead_design?: string; actions?: { title: string; detail: string }[] } } }>(`${COL}/${id}/results`, "latest");
   const v = res?.results?.verdict;
@@ -86,5 +87,7 @@ export async function testRedesign(id: string, redesignId: string, user: Authent
     audience: doc.audience, audience_label: doc.audience_label, n_per_design: doc.n_per_design, parent_id: id,
   });
   await chargeStudy(user, input.n_per_design ?? 60, input.designs.length);
-  return createStudy(input, user);
+  const st = await createStudy(input, user);
+  await db.merge(COL, st.id, { redesign_test: true });
+  return { ...st, redesign_test: true };
 }

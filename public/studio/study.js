@@ -158,7 +158,7 @@ function summary(d, r, st) {
   return `<div class="verdict" style="align-items:start"><div class="card"><h2 class="st-h2">${esc(v.headline)}</h2>
       <p class="note">Strongest with <b>${esc(v.strongest_segment || 'n/a')}</b>, weakest with <b>${esc(v.weakest_segment || 'n/a')}</b>.</p>
       <div style="margin-top:14px">${v.actions.length ? v.actions.map((a, i) => `<div class="action"><b class="n">${i + 1}</b><div><b>${esc(a.title)}</b><p class="note">${esc(a.detail)}</p></div></div>`).join('') : '<p class="note">No major issues flagged by the rules.</p>'}</div>
-      ${v.actions.length ? '<div id="redesign" class="redesign"></div>' : ''}
+      ${v.actions.length && !isRedesignTest(st) ? '<div id="redesign" class="redesign"></div>' : ''}
       ${depthLeft ? depth : ''}</div>
     <div class="card"><h3 class="st-h3">Did the message land?</h3><div class="kpi"><span class="big">${pct(d.message_match.matched.value)}</span>
       <span class="ci">took away your intended message (95% CI ${pct(d.message_match.matched.lo)} to ${pct(d.message_match.matched.hi)})</span></div>
@@ -281,6 +281,8 @@ function pack(d) {
   <p class="note" style="margin-top:10px">The map predicts where contrast and colour pull the eye first (a saliency model from eye-tracking research). It does not read words or recognise faces or brands, so treat it as a contrast check, not eye tracking.</p>`;
 }
 // ---------------------------------------------------------------- suggested redesign
+// A study that is itself a redesign test (current vs suggested) does not offer another redesign.
+const isRedesignTest = st => !!st?.redesign_test || (st?.config?.designs || []).some(d => d.label === 'Suggested redesign');
 // The fixes above, drawn onto the leading design by an image model (n8n workflow "G09 Suggest redesign").
 async function bindRedesign(st, r) {
   const box = $('#redesign'); if (!box) return;
@@ -294,19 +296,12 @@ async function bindRedesign(st, r) {
       <span class="row" style="gap:8px"><button class="button dark small" data-rd="test">Test this redesign</button><button class="button outline small" data-rd="make">Draw another</button><a class="button quiet small" download="${esc(st.title)} redesign.jpg" href="${rd.image}">Download</a></span></div>
       <div class="rd-pair">${now ? `<figure><img src="${now}" alt="Current design"><figcaption>Now</figcaption></figure>` : ''}<figure><img src="${rd.image}" alt="Suggested redesign"><figcaption>Suggested</figcaption></figure></div>
       <p class="note"><b>Changes asked for:</b> ${(rd.fixes || []).map(f => esc(f.title)).join('; ')}.${rd.notes?.length ? ` <b>The model says it:</b> ${rd.notes.map(esc).join(' ')}` : ''}</p>
-      <p class="note">A concept mock-up for discussion, not print-ready artwork. Any new wording is an example: check it is true before you print. Test this redesign runs it against your current design with this study's settings.</p>`;
-    // Runs straight away with this study's settings: one confirmation, then fieldwork.
-    box.querySelector('[data-rd="test"]').onclick = () => {
-      const n = st.n_per_design;
-      const c = box.querySelector('.rd-confirm') || box.appendChild(Object.assign(document.createElement('div'), { className: 'rd-confirm card' }));
-      c.innerHTML = `<p>Run a new study: your current design against the suggested redesign, ${n} consumers each (${n * 2} in all), with this study's market, audience, places, price, message and claims. It counts as one study on your plan.</p>
-        <span class="row" style="gap:8px;margin-top:10px"><button class="button dark small" data-rd="go">Run it</button><button class="button quiet small" data-rd="cancel">Cancel</button></span>`;
-      c.querySelector('[data-rd="cancel"]').onclick = () => c.remove();
-      c.querySelector('[data-rd="go"]').onclick = async ev => {
-        const b = ev.currentTarget; b.disabled = true; b.textContent = 'Building the market…';
-        try { const ns = await api(`/api/v2/studies/${st.id}/redesign/${rd.id}`, {}); go('#/study/' + ns.id + '/fieldwork'); }
-        catch (e) { b.disabled = false; b.textContent = 'Run it'; c.querySelector('p').innerHTML = esc(e.message || 'The study could not be started.') + (e.status === 402 ? ' <a href="#/pricing">See pricing</a>' : ''); }
-      };
+      <p class="note">A concept mock-up for discussion, not print-ready artwork. Any new wording is an example: check it is true before you print. Test this redesign runs it against your current design straight away, with this study's settings and consumers per design; it counts as one study on your plan.</p>`;
+    // Runs straight away with this study's settings and goes to fieldwork.
+    box.querySelector('[data-rd="test"]').onclick = async ev => {
+      const b = ev.currentTarget; b.disabled = true; b.textContent = 'Building the market…';
+      try { const ns = await api(`/api/v2/studies/${st.id}/redesign/${rd.id}`, {}); go('#/study/' + ns.id + '/fieldwork'); }
+      catch (e) { b.disabled = false; b.textContent = 'Test this redesign'; toast((e.message || 'The study could not be started.') + (e.status === 402 ? ' See the Pricing page.' : '')); }
     };
     bindMake();
   };
