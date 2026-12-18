@@ -170,8 +170,8 @@ export async function wizardView(main, from, draftId) {
       <p>${total} synthetic consumers from ${esc(m.name)} (${W.n_per_design} per design), sampled in proportion to the segments.</p>
       <ol class="note" style="padding-left:18px"><li>Each consumer is grounded in their own survey answers and the local shopping context.</li>
       <li>They meet the packaging at their processing depth: a 2 to 3 second glance at a low-resolution view, or a closer look.</li>
-      <li>Unaided: first noticed, recall, takeaway, appeal, clarity, distinctiveness, value, purchase intent.</li>
-      <li>Aided: each claim noticed, understood and believed; a means-end ladder; benefit importance${nD > 1 ? '; forced choice between designs' : ''}.</li>
+      <li>Unprompted: first noticed, recall, takeaway, appeal, clarity, distinctiveness, value, purchase intent.</li>
+      <li>Prompted: each claim noticed, understood and believed; a means-end ladder; benefit importance${nD > 1 ? '; forced choice between designs' : ''}.</li>
       <li>Free-text answers are scored on 1 to 5 scales by semantic similarity rating, then analysed with bootstrap intervals.</li></ol>
       <p class="note">About ${total * 2} model calls · runs in roughly ${Math.max(1, Math.round(total / 30))} to ${Math.max(2, Math.round(total / 15))} minutes.</p></div></div>`;
   }

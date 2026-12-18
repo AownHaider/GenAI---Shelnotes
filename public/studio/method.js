@@ -34,8 +34,8 @@ export async function methodView(main) {
   <p>How carefully someone looks at a package depends on motivation (how much the category matters to them, how much the price matters to their budget) and ability (education and the time the shopping channel allows). Low-elaboration consumers get a two-to-three-second glance at a small image in which fine print cannot be read; high-elaboration consumers look closely. So "nobody noticed the claim" can be a genuine finding.</p>
 
   <h2 class="st-h2">A standard packaging test protocol</h2>
-  <ol><li><b>Unaided</b>, before any claims are shown: what caught their eye, what they remember, what the product is, the main message, and their reactions on appeal, clarity, distinctiveness, value and purchase intent, all in their own words.</li>
-  <li><b>Aided</b>: whether each claim was noticed, understood and believed; a means-end ladder from product feature to personal value (Reynolds and Gutman); benefit importance; and, with several designs, a forced choice.</li></ol>
+  <ol><li><b>Unprompted</b>, before any claims are shown: what caught their eye, what they remember, what the product is, the main message, and their reactions on appeal, clarity, distinctiveness, value and purchase intent, all in their own words.</li>
+  <li><b>Prompted</b>, once the claims are shown: whether each claim was noticed, understood and believed; a means-end ladder from product feature to personal value (Reynolds and Gutman); benefit importance; and, with several designs, a forced choice.</li></ol>
   <p>Free-text answers are turned into 1 to 5 ratings with semantic similarity rating (Maier et al., 2025): each answer is compared in meaning with reference statements for every point on the scale. This matches real people's rating distributions much better than asking an AI for a number.</p>
 
   <h2 class="st-h2">Statistics, not anecdotes</h2>

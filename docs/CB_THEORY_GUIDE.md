@@ -105,13 +105,13 @@ A rule for answering: say what the theory says, how we used it, and where we sim
 
 ---
 
-## 7. The pack-test protocol: unaided first, then aided
+## 7. The pack-test protocol: unprompted first, then prompted
 
-**What it is.** Standard practice in advertising and pack research: ask open questions before showing anything (unaided), then show the claims and ask about each (aided). Showing the claims first would contaminate the open answers.
+**What it is.** Standard practice in advertising and pack research: ask open questions before showing anything (unprompted, also called unaided), then show the claims and ask about each (prompted, also called aided). Showing the claims first would contaminate the open answers.
 
-**The funnel (mentioned unprompted, noticed when shown, understood, believed).** It follows McGuire's (1976) information-processing chain: exposure, attention, comprehension, yielding (acceptance), retention, behaviour. A claim can fail at any step: not seen, seen but misunderstood, understood but not believed.
+**The funnel (noticed unprompted, noticed prompted, understood, believed).** It follows McGuire's (1976) information-processing chain: exposure, attention, comprehension, yielding (acceptance), retention, behaviour. A claim can fail at any step: not seen, seen but misunderstood, understood but not believed.
 
-**Recall versus recognition.** "Mentioned unprompted" is recall (harder); "noticed when shown" is recognition (easier). Recognition overstates; people and AIs say yes easily (acquiescence or yea-saying; Krosnick, 1991, satisficing). That is why we treat the unprompted figure as the stricter test, and why we tightened how it is coded.
+**Recall versus recognition.** "Noticed, unprompted" is recall (harder); "noticed, prompted" is recognition (easier). Recognition overstates; people and AIs say yes easily (acquiescence or yea-saying; Krosnick, 1991, satisficing). That is why we treat the unprompted figure as the stricter test, and why we tightened how it is coded.
 
 **Believability.** Claim credibility drives persuasion; sceptical consumers discount claims. Our scepticism index lets you see who doubts which claim.
 
@@ -206,6 +206,6 @@ A rule for answering: say what the theory says, how we used it, and where we sim
 - **Why WVS?** It is the only free, nationally representative values survey run to one design across many countries, including Pakistan.
 - **Are the personas real people?** No. They are synthetic, built from real weighted respondents, with answers borrowed from similar respondents.
 - **How do you know it works?** Validation on 9 markets (grounded beats a chat persona by 20%), the A10 test set, and the real-shopper calibration. We also report where it does not work: too little spread in answers.
-- **Why does "noticed" say 99% but "mentioned unprompted" 0%?** Recognition versus recall; AIs and people say yes when shown. Recall is the stricter test.
+- **Why does "noticed, prompted" say 99% but "noticed, unprompted" 0%?** Recognition versus recall; AIs and people say yes when shown. Recall is the stricter test.
 - **Why are need-states sometimes named after a benefit that is low on their own list?** They are named by what sets them apart from other shoppers, as in Haley's method.
 - **What would you not trust it with yet?** Final launch decisions without real shoppers; small differences between close designs; markets where segments are unstable (India, UK, Bangladesh are flagged).
