@@ -32,7 +32,7 @@ Deadline: Fri 18 Dec 2026, 11:59 pm PKT.
 - Suggested redesign (gemini image model via OpenRouter), "Test this redesign" runs directly, monthly cap (Free 4 / Pro 60 per 30 days).
 - Competitor study ("Compare with a competitor"): wizard finds competitor pack photos (product databases, then OpenRouter web search fallback, vision-checked). Last fix: brand-site pages without og:image, icon images skipped, photos under 300 px refused.
 
-## Done: Head to head view for competitor studies (built, deployed; check screenshot on study 0539ff83)
+## Done: Head to head view for competitor studies (built, deployed; check screenshot on study 0539ff83) Forced-choice letter bug fixed after it; old studies need a new run (not just re-analysis). Not yet verified with a live new study.
 User's complaint: competitor study results look like a single study (only forced-choice card + headline). Build a meaningful head-to-head section shown ONLY when a design has competitor:true. Nothing redundant.
 Plan:
 1. analysis.ts analyse(): when cfg.designs.some(d => d.competitor), add result.head_to_head:

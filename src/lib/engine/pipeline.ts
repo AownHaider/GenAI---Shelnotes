@@ -8,7 +8,7 @@ import type { Agent, MarketPack } from "./markets";
 import { classifyPack } from "./market-math";
 import { locale } from "./locale";
 import { groundingText, type Depth } from "./persona";
-import { stage1Request, stage2Request, sanitizeUnaided, type AgentResponse, type AidedAnswer, type StudyConfig, type UnaidedAnswer, type Assignment } from "./protocol";
+import { stage1Request, stage2Request, sanitizeUnaided, choiceDesign, type AgentResponse, type AidedAnswer, type StudyConfig, type UnaidedAnswer, type Assignment } from "./protocol";
 import { analyse, scoreResponses, type ScoredResponse } from "./analysis";
 import { CONSTRUCTS, scoreTexts, type Construct } from "./ssr";
 import { cosine, embed } from "./llm";
@@ -117,18 +117,19 @@ export function fieldworkStage2(input: FieldworkInput, s1: BatchResult<UnaidedAn
   });
 }
 
-export function assembleInterviews(batch: Assignment[], s1: BatchResult<UnaidedAnswer>[], s2: BatchResult<AidedAnswer>[]): AgentResponse[] {
+export function assembleInterviews(batch: Assignment[], s1: BatchResult<UnaidedAnswer>[], s2: BatchResult<AidedAnswer>[], cfg?: StudyConfig, seed = 0): AgentResponse[] {
   return batch.map((x, i) => {
     const u = s1[i], a = s2[i];
     const base = { agent_id: x.agent.id, design_id: x.design.id, depth: x.depth };
     if (!u.ok) return { ...base, unaided: null as never, aided: null as never, error: u.error };
     if (!a || !a.ok) return { ...base, unaided: u.value, aided: null as never, error: a?.error ?? "stage 2 skipped" };
-    return { ...base, unaided: sanitizeUnaided(u.value), aided: a.value };
+    const aided = cfg && a.value.choice !== undefined ? { ...a.value, choice: choiceDesign(a.value.choice as never, x.agent.id, cfg, seed) } : a.value;
+    return { ...base, unaided: sanitizeUnaided(u.value), aided };
   });
 }
 
 export function fieldworkAssemble(input: FieldworkInput, s1: BatchResult<UnaidedAnswer>[], s2: BatchResult<AidedAnswer>[]) {
-  return assembleInterviews(assignments(input), s1, s2);
+  return assembleInterviews(assignments(input), s1, s2, input.cfg, input.seed);
 }
 
 /** Score one batch: semantic similarity ratings, claim recall, message takeaway. */
