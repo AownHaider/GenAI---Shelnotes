@@ -275,7 +275,7 @@ export async function finalize(id: string, uid: string) {
     // studies fielded before scoring moved into the fieldwork step
     const unscored = rdocs.filter(d => !d.scored).flatMap(d => d.responses);
     if (unscored.length) scored.push(...await scoreResponses(cfg, new Map(agents.map(a => [a.id, a])), unscored, emptyUsage()));
-    const { results, usage } = await runAnalysis({ cfg: { ...cfg, designs: cfg.designs.map(d => ({ id: d.id, label: d.label, image: "" })) },
+    const { results, usage } = await runAnalysis({ cfg: { ...cfg, designs: cfg.designs.map(d => ({ id: d.id, label: d.label, image: "", ...(d.competitor ? { competitor: true } : {}) })) },
       market: getMarket(doc.config.market), agents, responses, scored, seed: doc.seed }, runCtx(doc));
     await db.set(`${COL}/${id}/results`, "latest", { generated_at: new Date().toISOString(), results, scored: compactScored(scored) });
     await db.merge(COL, id, { status: "complete", backend: backendName(), failed: responses.filter(r => r.error).length, usage: addUsage(fieldUsage, usage), updated_at: new Date().toISOString() });
