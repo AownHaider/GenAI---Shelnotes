@@ -274,6 +274,9 @@ export function matchNeedState(ns: ShopperInput["need_states"], ratings: Record<
 
 const txt = (v: unknown, max = 500) => plainText(v, max); // shopper text: tags removed
 const clamp5 = (v: unknown) => { const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= 5 ? n : null; };
+// Numbers typed or sent by a shopper are kept only when they are plausible; anything else is stored as unknown.
+const within = (v: unknown, lo: number, hi: number) => { const n = Number(v); return typeof v !== "boolean" && v !== null && v !== "" && Number.isFinite(n) && n >= lo && n <= hi ? Math.round(n) : null; };
+const ageOf = (v: unknown) => within(v, 16, 100);
 const obj = (v: unknown) => (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
 
 export async function scoreShopper(input: ShopperInput, usage: Usage) {
@@ -318,14 +321,14 @@ export async function scoreShopper(input: ShopperInput, usage: Usage) {
   return {
     record: {
       design_id,
-      demographics: { age: Number(demo.age) || null, sex: txt(demo.sex, 10) || null, region: txt(demo.region, 60) || null, urban: txt(demo.urban, 10) || null, education: txt(demo.education, 10) || null },
+      demographics: { age: ageOf(demo.age), sex: txt(demo.sex, 10) || null, region: txt(demo.region, 60) || null, urban: txt(demo.urban, 10) || null, education: txt(demo.education, 10) || null },
       answers, indices: cls.indices, segment: cls.segment, posterior: cls.posterior.map(p => Math.round(p * 1000) / 1000),
       unaided: { first_noticed: txt(unaided.first_noticed), recall: txt(unaided.recall), main_message: main, ...texts, likes: txt(unaided.likes), dislikes: txt(unaided.dislikes) },
       claims: input.claims.map(c => { const x = claimsIn.find(y => y.claim_id === c.id) ?? {}; return { claim_id: c.id, noticed: ["yes", "no", "unsure"].includes(String(x.noticed)) ? x.noticed : "unsure", understood_as: txt(x.understood_as), belief_text: txt(x.belief_text) }; }),
       stated: { purchase_intent: clamp5(stated.purchase_intent), appeal: clamp5(stated.appeal) },
       benefit_importance, need_state: ns?.id ?? null,
       ssr, message_match: Math.round(cosine(mv, iv) * 1000) / 1000,
-      twin_id: twin?.id ?? null, exposure_ms: Number(body.exposure_ms) || null,
+      twin_id: twin?.id ?? null, exposure_ms: within(body.exposure_ms, 0, 600_000),
       // Keyboard mashing is kept but marked, so the owner can see it and leave it out.
       quality: looksLikeJunk([main, texts.purchase_intent, texts.appeal, txt(unaided.first_noticed)]) ? "junk" : "ok",
     },

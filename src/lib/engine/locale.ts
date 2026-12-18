@@ -113,3 +113,14 @@ export const LOCALE: Record<string, MarketLocale> = {
 export function locale(code: string): MarketLocale {
   return LOCALE[code] ?? { ...LOCALE.USA, name: code, in_country: "", currency: "", context: [] };
 }
+
+/**
+ * The shelf prices a study accepts: from a hundredth of price_ref to 200 times it
+ * (Pakistan PKR 5 to 100,000; United States USD 0.05 to 1,000). Wide enough for any
+ * single packaged grocery or personal care item, narrow enough that a typo such as
+ * an extra row of zeros is caught instead of reaching the consumers.
+ */
+export function priceBounds(code: string): { min: number; max: number } {
+  const ref = locale(code).price_ref;
+  return { min: ref / 100, max: ref * 200 };
+}

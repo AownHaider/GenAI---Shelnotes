@@ -24,7 +24,7 @@ function intro() {
 
 function demographics() {
   page(`<p class="eyebrow"><i></i>1 of 4 · About you</p><h2 class="st-h2" style="margin:12px 0 18px">A little about you</h2>
-    <div class="grid2"><div class="field"><label for="age">Age</label><input id="age" type="number" min="16" max="99"></div>
+    <div class="grid2"><div class="field"><label for="age">Age</label><input id="age" type="number" inputmode="numeric" min="16" max="100" step="1"></div>
     <div class="field"><label for="sex">Sex</label><select id="sex"><option value="">Choose…</option><option value="female">Female</option><option value="male">Male</option></select></div></div>
     <div class="field"><label for="region">${esc(info.region_label || 'Region')}</label><select id="region"><option value="">Choose…</option>${info.regions.map(r => `<option>${esc(r)}</option>`).join('')}</select></div>
     <div class="grid2"><div class="field"><label for="urban">Where you live</label><select id="urban"><option value="">Choose…</option><option value="urban">City or town</option><option value="rural">Village / rural area</option></select></div>
@@ -32,7 +32,8 @@ function demographics() {
     <p class="err" id="err"></p><button class="button dark" id="go">Continue</button>`);
   $('#go').onclick = () => {
     A.demographics = { age: Number($('#age').value), sex: $('#sex').value, region: $('#region').value, urban: $('#urban').value, education: $('#edu').value };
-    if (!(A.demographics.age >= 16) || !A.demographics.sex) { $('#err').textContent = 'Please add your age and sex.'; return; }
+    if (!$('#age').value || !A.demographics.sex) { $('#err').textContent = 'Please add your age and sex.'; return; }
+    if (!Number.isInteger(A.demographics.age) || A.demographics.age < 16 || A.demographics.age > 100) { $('#err').textContent = 'Please enter your age in years, from 16 to 100.'; return; }
     next();
   };
 }
@@ -66,7 +67,7 @@ function ready() {
   };
 }
 
-const ta = (id, label, ph = '') => `<div class="field"><label for="${id}">${label}</label><textarea id="${id}" style="min-height:60px" placeholder="${esc(ph)}"></textarea></div>`;
+const ta = (id, label, ph = '') => `<div class="field"><label for="${id}">${label}</label><textarea id="${id}" maxlength="500" style="min-height:60px" placeholder="${esc(ph)}"></textarea></div>`;
 function unaided() {
   page(`<p class="eyebrow"><i></i>4 of 4 · What you noticed</p><h2 class="st-h2" style="margin:12px 0 16px">In your own words</h2>
     ${ta('first_noticed', 'What caught your eye first?')}
@@ -111,7 +112,7 @@ function claims() {
   page(`<h2 class="st-h2" style="margin:12px 0 6px">The brand's claims</h2><p class="note" style="margin-bottom:16px">The brand says the packaging communicates these. Be honest: it's fine if you didn't notice them.</p>
     ${info.claims.map(c => `<div class="card" style="margin-bottom:12px;padding:16px"><b>“${esc(c.text)}”</b>
       <div class="chips" style="margin:10px 0">${['yes', 'no', 'unsure'].map(v => `<button class="chip" data-c="${c.id}" data-v="${v}">${v === 'yes' ? 'I noticed it' : v === 'no' ? "Didn't notice" : 'Not sure'}</button>`).join('')}</div>
-      <input type="text" data-b="${c.id}" placeholder="Do you believe it? Why?"></div>`).join('')}
+      <input type="text" data-b="${c.id}" maxlength="500" placeholder="Do you believe it? Why?"></div>`).join('')}
     <p class="err" id="err"></p><button class="button dark" id="go">Submit</button>`);
   const noticed = {};
   main.onclick = e => { const c = e.target.closest('[data-c]'); if (!c) return; noticed[c.dataset.c] = c.dataset.v; $$(`[data-c="${c.dataset.c}"]`).forEach(b => b.setAttribute('aria-pressed', String(b === c))); };

@@ -3,7 +3,7 @@
 // batches (client- or n8n-driven, each well under the serverless time limit) ->
 // analyse (SSR scoring, statistics) -> results; plus ask, human test, iterate.
 import { randomUUID } from "node:crypto";
-import { locale } from "./locale";
+import { locale, priceBounds } from "./locale";
 import { getAgents, getMarket, isMarket, sampleAgents, type Agent, type AudienceFilter, type MarketCode } from "./markets";
 import { CATEGORIES, isCategory } from "./categories";
 import { CHANNELS, processingDepth, type Channel, type Depth } from "./persona";
@@ -50,9 +50,11 @@ export class GuardError extends StudyError {
 }
 
 const s = (v: unknown, max: number, name: string) => {
-  if (typeof v !== "string" || !v.trim() || v.length > max) throw new StudyError(`${name} must be text of at most ${max} characters.`);
+  if (typeof v !== "string" || !v.trim()) throw new StudyError(`${name} is missing.`);
+  if (v.trim().length > max) throw new StudyError(`${name} is too long: keep it to ${max} characters.`);
   return v.trim();
 };
+const money = (v: number, cur: string) => `${cur} ${v.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 
 export interface CreateInput {
   title: string; objective: Objective; market: MarketCode; product_name: string; category: string; price: number; price_shown?: boolean;
@@ -71,10 +73,20 @@ export function parseCreate(body: Record<string, unknown>): CreateInput {
   const objective = (typeof body.objective === "string" && body.objective in OBJECTIVES ? body.objective : "communication") as Objective;
   // Without a shown price, a typical everyday price for the market only sets how closely consumers look.
   const price_shown = body.price_shown !== false;
-  const price = price_shown ? Number(body.price) : locale(body.market).price_ref * 0.5;
-  if (!Number.isFinite(price) || price <= 0 || price > 1e6) throw new StudyError("Enter a valid price.");
+  // The price goes into every consumer's prompt and sets the stakes of the decision, so it must be a plain
+  // number within a sensible range for the market (see priceBounds).
+  const pb = priceBounds(body.market), cur = locale(body.market).currency;
+  const rawPrice = typeof body.price === "number" ? body.price : typeof body.price === "string" && /^\s*\d+(\.\d+)?\s*$/.test(body.price) ? Number(body.price) : NaN;
+  const price = price_shown ? Math.round(rawPrice * 100) / 100 : locale(body.market).price_ref * 0.5;
+  if (!Number.isFinite(price) || price < pb.min || price > pb.max) throw new StudyError(`Enter a shelf price between ${money(pb.min, cur)} and ${money(pb.max, cur)}, or judge the packaging without a price.`);
   const claims = Array.isArray(body.claims) ? body.claims.filter(c => typeof c === "string" && c.trim()).map(c => s(c, 140, "Each claim")) : [];
   if (claims.length < 1 || claims.length > 6) throw new StudyError("List between one and six claims, most important first.");
+  const seen = new Set<string>();
+  for (const c of claims) {
+    const k = c.toLowerCase().replace(/\s+/g, " ");
+    if (seen.has(k)) throw new StudyError(`The claim "${c}" is listed twice. Each claim should be different.`);
+    seen.add(k);
+  }
   const designs = Array.isArray(body.designs) ? body.designs : [];
   if (designs.length < 1 || designs.length > 3) throw new StudyError("Upload between one and three designs.");
   const parsedDesigns = designs.map((d, i) => {
@@ -84,6 +96,8 @@ export function parseCreate(body: Record<string, unknown>): CreateInput {
     return { label: typeof o.label === "string" && o.label.trim() ? o.label.trim().slice(0, 60) : `Design ${"ABC"[i]}`, image: o.image, glance_image: glance };
   });
   const n = Math.round(Number(body.n_per_design ?? 60));
+  // NaN would slip past the plan limit check (NaN > 50 is false), so anything that is not a number is refused.
+  if (!Number.isFinite(n) || n < 20 || n > 200) throw new StudyError("Choose between 20 and 200 consumers per design.");
   const aud = (body.audience && typeof body.audience === "object" ? body.audience : {}) as AudienceFilter;
   const arr = (v: unknown) => (Array.isArray(v) ? v.filter(x => typeof x === "string" || typeof x === "number").slice(0, 20) as never[] : undefined);
   // Guardrail: set-up text goes into every consumer's prompt, so markup and instructions aimed at the model are refused.
@@ -97,7 +111,7 @@ export function parseCreate(body: Record<string, unknown>): CreateInput {
     designs: parsedDesigns,
     audience: { age_bands: arr(aud.age_bands), sexes: arr(aud.sexes), urban: arr(aud.urban), regions: arr(aud.regions), education: arr(aud.education), income: arr(aud.income) },
     audience_label: typeof body.audience_label === "string" ? body.audience_label.slice(0, 200) : "Everyone in the market",
-    n_per_design: Math.max(20, Math.min(n, 200)),
+    n_per_design: n,
     parent_id: typeof body.parent_id === "string" ? body.parent_id.slice(0, 80) : undefined,
   };
 }
@@ -175,7 +189,11 @@ export function publicStudy(doc: StudyDoc) {
   };
 }
 
+/** Study ids are UUIDs; anything else (slashes, dots, very long strings) is treated as missing before it reaches the store. */
+export const validStudyId = (id: unknown): id is string => typeof id === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(id);
+
 export async function getStudy(id: string, uid: string): Promise<StudyDoc> {
+  if (!validStudyId(id)) throw new StudyError("Study not found.", 404);
   const db = await store();
   const doc = await db.get<StudyDoc>(COL, id);
   if (!doc || doc.owner_uid !== uid) throw new StudyError("Study not found.", 404);

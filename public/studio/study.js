@@ -147,7 +147,7 @@ function summary(d, r, st) {
     ${ciRows(r.choice.overall.map((c, i) => ({ label: c.label, value: c.share.value, lo: c.share.lo, hi: c.share.hi, n: c.share.n, color: SEG_COLORS[i] })), { min: 0, max: 1, fmt: x => Math.round(x * 100) + '%', ref: 1 / r.choice.overall.length })}
     ${(r.comparison || []).map(c => `<p class="note">Purchase intent ${c.a} vs ${c.b}: difference ${fmt2(c.purchase.diff)} (permutation p = ${c.purchase.p}). ${c.purchase.p < 0.05 ? '<b>Significant.</b>' : 'Not significant at 5%.'}</p>`).join('')}</div>` : '';
   // "How closely they looked" goes under whichever card is shorter, so neither card leaves a gap.
-  const depth = `<div class="label" style="margin-top:18px">How closely they looked</div><p class="note" style="margin-bottom:8px">Some shoppers only glance at a package; others take a closer look, depending on how much the category and price matter to them.</p>${shareBar([{ label: 'Glanced', value: d.depth.glance / d.n, color: '#ff821b' }, { label: 'Looked closely', value: d.depth.considered / d.n, color: '#2588fb' }])}
+  const depth = `<div class="label" style="margin-top:18px">How closely they looked</div><p class="note" style="margin-bottom:8px">Some shoppers only glance at a package; others take a closer look, depending on how much the category and price matter to them.</p>${shareBar([{ label: 'Glanced', value: d.n ? d.depth.glance / d.n : 0, color: '#ff821b' }, { label: 'Looked closely', value: d.n ? d.depth.considered / d.n : 0, color: '#2588fb' }])}
       ${d.by_depth.map(b => `<p class="note">${b.mode === 'glance' ? 'Glancers' : 'Close lookers'} (n=${b.n}): ${pct(b.message_hit ?? null)} got the message, clarity ${num(b.clarity, 2)}</p>`).join('')}`;
   const depthLeft = v.actions.length <= 1 && (d.message_match.took_away || []).length >= 2;
   // Benefits that are one point of the intended message are labelled as such, after the full message.
@@ -242,7 +242,7 @@ function why(d) {
   // direction between runs of the same study, so it is not shown.
   return `<div class="card"><h3 class="st-h3">The deeper reasons they care</h3><p class="note">The feature that matters most to each consumer, what it does for them, and the value behind it (for example: 15g protein, keeps me full, so I stay healthy). It shows which deeper motives the packaging should speak to.</p>
     <div class="label" style="margin-top:12px">Personal values mentioned most</div>
-    ${ciRows(d.ladders.values.slice(0, 6).map(v => ({ label: v.label, value: v.count / d.n })), { min: 0, max: Math.max(0.3, ...d.ladders.values.map(v => v.count / d.n)), fmt: v => Math.round(v * 100) + '%' })}
+    ${ciRows(d.ladders.values.slice(0, 6).map(v => ({ label: v.label, value: d.n ? v.count / d.n : null })), { min: 0, max: Math.min(1, Math.max(0.3, ...d.ladders.values.map(v => (d.n ? v.count / d.n : 0)))), fmt: v => Math.round(v * 100) + '%' })}
     <div class="label" style="margin-top:14px">How consumers connect the product to their lives</div>
     
     ${d.ladders.chains.map(c => `<div class="theme"><span class="count">${c.count} ${c.count === 1 ? 'consumer' : 'consumers'}</span><div>${esc(c.label)}</div></div>`).join('')}</div>`;
@@ -316,7 +316,8 @@ async function bindAsk(st) {
   // Bind the form first: if the past questions load slowly, pressing Ask must not reload the page.
   $('#ask-form').onsubmit = async e => {
     e.preventDefault();
-    const q = $('#ask-q').value.trim(); if (!q) return;
+    const q = $('#ask-q').value.trim();
+    if (q.length < 5) { $('#ask-out').innerHTML = '<p class="err">Type a question of at least 5 characters.</p>'; return; }
     const tgt = $('#ask-target').value;
     $('#ask-out').innerHTML = '<p class="note">Asking consumers…</p>';
     try { const a = await api(`/api/v2/studies/${st.id}/ask`, { question: q, n: Number($('#ask-n').value), ...(tgt === 'all' ? {} : tgt[0] === 'n' ? { need_state: Number(tgt.slice(1)) } : { segment: Number(tgt) }) }); $('#ask-out').innerHTML = renderAsk(a); $('#ask-q').value = ''; st.asks_used = (st.asks_used ?? 0) + 1; }

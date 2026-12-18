@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { locale } from "./locale";
 import { getAgents, getMarket, computeIndices, type MarketCode } from "./markets";
-import { COL, StudyError, getStudy, runCtx, type StudyDoc } from "./service";
+import { COL, StudyError, getStudy, runCtx, validStudyId, type StudyDoc } from "./service";
 import { store } from "./store";
 import { PLANS, planId, type UserDoc } from "./plans";
 import { CONSTRUCTS } from "./ssr";
@@ -18,6 +18,7 @@ import { SCREENER_ITEMS, type CompactScored, type HumanRec } from "./pipeline";
 export { SCREENER_ITEMS };
 
 export async function publicStudyInfo(id: string) {
+  if (!validStudyId(id)) throw new StudyError("This study is no longer available.", 404);
   const db = await store();
   const doc = await db.get<StudyDoc>(COL, id);
   if (!doc) throw new StudyError("This study is no longer available.", 404);
@@ -42,6 +43,7 @@ export async function publicStudyInfo(id: string) {
 const t = (v: unknown, max = 500) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 export async function submitHuman(id: string, body: Record<string, unknown>) {
+  if (!validStudyId(id)) throw new StudyError("This study is no longer available.", 404);
   const db = await store();
   const doc = await db.get<StudyDoc>(COL, id);
   if (!doc) throw new StudyError("This study is no longer available.", 404);

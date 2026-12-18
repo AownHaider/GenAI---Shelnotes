@@ -9,8 +9,9 @@ export const state = {
 
 // Model answers sometimes use em dashes; the site style uses commas instead.
 export const esc = (v = '') => String(v ?? '').replace(/\s*—\s*/g, ', ').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-export const pct = (v, d = 0) => (v == null || Number.isNaN(v) ? 'n/a' : (v * 100).toFixed(d) + '%');
-export const num = (v, d = 1) => (v == null || Number.isNaN(v) ? 'n/a' : Number(v).toFixed(d));
+// Missing, NaN or infinite values print as n/a rather than NaN% or Infinity.
+export const pct = (v, d = 0) => (v == null || !Number.isFinite(Number(v)) ? 'n/a' : (v * 100).toFixed(d) + '%');
+export const num = (v, d = 1) => (v == null || !Number.isFinite(Number(v)) ? 'n/a' : Number(v).toFixed(d));
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 

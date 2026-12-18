@@ -16,6 +16,26 @@ const EXAMPLES = {
 };
 const ex = () => EXAMPLES[W.category] || EXAMPLES.other;
 
+// The same limits the server applies (service.ts), so mistakes show up on the step where they are made.
+const MAX = { title: 80, product: 80, message: 400, claim: 140, competitors: 400, label: 60 };
+const MAX_FILE = 25 * 1024 * 1024, MAX_IMAGE = 880_000, MIN_SIDE = 120;
+const money = (v, cur) => `${cur} ${Number.isFinite(Number(v)) ? Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 }) : v}`;
+/** Reads a typed price: a plain number, optionally with the currency, Rs or $ and thousands commas
+ *  (1,200 or 1,00,000). Scientific notation, other letters and more than two decimals are refused. */
+export function parsePrice(raw, cur) {
+  let s = String(raw ?? '').trim().replace(new RegExp('^(' + [cur, 'Rs\\.?', 'Rp', 'Tk', 'E£', '[$₹৳£€]'].filter(Boolean).join('|') + ')\\s*', 'i'), '').trim();
+  if (/^\d{1,3}(,\d{2,3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, '');
+  if (!/^\d+(\.\d{1,2})?$/.test(s)) return NaN;
+  return Number(s);
+}
+function priceError(raw, mk) {
+  if (!String(raw ?? '').trim()) return 'Enter a shelf price, or tick "Judge the packaging without a price".';
+  const v = parsePrice(raw, mk?.currency);
+  if (!Number.isFinite(v)) return `Enter the price as a plain number, for example ${mk ? money(mk.price_max / 400, mk.currency) : '250'}.`;
+  if (mk && (v < mk.price_min || v > mk.price_max)) return `Enter a shelf price between ${money(mk.price_min, mk.currency)} and ${money(mk.price_max, mk.currency)}.`;
+  return '';
+}
+
 function fresh() {
   return { step: 0, title: '', product_name: '', category: 'snacks', price: '', price_shown: true, channels: ['supermarket'], market: '', objective: 'communication',
     intended_message: '', claims: ['', ''], competitors: '', designs: [], audience: {}, n_per_design: 60, parent_id: null, draft_id: null };
@@ -58,7 +78,8 @@ export async function wizardView(main, from, draftId) {
   const loadMarket = async code => (markets[code] ??= await (await fetch('/api/v2/markets/' + code)).json());
   let audienceInfo = null;
 
-  const cur = () => meta.markets.find(x => x.code === W.market)?.currency || '';
+  const mkt = () => meta.markets.find(x => x.code === W.market);
+  const cur = () => mkt()?.currency || '';
 
   async function draw() {
     if (!W.channels?.length) W.channels = [W.channel || 'supermarket']; // older drafts had one place
@@ -79,9 +100,9 @@ export async function wizardView(main, from, draftId) {
   }
 
   function stepProduct(meta) {
-    return `<div class="field"><label for="w-title">Study name</label><input id="w-title" type="text" value="${esc(W.title)}" placeholder="e.g. ${esc(ex().title)}"></div>
-    <div class="grid2"><div class="field"><label for="w-product">Product name</label><input id="w-product" type="text" value="${esc(W.product_name)}" placeholder="${esc(ex().product)}"></div>
-    <div class="field"><label for="w-price">Shelf price (${esc(cur())})</label><input id="w-price" type="number" min="0" step="any" value="${esc(W.price)}" ${W.price_shown ? '' : 'disabled placeholder="Not shown"'}>
+    return `<div class="field"><label for="w-title">Study name</label><input id="w-title" type="text" maxlength="${MAX.title}" value="${esc(W.title)}" placeholder="e.g. ${esc(ex().title)}"></div>
+    <div class="grid2"><div class="field"><label for="w-product">Product name</label><input id="w-product" type="text" maxlength="${MAX.product}" value="${esc(W.product_name)}" placeholder="${esc(ex().product)}"></div>
+    <div class="field"><label for="w-price">Shelf price (${esc(cur())})</label><input id="w-price" type="text" inputmode="decimal" maxlength="20" autocomplete="off" value="${esc(W.price)}" ${W.price_shown ? '' : 'disabled placeholder="Not shown"'}>
       <label class="check-row" for="w-noprice"><input type="checkbox" id="w-noprice" ${W.price_shown ? '' : 'checked'}><span>Judge the packaging without a price</span></label>
       <small>${W.price_shown ? 'Consumers are told this price, as on a shelf label. Value for money and purchase intent are judged at it.' : 'Consumers are not told a price. They judge whether it looks like good value, and purchase intent tends to come out higher than with a price.'}</small></div></div>
     <div class="label" style="margin:8px 0">Category</div>
@@ -109,12 +130,12 @@ export async function wizardView(main, from, draftId) {
     const max = W.objective === 'pick_winner' ? 3 : 1;
     const names = ['Design A', 'Design B', 'Design C'];
     return `<div class="label" style="margin-bottom:8px">Packaging design${max > 1 ? 's' : ''} ${W.parent_id ? '<span class="note">(upload again: images are not copied between versions)</span>' : ''}</div>
-    <div class="designs">${Array.from({ length: max }, (_, i) => { const d = W.designs[i]; return `<div class="design-slot">${d ? `<img src="${d.image}" alt="Design ${i + 1}"><input type="text" data-dlabel="${i}" value="${esc(d.label)}"><button class="button quiet small" data-drm="${i}">Remove</button>` : `${blob(i, 40)}<button class="button outline small" data-dadd="${i}">Upload ${esc(names[i])}</button><span class="note">PNG, JPEG or WebP, front of the package</span>`}</div>`; }).join('')}</div>
-    <div class="field" style="margin-top:20px"><label for="w-msg">The one message the packaging should land</label><textarea id="w-msg" placeholder="${esc(ex().message)}">${esc(W.intended_message)}</textarea><small>Withheld from consumers. We measure how close their own takeaway comes to this.</small></div>
+    <div class="designs">${Array.from({ length: max }, (_, i) => { const d = W.designs[i]; return `<div class="design-slot">${d ? `<img src="${d.image}" alt="Design ${i + 1}"><input type="text" data-dlabel="${i}" maxlength="${MAX.label}" value="${esc(d.label)}"><button class="button quiet small" data-drm="${i}">Remove</button>` : `${blob(i, 40)}<button class="button outline small" data-dadd="${i}">Upload ${esc(names[i])}</button><span class="note">PNG, JPEG or WebP, front of the package</span>`}</div>`; }).join('')}</div>
+    <div class="field" style="margin-top:20px"><label for="w-msg">The one message the packaging should land</label><textarea id="w-msg" maxlength="${MAX.message}" placeholder="${esc(ex().message)}">${esc(W.intended_message)}</textarea><small>Withheld from consumers. We measure how close their own takeaway comes to this.</small></div>
     <div class="label">Claims on the packaging, most important first</div>
-    <div id="claims" style="margin-top:8px">${W.claims.map((c, i) => `<div class="claim-row"><b>${i + 1}</b><input type="text" data-claim="${i}" value="${esc(c)}" placeholder="${esc(ex().claims[i] || 'Another claim')}"><button class="button quiet small" data-cup="${i}" aria-label="Move up">↑</button><button class="button quiet small" data-crm="${i}" aria-label="Remove">✕</button></div>`).join('')}</div>
+    <div id="claims" style="margin-top:8px">${W.claims.map((c, i) => `<div class="claim-row"><b>${i + 1}</b><input type="text" data-claim="${i}" maxlength="${MAX.claim}" value="${esc(c)}" placeholder="${esc(ex().claims[i] || 'Another claim')}"><button class="button quiet small" data-cup="${i}" aria-label="Move up">↑</button><button class="button quiet small" data-crm="${i}" aria-label="Remove">✕</button></div>`).join('')}</div>
     ${W.claims.length < 6 ? '<button class="button outline small" data-cadd>Add claim</button>' : ''}
-    <div class="field" style="margin-top:18px"><label for="w-comp">Main competitors on the shelf (optional)</label><input id="w-comp" type="text" value="${esc(W.competitors)}" placeholder="e.g. ${esc(ex().competitors)}"></div>`;
+    <div class="field" style="margin-top:18px"><label for="w-comp">Main competitors on the shelf (optional)</label><input id="w-comp" type="text" maxlength="${MAX.competitors}" value="${esc(W.competitors)}" placeholder="e.g. ${esc(ex().competitors)}"></div>`;
   }
 
   function stepAudience(meta, m, limit) {
@@ -160,7 +181,7 @@ export async function wizardView(main, from, draftId) {
     const nD = W.designs.length || 1, total = W.n_per_design * nD;
     const cat = meta.categories.find(c => c.id === W.category);
     return `<div class="grid2"><div class="card stack">
-      <div><div class="label">Product</div>${esc(W.product_name)} · ${esc(cat?.label)} · ${W.price_shown ? `${esc(cur())} ${esc(W.price)}` : 'no price shown'} · ${W.channels.map(id => esc(meta.channels.find(c => c.id === id)?.label || id)).join(', ')}</div>
+      <div><div class="label">Product</div>${esc(W.product_name)} · ${esc(cat?.label)} · ${W.price_shown ? esc(money(Number.isFinite(parsePrice(W.price, cur())) ? parsePrice(W.price, cur()) : W.price, cur())) : 'no price shown'} · ${W.channels.map(id => esc(meta.channels.find(c => c.id === id)?.label || id)).join(', ')}</div>
       <div><div class="label">Objective</div>${esc(meta.objectives.find(o => o.id === W.objective)?.label)}</div>
       <div><div class="label">Intended message</div>${esc(W.intended_message)}</div>
       <div><div class="label">Claims</div>${W.claims.filter(Boolean).map((c, i) => `${i + 1}. ${esc(c)}`).join('<br>')}</div>
@@ -190,12 +211,18 @@ export async function wizardView(main, from, draftId) {
   function validate() {
     const e = [];
     if (W.step === 0 && !W.market) e.push('Choose a market.');
-    if (W.step === 1) { if (!W.product_name?.trim()) e.push('Enter the product name.'); if (W.price_shown && !(Number(W.price) > 0)) e.push('Enter a shelf price, or tick "Judge the packaging without a price".'); }
+    if (W.step === 1) {
+      if (!W.product_name?.trim()) e.push('Enter the product name.');
+      if (W.price_shown) { const pe = priceError(W.price, mkt()); if (pe) e.push(pe); }
+    }
     if (W.step === 3) {
       const need = W.objective === 'pick_winner' ? 2 : 1;
       if (W.designs.length < need) e.push(need > 1 ? 'Upload at least two designs to compare.' : 'Upload your design.');
       if (!W.intended_message?.trim()) e.push('Write the intended message.');
-      if (!W.claims.some(c => c.trim())) e.push('Add at least one claim.');
+      const claims = W.claims.map(c => c.trim()).filter(Boolean);
+      if (!claims.length) e.push('Add at least one claim.');
+      const dup = claims.find((c, i) => claims.findIndex(x => x.toLowerCase().replace(/\s+/g, ' ') === c.toLowerCase().replace(/\s+/g, ' ')) !== i);
+      if (dup) e.push(`The claim "${dup}" is listed twice. Each claim should be different.`);
     }
     if (W.step === 4 && audienceInfo && audienceInfo.available < 20) e.push('The audience is too narrow.');
     $('#wiz-err').textContent = e.join(' ');
@@ -221,6 +248,7 @@ export async function wizardView(main, from, draftId) {
     if (d.crm !== undefined) { collect(); W.claims.splice(Number(d.crm), 1); if (!W.claims.length) W.claims.push(''); return draw(); }
     if (d.cup !== undefined) { collect(); const i = Number(d.cup); if (i > 0) [W.claims[i - 1], W.claims[i]] = [W.claims[i], W.claims[i - 1]]; return draw(); }
     if (d.w === 'back') { collect(); W.step--; return draw(); }
+    if (d.w === 'toprice') { W.step = 1; save(); return draw(); }
     if (d.w === 'recheck') { $('#wiz-err').textContent = ''; if (await designsLookRight($('[data-w="next"]'))) { W.step++; save(); draw(); } return; }
     if (d.w === 'skipcheck') { W.designs.forEach(x => (x.checked = true)); W.step++; save(); return draw(); }
     if (d.w === 'next') {
@@ -229,12 +257,16 @@ export async function wizardView(main, from, draftId) {
       W.step++; save(); draw(); return;
     }
     if (d.w === 'launch') {
-      collect(); t.disabled = true; t.textContent = 'Building your market…';
+      collect();
+      // An iterated study starts at the designs step, so its copied price is checked again here.
+      const pe = W.price_shown ? priceError(W.price, mkt()) : '';
+      if (pe) { $('#wiz-err').innerHTML = esc(pe) + ' <button class="button quiet small" data-w="toprice" style="color:var(--ink)">Change the price</button>'; return; }
+      t.disabled = true; t.textContent = 'Building your market…';
       try {
         const m = await loadMarket(W.market);
         const st = await api('/api/v2/studies', {
-          title: W.title || W.product_name, objective: W.objective, market: W.market, product_name: W.product_name, category: W.category, price: W.price_shown ? Number(W.price) : null, price_shown: W.price_shown, channel: W.channels[0], channels: W.channels,
-          intended_message: W.intended_message, claims: W.claims.filter(c => c.trim()), competitors: W.competitors.split(',').map(s => s.trim()).filter(Boolean),
+          title: W.title.trim() || W.product_name, objective: W.objective, market: W.market, product_name: W.product_name, category: W.category, price: W.price_shown ? parsePrice(W.price, cur()) : null, price_shown: W.price_shown, channel: W.channels[0], channels: W.channels,
+          intended_message: W.intended_message, claims: W.claims.map(c => c.trim()).filter(Boolean), competitors: W.competitors.split(',').map(s => s.trim()).filter(Boolean),
           designs: W.designs.map(x => ({ label: x.label, image: x.image, glance_image: x.glance_image })), audience: W.audience, audience_label: audienceLabel(m),
           n_per_design: W.n_per_design, parent_id: W.parent_id || undefined,
         });
@@ -281,11 +313,19 @@ export async function wizardView(main, from, draftId) {
     inp.type = 'file'; inp.accept = 'image/png,image/jpeg,image/webp';
     inp.onchange = async () => {
       const f = inp.files?.[0]; if (!f) return;
+      if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return toast('Upload a PNG, JPEG or WebP image.');
+      if (f.size > MAX_FILE) return toast('That image is over 25 MB. Upload a smaller copy.');
       try {
         collect();
         const img = await loadImage(f);
+        const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+        if (Math.min(w, h) < MIN_SIDE) return toast(`That image is too small (${w} by ${h} pixels). Use one at least ${MIN_SIDE} pixels on each side.`);
+        // Busy photos can come out above the server's size limit at the first quality, so step down until they fit.
+        let image = '';
+        for (const [side, q] of [[1024, 0.82], [1024, 0.7], [900, 0.62], [768, 0.55]]) { image = toDataUrl(img, side, q); if (image.length <= MAX_IMAGE) break; }
+        if (image.length > MAX_IMAGE) return toast('That image could not be made small enough. Try a simpler or smaller copy.');
         const names = ['Design A', 'Design B', 'Design C'];
-        W.designs[i] = { label: W.designs[i]?.label || names[i], image: toDataUrl(img, 1024, 0.82), glance_image: toDataUrl(img, 220, 0.7, 1.2) };
+        W.designs[i] = { label: W.designs[i]?.label || names[i], image, glance_image: toDataUrl(img, 220, 0.7, 1.2) };
         W.designs = W.designs.filter(Boolean);
         draw();
       } catch { toast('That image could not be read.'); }
