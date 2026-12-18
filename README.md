@@ -4,6 +4,8 @@ A packaging test for small and mid-sized consumer brands, run on synthetic shopp
 
 Live site: https://gen-ai-shelnotes.vercel.app
 
+Demo recording: https://youtu.be/m61rSTrSLcQ (also on [Google Drive](https://drive.google.com/drive/folders/11m-IkWRsFpw--fC7fugEHYEQImgqDDiy?usp=sharing))
+
 A brand manager uploads up to three package designs (or their pack against a competitor's), lists the claims and the intended message, and picks a market. ShelfNotes interviews hundreds of synthetic shoppers drawn from the World Values Survey, scores what they noticed, took away, believed and would buy, and reports it by group of shoppers. Customers can ask the same shoppers follow-up questions, see suggested fixes drawn onto their pack, and send a short survey link to real shoppers to check the result.
 
 ## How it is built
