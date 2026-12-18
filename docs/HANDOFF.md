@@ -51,7 +51,7 @@ Plan:
 - 9 pm reminder (scheduled): rebuild G09-workflows.zip (9 workflows), OpenRouter credit, names, roll numbers, peer evals.
 - Final test plan run when the user says, then G09-test-plan.xlsx and evidence zip.
 
-## Next: make every results tab comparative in competitor studies (user feedback 18 Dec)
+## Done (18 Dec): comparative tabs for competitor studies (see PROJECT_STATE). Old plan below kept for reference.
 User saw a competitor study (Your packaging vs Selsun Blue) still showing the old "Forced choice" card and per-pack tabs. First check: hard refresh (old study.js cached?) and that st.config.designs has competitor:true for that study. Then, ONLY when isCompetitorStudy(st) (public/studio/study.js):
 - Rename "Forced choice" to "Which pack they would pick" everywhere (also for other multi-design studies).
 - Claims tab: one row per claim, columns your pack vs competitor (noticed unprompted, believed), with lead/too close. Answers "does the competitor get your claims across better".
