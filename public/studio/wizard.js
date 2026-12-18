@@ -140,7 +140,7 @@ export async function wizardView(main, from, draftId) {
   function stepDesigns() {
     const max = W.objective === 'pick_winner' ? 3 : 1;
     const names = ['Design A', 'Design B', 'Design C'];
-    return `<div class="label" style="margin-bottom:8px">Packaging design${max > 1 ? 's' : ''} ${W.parent_id ? '<span class="note">(upload again: images are not copied between versions)</span>' : ''}</div>
+    return `<div class="label" style="margin-bottom:8px">Packaging design${max > 1 ? 's' : ''} ${W.parent_id && !W.designs.length ? '<span class="note">(upload again: images are not copied between versions)</span>' : ''}</div>
     <div class="designs">${Array.from({ length: max }, (_, i) => { const d = W.designs[i]; return `<div class="design-slot">${d ? `<img src="${d.image}" alt="Design ${i + 1}"><input type="text" data-dlabel="${i}" maxlength="${MAX.label}" value="${esc(d.label)}"><button class="button quiet small" data-drm="${i}">Remove</button>` : `${blob(i, 40)}<button class="button outline small" data-dadd="${i}">Upload ${esc(names[i])}</button><span class="note">PNG, JPEG or WebP, front of the package</span>`}</div>`; }).join('')}</div>
     <div class="field" style="margin-top:20px"><label for="w-msg">The one message the packaging should land</label><textarea id="w-msg" maxlength="${MAX.message}" placeholder="${esc(ex().message)}">${esc(W.intended_message)}</textarea><small>Withheld from consumers. We measure how close their own takeaway comes to this.</small></div>
     <div class="label">Claims on the packaging, most important first</div>

@@ -18,7 +18,7 @@
     0,
     0
    ],
-   "id": "3e5265e1-37ea-4879-9673-a69256941865",
+   "id": "3f0007f2-c139-448a-8a92-b0a430d430de",
    "name": "Every morning"
   },
   {
@@ -35,9 +35,9 @@
     0,
     200
    ],
-   "id": "773ed79e-59d5-43e1-b4fb-fd99988164be",
+   "id": "f5e0d8b2-a732-4c0c-afd0-249588e01141",
    "name": "Run now (protected webhook)",
-   "webhookId": "2aee135a-f4cd-4624-8928-80b5de1607ed",
+   "webhookId": "0ca54f3b-765b-42d7-b04a-cfb241324815",
    "credentials": {
     "httpHeaderAuth": {
      "id": "aYGhuEIJ20GTb7ri",
@@ -61,7 +61,7 @@
     240,
     100
    ],
-   "id": "db65d2e8-de65-4e44-bbd1-90696bb536ca",
+   "id": "b402745d-2c71-4d72-8d6e-a8d2e648f41c",
    "name": "Get the last 24 hours from the site",
    "credentials": {
     "httpHeaderAuth": {
@@ -89,7 +89,7 @@
     480,
     100
    ],
-   "id": "b991ff24-9119-44df-9a95-2c7abf1c23e6",
+   "id": "010c5f91-bcad-46a6-a5dd-ad6d47d5a956",
    "name": "Model: write the owner digest",
    "credentials": {
     "httpHeaderAuth": {
@@ -121,7 +121,7 @@
     720,
     100
    ],
-   "id": "fb07da2c-f3fd-41ae-8193-fa67ad903338",
+   "id": "c4700de1-cc73-4018-9ecf-f3076aee106d",
    "name": "Save the digest on the site",
    "credentials": {
     "httpHeaderAuth": {
