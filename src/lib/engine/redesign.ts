@@ -8,7 +8,7 @@ import type { AuthenticatedUser } from "@/lib/auth-server";
 import { store } from "./store";
 import { runRedesign } from "./runner";
 import { addUsage } from "./llm";
-import { limitMessage, type PlanId } from "./plans";
+import { limitMessage, type PlanId, type UserDoc } from "./plans";
 
 export interface RedesignDoc { id: string; created_at: string; design_id: string; design_label: string; fixes: { title: string; detail: string }[]; notes: string[]; image: string }
 
@@ -35,12 +35,16 @@ export async function listRedesigns(id: string, uid: string) {
   return { redesigns: rows.map(({ _id, ...r }) => ({ ...r, id: r.id || _id })).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5) };
 }
 
-export async function suggestRedesign(id: string, user: { uid: string; email: string | null }, plan: { plan: PlanId; limits: { redesigns_per_study: number } }) {
+export async function suggestRedesign(id: string, user: { uid: string; email: string | null }, plan: { plan: PlanId; limits: { redesigns_per_study: number; redesigns_per_30d: number }; doc: UserDoc }) {
   const db = await store();
   const doc = await getStudy(id, user.uid) as StudyDoc & { redesigns_used?: number };
   if (doc.status !== "complete") throw new StudyError("The study has not finished yet.", 409);
   if ((doc as { redesign_test?: boolean }).redesign_test) throw new StudyError("This study already tests a suggested redesign.", 409);
   if ((doc.redesigns_used ?? 0) >= plan.limits.redesigns_per_study) throw new StudyError(limitMessage(plan.plan, `${plan.limits.redesigns_per_study} suggested redesigns per study`), 402);
+  // Each image costs real money (about US$0.07), so there is also a cap per 30 days across all studies.
+  const since = Date.now() - 30 * 864e5;
+  const recent = (plan.doc.redesigns ?? []).filter(t => Date.parse(t) > since);
+  if (recent.length >= plan.limits.redesigns_per_30d) throw new StudyError(limitMessage(plan.plan, `${plan.limits.redesigns_per_30d} suggested redesigns every 30 days`), 402);
   const res = await db.get<{ results: { verdict?: { lead_design?: string; actions?: { title: string; detail: string }[] } } }>(`${COL}/${id}/results`, "latest");
   const v = res?.results?.verdict;
   const fixes = (v?.actions ?? []).slice(0, 3).map(a => ({ title: a.title, detail: a.detail }));
@@ -58,6 +62,7 @@ export async function suggestRedesign(id: string, user: { uid: string; email: st
     fixes, notes: out.notes, image: await shrink(out.image),
   };
   await db.set(`${COL}/${id}/redesigns`, rec.id, rec);
+  await db.merge("v2_users", user.uid, { redesigns: [...recent, rec.created_at] });
   const fresh = await getStudy(id, user.uid) as StudyDoc & { redesigns_used?: number };
   await db.merge(COL, id, { usage: addUsage(fresh.usage, out.usage), redesigns_used: (fresh.redesigns_used ?? 0) + 1 });
   return rec;

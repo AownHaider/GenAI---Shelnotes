@@ -65,7 +65,7 @@ function drawStudies(main, meta, studies, me) {
       <p class="lede">Each study fields a synthetic population grounded in real survey answers through a standard packaging test, then lets you question the market and check it against real shoppers.</p></div>
       <div class="card" style="min-width:260px"><div class="label">${esc(me.limits.label)} plan</div>
         <div class="usage" style="margin-top:10px"><div class="meter"><span style="width:${Math.min(100, used / lim * 100)}%"></span></div>${used >= lim ? `Limit reached: ${lim} of ${lim}` : `${used} of ${lim}`} studies in 30 days</div>
-        <p class="note" style="margin-top:8px">Up to ${me.limits.max_per_design} consumers per design · ${me.limits.asks_per_study} follow-up questions per study · ${me.limits.human_responses} real shoppers per study · ${me.limits.redesigns_per_study ?? 2} suggested redesigns per study</p>
+        <p class="note" style="margin-top:8px">Up to ${me.limits.max_per_design} consumers per design · ${me.limits.asks_per_study} follow-up questions per study · ${me.limits.human_responses} real shoppers per study · ${me.limits.redesigns_per_study ?? 2} suggested redesigns per study (${me.limits.redesigns_per_30d ?? 4} every 30 days)</p>
         ${me.plan === 'free' ? '<p style="margin-top:8px"><a href="#/pricing">Upgrade to Pro</a> <span class="note">for 50 studies and up to 200 consumers per design</span></p>' : me.plan === 'pro' ? '<p style="margin-top:8px"><a href="#/pricing">Manage plan</a></p>' : ''}
         <p style="margin-top:8px">${modeTag(me.llm_mode)}</p></div></div>
     <div class="study-list">
