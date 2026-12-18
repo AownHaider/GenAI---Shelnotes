@@ -378,7 +378,7 @@ if (s.need_web) {
   const got = await Promise.all(pages.map(url => this.helpers.httpRequest({ url, headers: { 'User-Agent': ua, Accept: 'text/html,application/xhtml+xml' }, timeout: 12000, json: false, encoding: 'text' })
     .then(r => ({ html: typeof r === 'string' ? r : (r && r.toString ? r.toString() : ''), err: null })).catch(e => ({ html: '', err: String(e && e.message || e).slice(0, 120) }))));
   const web = pages.map((u, i) => SN.competitorFromPage(input, u, got[i].html));
-  debug = pages.map((u, i) => ({ u, len: got[i].html.length, err: got[i].err, found: !!web[i] }));
+  debug = pages.map((u, i) => ({ u, len: got[i].html.length, err: got[i].err, found: !!web[i], ...(web[i] ? {} : { hints: (got[i].html.match(/<meta[^>]*(?:og:|twitter:|itemprop)[^>]*>|<link[^>]*image_src[^>]*>|"image"\\s*:[^,]{0,160}|<img[^>]{0,300}(?:product|selsun|bottle|shampoo)[^>]{0,200}>/gi) || []).slice(0, 8).map(x => x.slice(0, 220)) }) }));
   cands = cands.concat(web.filter(Boolean));
 }
 return SN.competitorChecks(input, cands).map(r => ({ json: { ...r, web_debug: debug } }));`),

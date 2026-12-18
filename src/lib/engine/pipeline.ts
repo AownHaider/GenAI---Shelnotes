@@ -573,7 +573,7 @@ function matchScore(brand: string, product: string, text: string) {
 export function competitorWebRequest(input: CompetitorFindInput): WireRequest {
   const { brand, product } = cleanFind(input);
   return { index: 0, body: {
-    model: input.model, plugins: [{ id: "web", max_results: 6 }], max_tokens: 3000,
+    model: input.model, plugins: [{ id: "web", max_results: 8 }], max_tokens: 3000,
     messages: [{ role: "user", content: `Find web pages that show the front of the package of: ${brand}${product ? ` ${product}` : ""}${input.country ? ` (as sold in ${input.country}, or anywhere)` : ""}. List up to 6 URLs of product pages, from the brand's own site or retailers, one per line, nothing else.` }],
   } };
 }
@@ -607,7 +607,20 @@ export function competitorWebPages(res: unknown): string[] {
     const host = hostOf(href);
     if (host && !/(^|\.)(amazon|ebay|aliexpress)\./i.test(host) && !out.includes(href)) out.push(href);
   }
-  return out.slice(0, 6);
+  return out.slice(0, 8);
+}
+
+/** Pages without a preview image: the first <img> whose address or description names the brand, skipping logos and icons. */
+function productImg(html: string, brand: string): string | undefined {
+  const bw = words(brand);
+  for (const tag of html.match(/<img\b[^>]{0,800}>/gi) ?? []) {
+    const src = /\s(?:data-src|src)=["']([^"']+)["']/i.exec(tag)?.[1];
+    if (!src || /logo|icon|sprite|favicon|badge|banner|\.svg/i.test(src + " " + (/class=["']([^"']*)/i.exec(tag)?.[1] ?? ""))) continue;
+    const text = words(`${src} ${/alt=["']([^"']*)/i.exec(tag)?.[1] ?? ""} ${/title=["']([^"']*)/i.exec(tag)?.[1] ?? ""}`);
+    const w = Number(/width=["']?(\d+)/i.exec(tag)?.[1] ?? 0);
+    if (bw.some(b => text.some(t => t.includes(b))) && (!w || w >= 200)) return src;
+  }
+  return undefined;
 }
 
 /** Reads one product page for its main photo (the page's preview image or its product data) and title. */
@@ -617,7 +630,7 @@ export function competitorFromPage(input: CompetitorFindInput, url: string, html
   const head = html.slice(0, 400_000);
   const meta = (k: string) => head.match(new RegExp(`<meta[^>]+(?:property|name)=["']${k}["'][^>]*content=["']([^"']+)["']`, "i"))?.[1]
     ?? head.match(new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["']${k}["']`, "i"))?.[1];
-  let img = meta("og:image") ?? meta("og:image:url") ?? meta("twitter:image") ?? head.match(/"image"\s*:\s*\[?\s*"(https?:[^"]+)"/)?.[1];
+  let img = meta("og:image") ?? meta("og:image:url") ?? meta("twitter:image") ?? head.match(/"image"\s*:\s*\[?\s*"(https?:[^"]+)"/)?.[1] ?? productImg(head, brand);
   if (!img) return null;
   img = absUrl(img.replace(/&amp;/g, "&"), url) ?? undefined;
   if (!img) return null;
