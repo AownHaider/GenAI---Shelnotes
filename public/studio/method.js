@@ -39,7 +39,7 @@ export async function methodView(main) {
   <p>Free-text answers are turned into 1 to 5 ratings with semantic similarity rating (Maier et al., 2025): each answer is compared in meaning with reference statements for every point on the scale. This matches real people's rating distributions much better than asking an AI for a number.</p>
 
   <h2 class="st-h2">Statistics, not anecdotes</h2>
-  <p>Every score comes with a 95% interval. Differences between designs are tested for significance, drivers of purchase intent come from regression, and open answers are grouped by meaning, with every quote linked to the consumer who gave it.</p>
+  <p>Every score comes with a 95% interval. Differences between designs are tested for significance, and open answers are grouped by meaning, with every quote linked to the consumer who gave it.</p>
 
   <h2 class="st-h2">Checked against real shoppers</h2>
   <p>Real shoppers can take the same test through a link. They first answer 12 of the survey questions, which places each one in a segment and pairs them with the most similar synthetic consumer.</p>
@@ -53,7 +53,7 @@ export async function methodView(main) {
   <p>The research pipeline runs as n8n workflows. The website samples the consumers, stores results and shows them; n8n does the work in between.</p>
   <table class="tbl"><tr><th style="width:150px">Workflow</th><th>What it does</th></tr>
     <tr><td>Fieldwork batch</td><td>Builds each consumer's first-look interview, calls the model, builds the follow-up on claims and needs, calls the model again, then scores every answer with semantic similarity rating</td></tr>
-    <tr><td>Analyse study</td><td>Scores with confidence intervals, the claim funnel, purchase drivers, need-states, segment results, themes and the verdict</td></tr>
+    <tr><td>Analyse study</td><td>Scores with confidence intervals, the claim funnel, need-states, segment results, themes and the verdict</td></tr>
     <tr><td>Ask your market</td><td>Chooses who answers, reminds each consumer of their own interview, collects answers and writes a faithful summary</td></tr>
     <tr><td>Score real shopper</td><td>Places a real shopper in a value segment, scores their open answers and finds their synthetic twin</td></tr>
     <tr><td>Synthetic vs real</td><td>Coverage by segment, correction of synthetic scores using real shoppers, and how closely synthetic answers match real ones</td></tr>
@@ -72,7 +72,8 @@ export async function methodView(main) {
   <p>ShelfNotes automates the parts of a packaging test that agencies take weeks over: sampling and weighting, fielding, coding open answers, tabulation, significance testing and driver analysis. It does not replace judgement about strategy, or a final check with real shoppers before launch. It is built to screen many ideas cheaply and send only the best to real fieldwork.</p>
 
   <h2 class="st-h2">Limitations</h2>
-  <ul><li>The indices come from general values questions, not validated consumer scales.</li>
+  <ul><li>We tested a key-driver regression of purchase intent on the other ratings. With synthetic consumers it explained under 10% of purchase intent, even with 200 consumers, and changed direction between runs of the same study, so we do not show it. Synthetic consumers are better at group averages than at how one person\'s answers hang together.</li>
+  <li>The indices come from general values questions, not validated consumer scales.</li>
   <li>The survey was fielded in 2017 to 2022 depending on the country, so attitudes may have shifted since.</li>
   <li>AI models are less faithful for non-Western and lower-literacy populations. Real-shopper calibration matters most there.</li>
   <li>Small vision models can miss fine print even when looking closely.</li></ul>

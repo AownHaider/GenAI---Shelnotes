@@ -219,16 +219,14 @@ function ratingLine(st, avg) {
 }
 
 function why(d) {
-  const dr = d.drivers;
-  return `<div class="grid2"><div class="card"><h3 class="st-h3">What drives purchase intent</h3>
-    ${dr ? `<p class="note">Standardised regression of purchase intent on the other ratings (R² = ${dr.r2}, n = ${dr.n}). Importance is Pratt's share of explained variance; whiskers are bootstrap 95% intervals on the coefficient.</p>
-    ${ciRows(dr.drivers.map(x => ({ label: `${LABEL[x.name]} (${pct(x.importance)})`, value: x.beta, lo: x.lo, hi: x.hi })), { min: -0.4, max: 1, fmt: v => v.toFixed(2), ref: 0 })}` : '<p class="note">Not enough responses for driver analysis.</p>'}</div>
-    <div class="card"><h3 class="st-h3">The deeper reasons they care</h3><p class="note">The feature that matters most to each consumer, what it does for them, and the value behind it (for example: 15g protein, keeps me full, so I stay healthy). It shows which deeper motives the packaging should speak to.</p>
+  // No key-driver regression here: with synthetic consumers it explained under 10% of purchase intent and changed
+  // direction between runs of the same study, so it is not shown (see Limitations on the Method page).
+  return `<div class="card"><h3 class="st-h3">The deeper reasons they care</h3><p class="note">The feature that matters most to each consumer, what it does for them, and the value behind it (for example: 15g protein, keeps me full, so I stay healthy). It shows which deeper motives the packaging should speak to.</p>
     <div class="label" style="margin-top:12px">Personal values mentioned most</div>
     ${ciRows(d.ladders.values.slice(0, 6).map(v => ({ label: v.label, value: v.count / d.n })), { min: 0, max: Math.max(0.3, ...d.ladders.values.map(v => v.count / d.n)), fmt: v => Math.round(v * 100) + '%' })}
     <div class="label" style="margin-top:14px">How consumers connect the product to their lives</div>
     
-    ${d.ladders.chains.map(c => `<div class="theme"><span class="count">${c.count} ${c.count === 1 ? 'consumer' : 'consumers'}</span><div>${esc(c.label)}</div></div>`).join('')}</div></div>`;
+    ${d.ladders.chains.map(c => `<div class="theme"><span class="count">${c.count} ${c.count === 1 ? 'consumer' : 'consumers'}</span><div>${esc(c.label)}</div></div>`).join('')}</div>`;
 }
 
 function themeList(title, items) {
@@ -357,7 +355,7 @@ function method(d, r, st) {
     <tr><td>Pipeline</td><td>${st.backend === 'n8n' ? 'Run by the ShelfNotes n8n workflows (fieldwork, analysis, follow-up questions, real shoppers, comparison)' : 'Run by the app directly (development mode, same pipeline code as the n8n workflows)'}</td></tr>
     <tr><td>Model calls</td><td>${u.calls.toLocaleString()} calls · ${(u.prompt_tokens + u.completion_tokens).toLocaleString()} tokens · $${u.cost_usd.toFixed(4)}</td></tr>
     <tr><td>Scoring</td><td>Semantic similarity rating: answers embedded and compared with five anchor statements per scale point, averaged over three anchor sets (Maier et al., 2025).</td></tr>
-    <tr><td>Statistics</td><td>Bootstrap 95% CIs (1,000 resamples), Wilson intervals for proportions, permutation tests for design differences, standardised OLS drivers with Pratt importance.</td></tr></table></div>
+    <tr><td>Statistics</td><td>Bootstrap 95% CIs (1,000 resamples), Wilson intervals for proportions, permutation tests for design differences.</td></tr></table></div>
     <div class="card"><h3 class="st-h3">Read with care</h3><ul class="note" style="padding-left:18px">
     <li>These are simulated consumers grounded in real survey answers, not real people. Use them to screen and iterate, then confirm with real shoppers (Real shoppers tab).</li>
     <li>Language models are known to be less faithful for non-Western populations, so results for those markets should lean more on calibration with real shoppers.</li>

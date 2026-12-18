@@ -194,7 +194,7 @@ A rule for answering: say what the theory says, how we used it, and where we sim
 ## 15. Statistics you may be asked about
 
 - **95% intervals:** bootstrap (resampling the consumers 1,000 times).
-- **Drivers of purchase intent:** key driver analysis by regression (derived importance): which of appeal, clarity, believability, distinctiveness and value moves purchase intent most.
+- **Why there is no "drivers of purchase" chart:** key driver analysis (regressing purchase intent on appeal, clarity, believability, distinctiveness and value) is standard in pack testing, and we built it. With synthetic consumers it explained under 10% of purchase intent (R² 0.06 to 0.09, even with 200 consumers) and its signs flipped between runs of the same pack, so we removed it and say so on the Method page. Reason: AI consumers vary too little and show a weaker halo effect than real shoppers, so individual-level relationships are unreliable while group averages hold. Same limitation as Bisbee et al. (2024).
 - **Design differences:** significance via permutation tests.
 - **Margin of error:** about plus or minus 14 points at 50 consumers per design, 7 points at 200.
 
