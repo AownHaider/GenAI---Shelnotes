@@ -220,7 +220,7 @@ function ratingLine(st, avg) {
 
 function why(d) {
   // No key-driver regression here: with synthetic consumers it explained under 10% of purchase intent and changed
-  // direction between runs of the same study, so it is not shown (see Limitations on the Method page).
+  // direction between runs of the same study, so it is not shown.
   return `<div class="card"><h3 class="st-h3">The deeper reasons they care</h3><p class="note">The feature that matters most to each consumer, what it does for them, and the value behind it (for example: 15g protein, keeps me full, so I stay healthy). It shows which deeper motives the packaging should speak to.</p>
     <div class="label" style="margin-top:12px">Personal values mentioned most</div>
     ${ciRows(d.ladders.values.slice(0, 6).map(v => ({ label: v.label, value: v.count / d.n })), { min: 0, max: Math.max(0.3, ...d.ladders.values.map(v => v.count / d.n)), fmt: v => Math.round(v * 100) + '%' })}

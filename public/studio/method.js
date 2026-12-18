@@ -72,8 +72,7 @@ export async function methodView(main) {
   <p>ShelfNotes automates the parts of a packaging test that agencies take weeks over: sampling and weighting, fielding, coding open answers, tabulation, significance testing and driver analysis. It does not replace judgement about strategy, or a final check with real shoppers before launch. It is built to screen many ideas cheaply and send only the best to real fieldwork.</p>
 
   <h2 class="st-h2">Limitations</h2>
-  <ul><li>We tested a key-driver regression of purchase intent on the other ratings. With synthetic consumers it explained under 10% of purchase intent, even with 200 consumers, and changed direction between runs of the same study, so we do not show it. Synthetic consumers are better at group averages than at how one person\'s answers hang together.</li>
-  <li>The indices come from general values questions, not validated consumer scales.</li>
+  <ul><li>The indices come from general values questions, not validated consumer scales.</li>
   <li>The survey was fielded in 2017 to 2022 depending on the country, so attitudes may have shifted since.</li>
   <li>AI models are less faithful for non-Western and lower-literacy populations. Real-shopper calibration matters most there.</li>
   <li>Small vision models can miss fine print even when looking closely.</li></ul>
