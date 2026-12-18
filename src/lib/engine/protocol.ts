@@ -81,7 +81,7 @@ function aidedSchema(cfg: StudyConfig) {
   const required = ["claims", "ladder", "benefit_importance"];
   if (cfg.designs.length > 1) {
     props.choice = { type: "object", additionalProperties: false, required: ["option", "reason"],
-      properties: { option: { type: "string", enum: cfg.designs.map((_, i) => String(i + 1)) }, reason: str } };
+      properties: { option: { type: "string", enum: ["earlier", ...cfg.designs.slice(1).map((_, i) => `other ${i + 1}`)] }, reason: str } };
     required.push("choice");
   }
   return { type: "object", additionalProperties: false, required, properties: props };
@@ -148,11 +148,18 @@ export function choiceOrder(agentId: string, cfg: StudyConfig, seed: number) {
   return [...cfg.designs].sort((a, b) => hashSeed(agentId + a.id + seed) - hashSeed(agentId + b.id + seed));
 }
 
-/** The model answers with an option number; store the design it stands for. */
-export function choiceDesign(choice: { option?: string; design_id?: string; reason: string } | null | undefined, agentId: string, cfg: StudyConfig, seed: number) {
+/** The other packs a consumer is shown next to the one they rated, in their own counterbalanced order. */
+export function choiceOthers(agentId: string, ownId: string, cfg: StudyConfig, seed: number) {
+  return choiceOrder(agentId, cfg, seed).filter(d => d.id !== ownId);
+}
+
+/** The model answers "earlier" (the pack it rated) or "other k"; store the design that stands for. */
+export function choiceDesign(choice: { option?: string; design_id?: string; reason: string } | null | undefined, agentId: string, ownId: string, cfg: StudyConfig, seed: number) {
   if (!choice) return choice ?? null;
   if (choice.option == null) return choice.design_id ? { design_id: choice.design_id, reason: choice.reason } : null;
-  const d = choiceOrder(agentId, cfg, seed)[Number(choice.option) - 1];
+  if (choice.option === "earlier") return { design_id: ownId, reason: choice.reason };
+  const k = Number(/^other (\d+)$/.exec(choice.option)?.[1]);
+  const d = k ? choiceOthers(agentId, ownId, cfg, seed)[k - 1] : undefined;
   return d ? { design_id: d.id, reason: choice.reason } : null;
 }
 
@@ -165,7 +172,8 @@ export function stage2Request(x: Assignment, cfg: StudyConfig, unaided: UnaidedA
   const multi = cfg.designs.length > 1;
   // Counterbalance the choice set: each consumer sees the designs in their own fixed order,
   // so a model's lean towards the first image cannot decide the winner.
-  const order = choiceOrder(agent.id, cfg, seed);
+  const others = choiceOthers(agent.id, design.id, cfg, seed);
+  const comp = cfg.designs.some(x => x.competitor);
   return {
     system: systemPrompt(agent, cfg),
     user: [
@@ -177,9 +185,9 @@ export function stage2Request(x: Assignment, cfg: StudyConfig, unaided: UnaidedA
       "understood_as (what the claim means to you, in your words), belief_text (whether you believe it and why, in your words).",
       "ladder: think about the one feature of this product that matters most to you (attribute), what it does for you (consequence), and why that matters in your life (value_id from: " + VALUES.map(v => `${v.id} = ${v.label}`).join("; ") + "), with a short why.",
       "benefit_importance: when you buy " + cat.label.toLowerCase() + ", how important is each of these to you, 1 (not at all) to 5 (extremely): " + cat.benefits.map(b => `${b.id} = ${b.label}`).join("; ") + ".",
-      ...(multi ? [`choice: the remaining images show the packs being considered, ${cfg.price_shown !== false ? `all at ${price}` : "all at the same price"}. ${order.map((d, k) => `Option ${k + 1} is image ${k + 2}${cfg.designs.some(x => x.competitor) ? "" : ` (${d.label})`}`).join("; ")}. If you had to pick one, which option would you pick, and why? In the reason, describe the pack you picked (its colours, brand or claims); do not call it by its number.`] : []),
+      ...(multi ? [`choice: if you had to buy one of these packs, ${cfg.price_shown !== false ? `all at ${price}` : "all at the same price"}, which would it be: the pack you looked at earlier (the first image), or ${others.length === 1 ? 'the other pack (the image labelled "Other pack 1:")' : `one of the other packs (labelled ${others.map((_, k) => `"Other pack ${k + 1}:"`).join(", ")})`}?${comp ? "" : ` (The pack you looked at earlier is "${design.label}"; ${others.map((d, k) => `other pack ${k + 1} is "${d.label}"`).join("; ")}.)`} Answer "earlier" or ${others.map((_, k) => `"other ${k + 1}"`).join(" or ")}, and say why, describing the pack you chose (its colours, brand or claims).`] : []),
     ].join("\n"),
-    images: [{ url: img, detail: depth.mode === "glance" ? "low" : "auto" }, ...(multi ? order.map(d => ({ url: d.image, detail: "low" as const })) : [])],
+    images: [{ url: img, detail: depth.mode === "glance" ? "low" : "auto", ...(multi ? { label: "The pack you looked at earlier:" } : {}) }, ...(multi ? others.map((d, k) => ({ url: d.image, detail: "low" as const, label: `Other pack ${k + 1}:` })) : [])],
     schemaName: "aided", schema: aidedSchema(cfg), seed: seed + 1,
     mock: () => mockAided(agent, cfg, design, depth, rng, seed),
   };
@@ -254,7 +262,7 @@ function mockAided(agent: Agent, cfg: StudyConfig, design: StudyDesign, depth: D
     })),
     ladder: { attribute: rng.pick(["protein", "low sugar", "natural ingredients", "the price", "the brand"]), consequence: rng.pick(["keeps me full", "gives me energy", "saves money", "feels healthier"]), value_id: val.id, why: val.label },
     benefit_importance: mockBenefits(agent, cat.benefits.map(b => b.id), rng),
-    ...(cfg.designs.length > 1 ? { choice: { option: String(choiceOrder(agent.id, cfg, seed).findIndex(o => o.id === [...cfg.designs].sort((a, b) => (hashSeed(b.label + b.id) % 100) / 100 + rng.normal() * 0.35 - ((hashSeed(a.label + a.id) % 100) / 100 + rng.normal() * 0.35))[0].id) + 1), reason: "It looks better to me and the message is clearer." } } : {}),
+    ...(cfg.designs.length > 1 ? { choice: { option: ((w: string) => (w === design.id ? "earlier" : `other ${choiceOthers(agent.id, design.id, cfg, seed).findIndex(o => o.id === w) + 1}`))([...cfg.designs].sort((a, b) => (hashSeed(b.label + b.id) % 100) / 100 + rng.normal() * 0.35 - ((hashSeed(a.label + a.id) % 100) / 100 + rng.normal() * 0.35))[0].id), reason: "It looks better to me and the message is clearer." } } : {}),
   };
 }
 

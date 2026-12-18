@@ -15,7 +15,7 @@ type Part = { type: "text"; text: string } | { type: "image_url"; image_url: { u
 export interface ChatRequest {
   system: string;
   user: string;
-  images?: { url: string; detail?: "low" | "high" | "auto" }[];
+  images?: { url: string; detail?: "low" | "high" | "auto"; label?: string }[];
   schemaName?: string;
   schema?: object; // JSON schema for structured output
   seed?: number;
@@ -28,7 +28,11 @@ export type BatchResult<T> = { ok: true; value: T } | { ok: false; error: string
 /** The OpenRouter chat-completions body for one request (vision + strict JSON schema). */
 export function openRouterBody(req: ChatRequest, model: string): Record<string, unknown> {
   const content: Part[] = [{ type: "text", text: req.user }];
-  for (const im of req.images ?? []) content.push({ type: "image_url", image_url: { url: im.url, ...(im.detail ? { detail: im.detail } : {}) } });
+  for (const im of req.images ?? []) {
+    // A label written right before its image ("Option 2:") so the model cannot miscount which picture is which.
+    if (im.label) content.push({ type: "text", text: im.label });
+    content.push({ type: "image_url", image_url: { url: im.url, ...(im.detail ? { detail: im.detail } : {}) } });
+  }
   return {
     model,
     messages: [{ role: "system", content: req.system }, { role: "user", content }],

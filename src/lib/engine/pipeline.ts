@@ -123,7 +123,7 @@ export function assembleInterviews(batch: Assignment[], s1: BatchResult<UnaidedA
     const base = { agent_id: x.agent.id, design_id: x.design.id, depth: x.depth };
     if (!u.ok) return { ...base, unaided: null as never, aided: null as never, error: u.error };
     if (!a || !a.ok) return { ...base, unaided: u.value, aided: null as never, error: a?.error ?? "stage 2 skipped" };
-    const aided = cfg && a.value.choice !== undefined ? { ...a.value, choice: choiceDesign(a.value.choice as never, x.agent.id, cfg, seed) } : a.value;
+    const aided = cfg && a.value.choice !== undefined ? { ...a.value, choice: choiceDesign(a.value.choice as never, x.agent.id, x.design.id, cfg, seed) } : a.value;
     return { ...base, unaided: sanitizeUnaided(u.value), aided };
   });
 }
