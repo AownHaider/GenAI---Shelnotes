@@ -371,13 +371,17 @@ return [{ json: { db, need_web, ...(need_web ? SN.competitorWebRequest(input) : 
   openrouter("OpenRouter: web search for product pages", [660, 120], "chat/completions", 1),
   codeNode("Read product pages, build photo checks", [880, 0], "take the main photo from each product page the web search found, then one photo check per candidate", `
 const s = $('Search product databases').first().json;
-let cands = s.db || [];
+let cands = s.db || [], debug = null;
 if (s.need_web) {
   const pages = SN.competitorWebPages($input.first().json);
-  const html = await Promise.all(pages.map(url => this.helpers.httpRequest({ url, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ShelfNotes-research/1.0)' }, timeout: 10000 }).then(r => (typeof r === 'string' ? r : '')).catch(() => '')));
-  cands = cands.concat(pages.map((u, i) => SN.competitorFromPage(input, u, html[i])).filter(Boolean));
+  const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36 ShelfNotes-research/1.0';
+  const got = await Promise.all(pages.map(url => this.helpers.httpRequest({ url, headers: { 'User-Agent': ua, Accept: 'text/html,application/xhtml+xml' }, timeout: 12000, json: false, encoding: 'text' })
+    .then(r => ({ html: typeof r === 'string' ? r : (r && r.toString ? r.toString() : ''), err: null })).catch(e => ({ html: '', err: String(e && e.message || e).slice(0, 120) }))));
+  const web = pages.map((u, i) => SN.competitorFromPage(input, u, got[i].html));
+  debug = pages.map((u, i) => ({ u, len: got[i].html.length, err: got[i].err, found: !!web[i] }));
+  cands = cands.concat(web.filter(Boolean));
 }
-return SN.competitorChecks(input, cands).map(r => ({ json: r }));`),
+return SN.competitorChecks(input, cands).map(r => ({ json: { ...r, web_debug: debug } }));`),
   ifNode("Nothing to check?", [1100, 0], "$json.skip === true || $json.demo_content !== undefined"),
   openrouter("OpenRouter: check competitor photos", [1320, 120], "chat/completions"),
   codeNode("Rank competitor photos", [1540, 0], "keep front-of-pack photos of that product, best match first", `

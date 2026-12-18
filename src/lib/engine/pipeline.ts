@@ -578,14 +578,34 @@ export function competitorWebRequest(input: CompetitorFindInput): WireRequest {
   } };
 }
 
+/** The host of an https address, or null (no URL class: it is missing in the n8n Code sandbox). */
+function hostOf(u: string): string | null {
+  const m = /^https:\/\/([a-z0-9.-]+)(?::443)?(?:[/?#]|$)/i.exec(u);
+  return m ? m[1].toLowerCase() : null;
+}
+/** Resolves an image address found on a page against the page's own address. */
+function absUrl(src: string, page: string): string | null {
+  if (/^https:\/\//i.test(src)) return src;
+  if (/^http:\/\//i.test(src)) return "https://" + src.slice(7); // many shops (Shopify) list http:// photos that are also served over https
+  if (/^\/\//.test(src)) return "https:" + src;
+  const origin = /^https:\/\/[^/?#]+/i.exec(page)?.[0];
+  if (!origin) return null;
+  if (src.startsWith("/")) return origin + src;
+  const base = page.replace(/[?#].*$/, "").replace(/[^/]*$/, "");
+  return /^[\w.-]/.test(src) ? base + src : null;
+}
+
 /** The product page addresses from the web search answer (cited sources first, then any in the text). */
 export function competitorWebPages(res: unknown): string[] {
   const b = ((res as { body?: unknown })?.body ?? res) as { choices?: { message?: { content?: string | null; annotations?: { url_citation?: { url?: string } }[] } }[] };
   const m = b?.choices?.[0]?.message;
   const urls = [...(m?.annotations ?? []).map(a => a?.url_citation?.url ?? ""), ...(String(m?.content ?? "").match(/https:\/\/[^\s<>"')\]]+/g) ?? [])];
+  // Plain text parsing: the n8n Code sandbox has no URL class.
   const out: string[] = [];
   for (const u of urls) {
-    try { const x = new URL(u.replace(/[.,;]+$/, "")); if (x.protocol === "https:" && !/(^|\.)(amazon|ebay|aliexpress)\./i.test(x.hostname)) { x.hash = ""; if (!out.includes(x.href)) out.push(x.href); } } catch { /* not an address */ }
+    const href = u.replace(/[.,;]+$/, "").replace(/#.*$/, "");
+    const host = hostOf(href);
+    if (host && !/(^|\.)(amazon|ebay|aliexpress)\./i.test(host) && !out.includes(href)) out.push(href);
   }
   return out.slice(0, 6);
 }
@@ -599,12 +619,13 @@ export function competitorFromPage(input: CompetitorFindInput, url: string, html
     ?? head.match(new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["']${k}["']`, "i"))?.[1];
   let img = meta("og:image") ?? meta("og:image:url") ?? meta("twitter:image") ?? head.match(/"image"\s*:\s*\[?\s*"(https?:[^"]+)"/)?.[1];
   if (!img) return null;
-  try { img = new URL(img.replace(/&amp;/g, "&"), url).href; } catch { return null; }
+  img = absUrl(img.replace(/&amp;/g, "&"), url) ?? undefined;
+  if (!img) return null;
   if (!img.startsWith("https://") || /\.(svg|gif)(\?|$)/i.test(img) || /logo|icon|sprite|favicon/i.test(img)) return null;
   const title = plainText((meta("og:title") ?? head.match(/<title[^>]*>([^<]{1,200})/i)?.[1] ?? "").replace(/&amp;/g, "&").replace(/&#39;|&#039;/g, "'"), 100);
   const m = matchScore(brand, product, `${title} ${url}`);
   if (m.brandHit < 0.5) return null;
-  const host = new URL(url).hostname.replace(/^www\./, "");
+  const host = (hostOf(url) ?? "").replace(/^www\./, "");
   return { title: title || `${brand} ${product}`.trim(), brand, image: img, thumb: img, page: url, source: host, text_score: m.score - 0.2, web: true };
 }
 
