@@ -324,6 +324,25 @@ return [{ json: SN.designCheckRead(input, ${READ()}) }];`),
 ]);
 
 // ---------------------------------------------------------------------------
+// 8. Suggested redesign: the study's fixes drawn onto the packaging by an image model
+// ---------------------------------------------------------------------------
+const redesign = workflow("G09 Suggest redesign", [
+  webhook("shelfnotes-v2-redesign"),
+  codeNode("Build redesign request", [220, 0], "one image-editing request: keep the brand and layout, apply only the study's fixes", `
+return SN.redesignRequests(input).map(r => ({ json: r }));`),
+  ifNode("Demo mode?", [440, 0], "$json.demo_content !== undefined"),
+  openrouter("OpenRouter: redesign image", [660, 120], "chat/completions", 1),
+  codeNode("Read redesign image", [880, 0], "take the image and the model's short list of changes", `
+return [{ json: SN.redesignRead(input, $input.all().map(i => i.json)) }];`),
+  respond("Respond", [1100, 0]),
+  respond("Respond with error", [1100, 300], true),
+], [
+  ["Webhook", "Build redesign request"], ["Build redesign request", "Demo mode?"],
+  ["Demo mode?", "Read redesign image", 0], ["Demo mode?", "OpenRouter: redesign image", 1], ["OpenRouter: redesign image", "Read redesign image"],
+  ["Read redesign image", "Respond"], ...errorLinks(["Build redesign request", "Read redesign image"]),
+]);
+
+// ---------------------------------------------------------------------------
 // 7. Daily health check (scheduled): yesterday's runs, failures and cost, written up for the owner.
 // Only n8n's own nodes: a schedule (and a protected webhook to run it on demand), HTTP calls to the
 // site and to the model. The site endpoints check the same secret header the site sends to n8n.
@@ -358,7 +377,7 @@ const health = workflow("G09 Daily health check", [
 
 const outDir = testDir ?? path.join(root, "n8n");
 fs.mkdirSync(outDir, { recursive: true });
-for (const [file, wf] of [["fieldwork", fieldwork], ["analyse", analyse], ["ask", ask], ["shopper", shopper], ["compare", compare], ["check", check], ["health", health]]) {
+for (const [file, wf] of [["fieldwork", fieldwork], ["analyse", analyse], ["ask", ask], ["shopper", shopper], ["compare", compare], ["check", check], ["redesign", redesign], ["health", health]]) {
   const p = path.join(outDir, `shelfnotes-v2-${file}.json`);
   fs.writeFileSync(p, JSON.stringify(wf, null, 1) + "\n");
   console.log(p, Math.round(fs.statSync(p).size / 1024) + " KB", wf.nodes.length + " nodes");

@@ -6,6 +6,7 @@ const LIMITS = [
   ['max_per_design', 'Consumers per design'],
   ['asks_per_study', 'Follow-up questions per study'],
   ['human_responses', 'Real shoppers per study'],
+  ['redesigns_per_study', 'Suggested redesigns per study'],
   ['max_designs', 'Designs per study'],
 ];
 const BOTH = ['All 9 markets and their segments', 'Every result tab, including need-states and design analysis', 'A link for real shoppers to check the results', 'Follow-up questions to the same consumers', 'Export of every study'];

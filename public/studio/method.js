@@ -58,6 +58,7 @@ export async function methodView(main) {
     <tr><td>Score real shopper</td><td>Places a real shopper in a value segment, scores their open answers and finds their synthetic twin</td></tr>
     <tr><td>Synthetic vs real</td><td>Coverage by segment, correction of synthetic scores using real shoppers, and how closely synthetic answers match real ones</td></tr>
     <tr><td>Check packaging</td><td>Checks that each uploaded image is product packaging before a study can start</td></tr>
+    <tr><td>Suggest redesign</td><td>Redraws the leading design with only the study's fixes, using an image model, so the brand can see them and test the new version</td></tr>
     <tr><td>Daily health check</td><td>Every morning, summarises the last day's runs, failures and cost for the owner</td></tr></table>
   <p>The Code nodes in these workflows run the same code that was tested in the app, so results do not depend on where a step ran.</p>
 

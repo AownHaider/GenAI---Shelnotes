@@ -4,8 +4,8 @@
 // pipeline functions run here, with the same model calls.
 import {
   StepError, analyseStudy, askCollect, askFinish, askRequests, askSelect, askSummaryRequest, checkAnalysis, checkFieldwork,
-  compareHumans, decode, designCheckRead, designCheckRequests, fieldworkAssemble, fieldworkStage1, fieldworkStage2, readChatResponse, scoreBatch, scoreShopper,
-  type AnalysisInput, type AskInput, type DesignCheckInput, type CompactScored, type FieldworkInput, type HumanRec, type ShopperInput, type WireRequest, type WireResult,
+  compareHumans, decode, designCheckRead, designCheckRequests, redesignRead, redesignRequests, fieldworkAssemble, fieldworkStage1, fieldworkStage2, readChatResponse, scoreBatch, scoreShopper,
+  type AnalysisInput, type AskInput, type DesignCheckInput, type CompactScored, type FieldworkInput, type HumanRec, type ShopperInput, type RedesignInput, type WireRequest, type WireResult,
 } from "./pipeline";
 import type { AgentResponse, AidedAnswer, UnaidedAnswer } from "./protocol";
 import type { ScoredResponse } from "./analysis";
@@ -13,10 +13,11 @@ import type { MarketPack } from "./markets";
 import { emptyUsage, llmConfig, llmMode, type Usage } from "./llm";
 import { recorded, type RunCtx } from "./runlog";
 
-export type Step = "fieldwork" | "analyse" | "ask" | "shopper" | "compare" | "check";
+export type Step = "fieldwork" | "analyse" | "ask" | "shopper" | "compare" | "check" | "redesign";
 export const STEP_PATH: Record<Step, string> = {
   fieldwork: "shelfnotes-v2-fieldwork", analyse: "shelfnotes-v2-analyse", ask: "shelfnotes-v2-ask",
   shopper: "shelfnotes-v2-shopper", compare: "shelfnotes-v2-compare", check: "shelfnotes-v2-check",
+  redesign: "shelfnotes-v2-redesign",
 };
 
 export function n8nBase() {
@@ -31,6 +32,7 @@ export const backendName = () => (n8nBase() ? "n8n" : "local");
 const STEP_NAME: Record<Step, string> = {
   fieldwork: "The interview service", analyse: "The analysis service", ask: "The follow-up question service",
   shopper: "The scoring service for real shoppers", compare: "The real-shopper comparison", check: "The packaging check",
+  redesign: "The redesign service",
 };
 const TRY_AGAIN = "Nothing you entered was lost. Please try again in a minute.";
 
@@ -160,4 +162,22 @@ async function checkStep(input: Omit<DesignCheckInput, "model" | "demo">): Promi
   if (n8nBase()) return viaN8n<DesignCheckOut>("check", full, 60_000);
   needModel();
   return designCheckRead(full, await execWire(designCheckRequests(full)));
+}
+
+export type RedesignOut = ReturnType<typeof redesignRead>;
+/** Draws the study's fixes onto the packaging with an image model (n8n workflow "G09 Suggest redesign"). */
+export async function runRedesign(input: Omit<RedesignInput, "demo">, ctx?: RunCtx): Promise<RedesignOut> {
+  return recorded("redesign", ctx, backendName(), async () => {
+    const full: RedesignInput = { ...input, demo: llmMode() === "mock" };
+    if (n8nBase()) return viaN8n<RedesignOut>("redesign", full, 150_000);
+    needModel();
+    const [req] = redesignRequests(full);
+    if (req.demo_content !== undefined) return redesignRead(full, [req]);
+    const cfg = llmConfig();
+    const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST", signal: AbortSignal.timeout(140_000),
+      headers: { Authorization: `Bearer ${cfg.key}`, "Content-Type": "application/json", "X-Title": "ShelfNotes" }, body: JSON.stringify(req.body),
+    }).catch(() => null);
+    return redesignRead(full, [{ statusCode: res?.status ?? 599, body: res ? await res.json().catch(() => null) : { error: { message: "no response" } } }]);
+  });
 }

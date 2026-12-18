@@ -38,6 +38,7 @@ export async function studyView(main, id, tab = 'summary') {
     api(`/api/v2/studies/${st.id}/humans`).then(h => { if (cache.id === id) cache.humans = { at, h }; }).catch(() => {});
   }
   if (tab === 'ask') bindAsk(st);
+  if (tab === 'summary') void bindRedesign(st, r);
   main.onclick = async e => {
     const t = e.target.closest('[data-tab],[data-design],[data-agent],[data-act2],[data-close]');
     if (!t) return;
@@ -157,6 +158,7 @@ function summary(d, r, st) {
   return `<div class="verdict" style="align-items:start"><div class="card"><h2 class="st-h2">${esc(v.headline)}</h2>
       <p class="note">Strongest with <b>${esc(v.strongest_segment || 'n/a')}</b>, weakest with <b>${esc(v.weakest_segment || 'n/a')}</b>.</p>
       <div style="margin-top:14px">${v.actions.length ? v.actions.map((a, i) => `<div class="action"><b class="n">${i + 1}</b><div><b>${esc(a.title)}</b><p class="note">${esc(a.detail)}</p></div></div>`).join('') : '<p class="note">No major issues flagged by the rules.</p>'}</div>
+      ${v.actions.length ? '<div id="redesign" class="redesign"></div>' : ''}
       ${depthLeft ? depth : ''}</div>
     <div class="card"><h3 class="st-h3">Did the message land?</h3><div class="kpi"><span class="big">${pct(d.message_match.matched.value)}</span>
       <span class="ci">took away your intended message (95% CI ${pct(d.message_match.matched.lo)} to ${pct(d.message_match.matched.hi)})</span></div>
@@ -278,6 +280,40 @@ function pack(d) {
   <div class="card" id="pack-metrics"></div></div></div>
   <p class="note" style="margin-top:10px">The map predicts where contrast and colour pull the eye first (a saliency model from eye-tracking research). It does not read words or recognise faces or brands, so treat it as a contrast check, not eye tracking.</p>`;
 }
+// ---------------------------------------------------------------- suggested redesign
+// The fixes above, drawn onto the leading design by an image model (n8n workflow "G09 Suggest redesign").
+async function bindRedesign(st, r) {
+  const box = $('#redesign'); if (!box) return;
+  const intro = `<div class="spread" style="gap:16px;flex-wrap:wrap"><div><b>See these fixes on your packaging</b><p class="note">An image model redraws your design with only these changes, keeping the brand, colours and layout.</p></div>
+    <button class="button dark small" data-rd="make">Draw a suggested redesign</button></div>`;
+  const show = async rd => {
+    const key = st.id + rd.design_id;
+    if (!cache.images[key]) cache.images[key] = await api(`/api/v2/studies/${st.id}/designs/${rd.design_id}`).catch(() => null);
+    const now = cache.images[key]?.image;
+    box.innerHTML = `<div class="spread" style="gap:16px;flex-wrap:wrap"><b>Suggested redesign of ${esc(rd.design_label)}</b>
+      <span class="row" style="gap:8px"><button class="button dark small" data-rd="test">Test this redesign</button><button class="button outline small" data-rd="make">Draw another</button><a class="button quiet small" download="${esc(st.title)} redesign.jpg" href="${rd.image}">Download</a></span></div>
+      <div class="rd-pair">${now ? `<figure><img src="${now}" alt="Current design"><figcaption>Now</figcaption></figure>` : ''}<figure><img src="${rd.image}" alt="Suggested redesign"><figcaption>Suggested</figcaption></figure></div>
+      <p class="note"><b>Changes asked for:</b> ${(rd.fixes || []).map(f => esc(f.title)).join('; ')}.${rd.notes?.length ? ` <b>The model says it:</b> ${rd.notes.map(esc).join(' ')}` : ''}</p>
+      <p class="note">A concept mock-up for discussion, not print-ready artwork. Any new wording is an example: check it is true before you print. Test this redesign runs it against your current design with the same consumers.</p>`;
+    box.querySelector('[data-rd="test"]').onclick = () => {
+      try { sessionStorage.setItem('sn-redesign', JSON.stringify({ from: st.id, current: now ? { label: 'Current design', image: now } : null, suggested: rd.image })); }
+      catch { return toast('Your browser could not hold the images. Download the redesign and upload it in the next step.'); }
+      go(`#/new?from=${st.id}`);
+    };
+    bindMake();
+  };
+  const bindMake = () => {
+    const b = box.querySelector('[data-rd="make"]'); if (!b) return;
+    b.onclick = async () => {
+      b.disabled = true; b.textContent = 'Drawing, about 15 seconds…';
+      try { await show(await api(`/api/v2/studies/${st.id}/redesign`, {})); }
+      catch (e) { b.disabled = false; b.textContent = 'Try again'; toast(e.message || 'The redesign could not be drawn.'); }
+    };
+  };
+  box.innerHTML = intro; bindMake();
+  try { const { redesigns } = await api(`/api/v2/studies/${st.id}/redesign`); if (redesigns?.[0] && document.body.contains(box)) await show(redesigns[0]); } catch { /* keep the button */ }
+}
+
 async function runPack(d, st) {
   const key = st.id + d.design_id;
   if (!cache.images[key]) cache.images[key] = await api(`/api/v2/studies/${st.id}/designs/${d.design_id}`);

@@ -73,6 +73,17 @@ export async function wizardView(main, from, draftId) {
       market: c.market, objective: prev.study.objective, intended_message: c.intended_message, claims: c.claims.map(x => x.text), competitors: (c.competitors || []).join(', '),
       audience: prev.study.audience, n_per_design: prev.study.n_per_design, parent_id: from, step: 3 };
     history.replaceState(null, '', '#/new');
+    // "Test this redesign" on the results page: current design against the suggested one, same consumers.
+    try {
+      const rd = JSON.parse(sessionStorage.getItem('sn-redesign') || 'null');
+      if (rd?.from === from) {
+        sessionStorage.removeItem('sn-redesign');
+        const prep = async (label, url) => { const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+          return { label, image: toDataUrl(img, 1024, 0.8), glance_image: toDataUrl(img, 220, 0.7, 1.2) }; };
+        W.designs = [...(rd.current ? [await prep('Current design', rd.current.image)] : []), await prep('Suggested redesign', rd.suggested)];
+        if (W.designs.length > 1) W.objective = 'pick_winner';
+      }
+    } catch { /* fall back to uploading */ }
   }
   const markets = {};
   const loadMarket = async code => (markets[code] ??= await (await fetch('/api/v2/markets/' + code)).json());
